@@ -1,6 +1,8 @@
 import {createGame,createPlayer,step,COLORS,RULES} from './engine.js';
 import {Renderer} from './renderer.js';
 const $=id=>document.getElementById(id),canvas=$('game'),renderer=new Renderer(canvas);
+// Keep touch controls immediately below the arena, before the lobby on narrow screens.
+document.querySelector('.arena-panel').after(document.querySelector('.touch-controls'));
 let mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,lastPhase='',lastAlive=4,sound=false,audio;
 const previewPlayers=()=>[createPlayer('me',$('nickname').value||'Player 1'),...['Mochi','Nova','Pixel'].map((n,i)=>createPlayer('bot'+i,n,true))];
 function resetPreview(){game=createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';$('setup').hidden=false;$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='准备好起跳了吗？';$('session-subtitle').textContent='先和 3 位练习机器人来一局。';$('mode-label').textContent='浮空花园';$('phase-label').textContent='等待出发';$('message').textContent='';}
