@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Party Game</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+/* Home page: full-screen artwork + three cut-out pixel buttons. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#101119;overflow:hidden}
+.home-bg{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+/* ---------- title ---------- */
+.title{position:fixed;top:1.6%;left:50%;transform:translateX(-50%);width:min(58vw,620px);z-index:2;filter:drop-shadow(0 6px 14px rgba(0,0,0,.3));pointer-events:none;animation:titleFloat 4.2s ease-in-out infinite}
+@keyframes titleFloat{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-6px)}}
+
+/* ---------- sparkle particles around the title ---------- */
+.sparkles{position:fixed;top:1.6%;left:50%;transform:translateX(-50%);width:min(58vw,620px);height:210px;z-index:3;pointer-events:none}
+.spark{display:block;position:absolute;width:4px;height:4px;animation:twinkle var(--d) ease-in-out infinite;animation-delay:var(--dl)}
+@keyframes twinkle{0%,100%{opacity:0;transform:translateY(0) scale(.5)}50%{opacity:1;transform:translateY(-9px) scale(1)}}
+
+/* ---------- menu buttons ---------- */
+.menu{position:fixed;left:50%;bottom:6.5%;transform:translateX(-50%);display:flex;gap:clamp(10px,2.6vw,28px);z-index:2;align-items:center;padding:10px}
+.menu button{border:0;padding:0;background:transparent;cursor:pointer;width:clamp(108px,16.5vw,240px);aspect-ratio:424/222;background-image:var(--img);background-size:contain;background-repeat:no-repeat;background-position:center;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35));transition:transform .15s,filter .15s}
+.menu button:hover{transform:translateY(-4px) scale(1.04);filter:drop-shadow(0 12px 18px rgba(0,0,0,.42)) brightness(1.06)}
+.menu button:active{transform:translateY(2px) scale(.97)}
+.menu button:focus-visible{outline:3px solid #c4f67c;outline-offset:6px;border-radius:16px}
+
+/* ---------- rules modal ---------- */
+.modal{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(8,10,18,.72);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .2s}
+.modal.show{opacity:1;pointer-events:auto}
+.rules-card{position:relative;max-width:440px;width:calc(100% - 40px);background:#181a25;border:2px solid #2d303e;border-radius:16px;padding:26px 28px;color:#eeeef4;font-family:'Space Grotesk',system-ui,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.rules-card h2{margin:0 0 14px;font-size:20px;letter-spacing:1px}
+.rules-card h2 b{color:#c4f67c}
+.rules-card ul{margin:0;padding-left:18px;line-height:1.9;font-size:14px;color:#c9cbe0}
+.rules-card ul b{color:#ad9cf0}
+.rules-card .close{position:absolute;top:12px;right:14px;background:transparent;border:0;color:#9497ab;font-size:20px;cursor:pointer;line-height:1;padding:6px}
+.rules-card .close:hover{color:#c4f67c}
+kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-radius:5px;padding:1px 7px;font:11px 'Space Mono',monospace;color:#c4f67c}
+
+/* ---------- enter overlay (splash) ---------- */
+.enter-overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:end center;padding-bottom:11vh;cursor:pointer;overflow:hidden;transition:opacity .6s ease}
+.enter-overlay.hide{opacity:0;pointer-events:none}
+/* The intro video plays once, then freezes on its last frame.
+   transform shifts + zooms the video so the baked-in title sits screen-center. */
+.enter-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translate(-6.66%,2.9%) scale(1.13)}
+.enter-inner{position:relative;z-index:2;text-align:center;padding:0 20px}
+.enter-cta{display:block;width:min(66vw,700px);margin:0 auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(16px);background:#ad9cf0;color:#14161f;font:12px 'Space Mono',monospace;letter-spacing:.5px;padding:12px 22px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:6}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:520px){
+  .menu{bottom:5%;gap:8px}
+  .rules-card{padding:22px}
+  .title{top:3%}
+  .sparkles{top:3%;height:160px}
+  .enter-cta{width:min(88vw,700px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .title,.spark{animation:none!important}
+}
+</style>
+</head>
+<body>
+<img class="home-bg" src="/home-bg.webp" alt="">
+<img class="title" src="/title.webp" alt="Party Game">
+<div class="sparkles" id="sparkles" aria-hidden="true"></div>
+
+<nav class="menu" aria-label="Main menu">
+  <button id="start" style="--img:url(/buttons/start.webp)" aria-label="Start game"></button>
+  <button id="rules" style="--img:url(/buttons/rules.webp)" aria-label="Rules"></button>
+  <button id="quit" style="--img:url(/buttons/quit.webp)" aria-label="Quit"></button>
+</nav>
+
+<div class="modal" id="modal" role="dialog" aria-label="Rules">
+  <div class="rules-card">
+    <button class="close" id="modal-close" aria-label="Close">✕</button>
+    <h2>PARTY <b>GAME</b> · HOW TO PLAY</h2>
+    <ul>
+      <li><b>2–8 players</b> join a room with a 6-character code. No login, no install.</li>
+      <li>Every mini-game round lasts <b>under 3 minutes</b>.</li>
+      <li><b>SkyWalker</b> — tiles you step on vanish 1 second later. Don't fall. <b>Last walker standing wins.</b></li>
+      <li>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, hop with <kbd>SPACE</kbd>. Phones get touch controls.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<audio id="bgm" src="/home-bgm.m4a" loop preload="auto"></audio>
+
+<div class="enter-overlay" id="enter" role="button" tabindex="0" aria-label="Enter the game">
+  <video class="enter-video" id="enter-video" src="/enter-bg.mp4" autoplay muted playsinline poster="/home-bg.webp"></video>
+  <img class="enter-video" id="enter-freeze" src="/enter-freeze.webp" alt="" hidden>
+  <div class="enter-inner">
+    <img class="enter-cta" src="/click-enter.webp" alt="Click to enter">
+  </div>
+</div>
+
+<script>
+/* Main menu wiring — Start opens SkyWalker, Rules shows the modal, Quit is a demo toast. */
+const $=id=>document.getElementById(id);
+
+/* Seed a few pixel sparkles around the title. Tweak COUNT / COLORS below. */
+(()=>{
+  const COUNT=12,COLORS=['#c4f67c','#ad9cf0','#ffbe70','#ffffff'];
+  const box=$('sparkles');
+  for(let i=0;i<COUNT;i++){
+    const s=document.createElement('i');
+    s.className='spark';
+    s.style.left=(3+Math.random()*94)+'%';
+    s.style.top=(8+Math.random()*78)+'%';
+    s.style.background=COLORS[i%COLORS.length];
+    s.style.setProperty('--d',(2.2+Math.random()*2.4).toFixed(2)+'s');
+    s.style.setProperty('--dl',(-Math.random()*5).toFixed(2)+'s');
+    box.appendChild(s);
+  }
+})();
+
+$('start').onclick=()=>location.href='/';
+
+/* Enter overlay: the first click anywhere starts the looping BGM and reveals the menu.
+   (Browsers only allow audio after a user gesture — this overlay is that gesture.) */
+const bgm=$('bgm'),enter=$('enter'),intro=$('enter-video'),freeze=$('enter-freeze');
+/* When the intro finishes, swap to the exact last frame (static image) —
+   avoids any browser quirk about which frame shows after 'ended'. */
+intro.addEventListener('ended',()=>{intro.hidden=true;freeze.hidden=false;});
+enter.addEventListener('click',()=>{
+  bgm.volume=.55;
+  bgm.play().catch(()=>{});
+  enter.classList.add('hide');
+  setTimeout(()=>enter.remove(),700);
+});
+enter.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enter.click();}});
+$('rules').onclick=()=>$('modal').classList.add('show');
+$('quit').onclick=()=>{const t=$('toast');t.textContent='Quit is a demo button — thanks for playing!';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);};
+$('modal-close').onclick=()=>$('modal').classList.remove('show');
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').classList.remove('show');});
+</script>
+</body>
+</html>

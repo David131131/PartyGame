@@ -1,0 +1,161 @@
+# PartyGame — Design Baseline
+
+Merged vision for the Handshake "Create a Multiplayer Game" submission.
+Sources: founder's original idea, ChatGPT design review, current codebase state (v0.1 demo).
+
+## 1. Elevator pitch
+
+A 2–8 player, room-code party game. One party = several short mini-game rounds
+(each ≤ 3 minutes), chosen manually or drawn from a game pool. Friends join from
+any phone or laptop with a room code — no logins, no installs. First launch ships
+three mini-games: **SkyWalker**, **PeekaBoo**, **Hot Potato**.
+
+## 2. Locked pillars (v1 scope)
+
+- 2–8 players per party, room-code join
+- Unified top-down view, one primary action key per mini-game
+- Three launch mini-games; every round ≤ 3 minutes
+- Unified party scoring; each mini-game's max score stays comparable
+
+## 3. Party session flow
+
+```
+Create room → friends join → setup rounds → ready → rules card → mini-game
+→ round results → next mini-game → … → final podium (party total)
+```
+
+### Setup modes (host)
+
+| Mode | How | Use case |
+|---|---|---|
+| Free pick | Check games, set how many times each is played, manual or shuffled order | Playing favorites |
+| Random party | Pick total rounds; draw from enabled pool, shuffle | Surprise, no debate |
+
+### Setup details
+
+- Repeats allowed when rounds > game count, but avoid the same game back-to-back
+- Optional "hide upcoming games" — reveal each round as it starts
+- Show estimated total time ("5 rounds · ~10–15 min")
+- Round presets 3 / 5 / 7 / custom (custom limited to 1–10)
+- Settings lock when the party starts; late joiners spectate until the next party
+- Party scoring: survival games score by placement; team games (PeekaBoo) score by side.
+  Exact values tuned through playtesting; keep per-game max scores balanced.
+
+## 4. SkyWalker — survive the vanishing floor
+
+**Current demo already implements most of this spec** (marked ✓):
+
+- ✓ Top-down floating tile arena over open sky, safe spawn points
+- ✓ First step starts a 1-second decay; re-stepping never resets it
+- ✓ Tile states normal → cracking → red flash → gone
+- ✓ Fall into a hole or off the edge = eliminated
+- ✓ Last walker standing wins; simultaneous falls tie (winners = all survivors)
+- ✓ Short hop with cooldown (2.4 s) — crosses one-tile gaps, one emergency save
+- ✓ No player collision (route-cutting competition only, no shoving)
+- ✓ Outer ring starts collapsing ~45 s with visible warning, accelerates, hard stop 120 s
+- ✓ Countdown before simultaneous start
+- ✗ Map size does not yet scale with player count (fixed 17×13)
+- ✗ Fall trail particles + lighter game-feel polish
+
+Design notes: difficulty comes from readable danger, never from surprise/no-warning
+decay. Two players → smaller map so they keep meeting.
+
+## 5. PeekaBoo — hide & seek, disguise edition
+
+Hiders disguise as objects in the room (pillow, lamp, plant, toy box…). Seekers hunt
+unnatural placement and movement. 30 s hide phase, then hunt phase.
+
+### Seeker / time table (overrides the original "below 4 / above 4" rule)
+
+| Players | Seekers | Hiders | Hide | Hunt | Total |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 1 | 1 | 30 s | 60 s | 90 s |
+| 3 | 1 | 2 | 30 s | 80 s | 110 s |
+| 4 | 1 | 3 | 30 s | 100 s | 130 s |
+| 5 | 1 | 4 | 30 s | 120 s | 150 s |
+| 6 | 2 | 4 | 30 s | 100 s | 130 s |
+| 7 | 2 | 5 | 30 s | 120 s | 150 s |
+| 8 | 2 | 6 | 30 s | 140 s | 170 s |
+
+Keeps "+20 s per extra player" for the one-seeker range; re-baselines when the
+second seeker appears. Max total 170 s — inside the 3-minute cap. Map size scales
+with player count too, not just time.
+
+### Round flow
+
+1. Sides assigned; seekers see a waiting screen only
+2. Hiders spawn scattered, 30 s to pick a spot and disguise
+3. Seekers enter; hunt begins
+4. All hiders caught → seekers win; timer ends with a hider alive → hiders win
+
+### Check action (no blind clicking)
+
+- Seekers must stand close to an object to check it
+- Correct check = instant catch; wrong check drains energy, slow regen
+- Successful catch refunds some energy
+
+### Hider agency
+
+- Can move while disguised, but a moving "object" looks wrong
+- A few disguise changes per player
+- Last 30 s: surviving hiders emit short directional sounds to break stalemates
+- No full-map reveal ability in v1
+
+### Ghost spectating (kept from original idea)
+
+- Caught players become translucent ghosts: move freely, see all hiders' true
+  identities/positions, no collision, no object triggers, no footprints
+- Living players cannot see ghosts; ghost chat visible only to other ghosts
+
+### Fairness
+
+- 2 players: swap roles if PeekaBoo plays twice in a party
+- Larger groups: prefer players who haven't been seeker yet
+
+## 6. Third mini-game: Hot Potato (recommended)
+
+Bomb holder chases others and passes with the action key on contact; the holder
+when the timer ends is eliminated. 60–120 s. Reuses maps and the move+action
+control scheme; adds chase/tag pacing to contrast SkyWalker (routing) and
+PeekaBoo (stealth). Alternatives on the bench: Color Rush (easiest rules),
+Coin Dash (risk/reward), Push Party (collision feel — defer).
+
+## 7. UI / UX direction
+
+Bright, rounded, toy-like 2D style. One character body per player, distinguished
+by color / hat / face; each mini-game swaps the scene theme.
+
+- **Home**: PARTY GAME title, two buttons (Create / Join), nickname + color pick,
+  join = room code input, no account
+- **Lobby** (desktop: players left, settings right; mobile: stacked with fixed
+  bottom ready button): player stand + ready states + host crown, room code with
+  copy-invite, free-pick / random-party settings with game cards, round count,
+  estimated time, emoji reactions, host Start button
+- **Rules card** before each mini-game: one-line goal, controls, win condition,
+  short animation; full version first time, shortened on repeats
+- **In-game HUD**: center-top timer; top-left game name + round #/total; top-right
+  alive count or team counts; bottom action button + cooldown; name tags above
+  players (hide enemy hider names in PeekaBoo)
+- **Controls**: desktop WASD/arrows + Space action; mobile left joystick + right
+  action button (current demo has D-pad + jump button — acceptable interim)
+- **Results**: round result → points animation updating party ranking → final
+  podium with "Best escape artist", "Sharpest seeker" style titles (no score effect)
+
+## 8. Current codebase mapping
+
+| Layer | Status |
+|---|---|
+| SkyWalker engine (`public/engine.js`) | Done; `createGame(players)` + `step(game,dt,inputs)` interface is the template for future mini-games |
+| Server (`server.js`) | Single-game rooms in memory; SSE broadcast + HTTP input; needs a party layer: game registry, round scheduler, party scores, settings lock, late-join spectate |
+| Client (`public/app.js`, `renderer.js`) | SkyWalker UI only; needs lobby/setup/rules-card/podium screens and a per-game renderer switch |
+| PeekaBoo, Hot Potato | Not started |
+| Handshake readiness | UI + server messages in English; `replit.nix` ready; public deployment pending |
+
+## 9. Open decisions to lock before coding
+
+1. Confirm GPT's PeekaBoo seeker table replaces the original "below 4 / above 4" rule
+2. Confirm Hot Potato as the third launch game (vs Color Rush)
+3. Party scoring values per mini-game (SkyWalker placement points, PeekaBoo side
+   points, Hot Potato survival points)
+4. First implementation slice: lobby + party scheduler with SkyWalker only, then
+   PeekaBoo, then Hot Potato — or all engines first?

@@ -13,7 +13,7 @@ const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   try{
     if(req.method==='GET'&&url.pathname==='/events'){
-      const s=sessions.get(url.searchParams.get('token'));const r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'房间已失效，请重新加入。'});
+      const s=sessions.get(url.searchParams.get('token'));const r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'This room is no longer available. Please rejoin.'});
       r.streams.get(s.id)?.end();res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});r.streams.set(s.id,res);s.seen=Date.now();broadcast(r);
       res.on('close',()=>{if(r.streams.get(s.id)===res)r.streams.delete(s.id);});return;
     }
@@ -24,31 +24,31 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/create'||url.pathname==='/api/join'){
         let r;
         if(url.pathname==='/api/create'){
-          if(rooms.size>=100)return json(res,429,{error:'房间暂时已满。'});
+          if(rooms.size>=100)return json(res,429,{error:'Too many rooms right now. Try again in a moment.'});
           let code;do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
           r={code,players:[],host:null,game:null,inputs:{},streams:new Map()};rooms.set(code,r);
         }else r=rooms.get(String(b.code||'').toUpperCase());
-        if(!r)return json(res,404,{error:'没有找到这个房间，请检查房间码。'});
-        if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'对局正在进行，请等待下一局。'});
-        if(r.players.length>=8)return json(res,409,{error:'房间已满（最多8人）。'});
+        if(!r)return json(res,404,{error:'Room not found. Double-check the room code.'});
+        if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'A round is in progress. Please wait for the next one.'});
+        if(r.players.length>=8)return json(res,409,{error:'Room is full (max 8 players).'});
         const id=token(),key=token(),name=String(b.name||'Walker').trim().slice(0,16)||'Walker';
         r.players.push(createPlayer(id,name));if(!r.host)r.host=id;sessions.set(key,{token:key,id,code:r.code,seen:Date.now()});broadcast(r);return json(res,200,{token:key,id,...snapshot(r)});
       }
-      const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'连接已过期，请重新进入房间。'});s.seen=Date.now();
+      const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'Your session expired. Please rejoin the room.'});s.seen=Date.now();
       if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,at:Date.now()};return json(res,200,{ok:true});}
       if(url.pathname==='/api/leave'){leave(s);return json(res,200,{ok:true});}
-      if(r.host!==s.id)return json(res,403,{error:'只有房主可以开始。'});
+      if(r.host!==s.id)return json(res,403,{error:'Only the host can start the game.'});
       if(url.pathname==='/api/start'){
-        if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'对局已开始。'});
-        if(r.players.length<2)return json(res,400,{error:'至少需要2位玩家。'});
+        if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'The game has already started.'});
+        if(r.players.length<2)return json(res,400,{error:'You need at least 2 players to start.'});
         r.game=createGame(r.players);r.inputs={};broadcast(r);return json(res,200,{ok:true});
       }
       return json(res,404,{error:'Not found'});
     }
-    const assets={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.js':'app.js','/engine.js':'engine.js','/renderer.js':'renderer.js','/favicon.svg':'favicon.svg'};
+    const assets={'/':'index.html','/home':'home.html','/index.html':'index.html','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/app.js':'app.js','/engine.js':'engine.js','/renderer.js':'renderer.js','/favicon.svg':'favicon.svg'};
     const file=assets[url.pathname];if(req.method!=='GET'||!file){res.writeHead(404);return res.end('Not found');}
-    const ext=file.split('.').pop();res.writeHead(200,{'Content-Type':{html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml'}[ext],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(await readFile(fileURLToPath(new URL('./public/'+file,import.meta.url))));
-  }catch(e){if(!res.headersSent)json(res,500,{error:'请求失败，请重试。'});else res.end();console.error(e.message);}
+    const ext=file.split('.').pop();res.writeHead(200,{'Content-Type':{html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webp:'image/webp',m4a:'audio/mp4',mp4:'video/mp4'}[ext],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(await readFile(fileURLToPath(new URL('./public/'+file,import.meta.url))));
+  }catch(e){if(!res.headersSent)json(res,500,{error:'Something went wrong. Please try again.'});else res.end();console.error(e.message);}
 });
 let tick=0;
 setInterval(()=>{for(const r of rooms.values()){

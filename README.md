@@ -1,44 +1,55 @@
 # PartyGame — SkyWalker
 
-第一版像素风多人派对游戏 Demo。目前只包含 **SkyWalker**。
+The first pixel-art multiplayer party-game demo. Currently ships **SkyWalker** only.
 
-## 启动
+## Run
 
-需要 Node.js 22 或更新版本。无 npm 依赖、无需安装或构建。
+Requires Node.js 22 or newer. Zero npm dependencies — no install or build step.
 
 ```sh
 npm start
 ```
 
-打开 http://localhost:4173 。点击「开始练习」即可与 3 位机器人试玩；或打开两个浏览器窗口，创建房间并用 6 位房间码加入。
+Open http://localhost:4173. Click **PRACTICE** to play against 3 bots, or open two browser windows, create a room, and join with the 6-character room code.
 
-## 操作与规则
+## Controls & rules
 
-- WASD / 方向键移动；空格短跳，冷却 2.4 秒。手机提供方向键和跳跃按钮。
-- 踩过的方格 1 秒后消失，重复踩踏不会刷新倒计时。
-- 落入空洞或走出平台立即淘汰；最后存活者获胜，同时坠落判平局。
-- 45 秒后外圈逐步坍塌，120 秒强制结束；仍存活的多人并列。
-- 多人模式支持 2–8 人，不包含机器人。房主负责开始/再来一局，房主离开后转交给下一位玩家。
-- 练习模式与多人模式使用同一游戏规则引擎。服务器权威模拟，SSE 广播状态，HTTP 传输输入。
+- WASD / arrow keys to move; Space to hop, 2.4 s cooldown. Phones get an on-screen D-pad and jump button.
+- Tiles you step on vanish 1 second later; stepping on them again does not refresh the timer.
+- Fall into a hole or walk off the platform and you're out. Last walker standing wins; simultaneous falls tie.
+- After 45 s the outer ring starts collapsing; the round hard-stops at 120 s, surviving players tie.
+- Multiplayer supports 2–8 players, no bots. The host starts / restarts rounds; hosting passes to the next player when the host leaves.
+- Practice mode and multiplayer share the same rules engine. The server simulates authoritatively, broadcasts state over SSE, and receives input over HTTP.
 
-## 同一局域网试玩
+## Play on the same Wi-Fi
 
-默认只监听本机。需让同一 Wi-Fi 的朋友加入时：
+The server binds to localhost by default. To let friends on the same Wi-Fi join:
 
 ```sh
 HOST=0.0.0.0 npm start
 ```
 
-朋友打开这台电脑的局域网 IP 加端口 `4173`，再输入房间码。双方必须连接同一个服务器。当前没有部署到公网；本地 localhost 地址不能用于 Handshake 最终提交。
+Friends open this machine's LAN IP with port `4173` and enter the room code. Everyone must connect to the same server. There is no public deployment yet; a local localhost address cannot be used for the final Handshake submission.
 
-## 验证
+## Deploy (Replit)
+
+The game is a single zero-dependency Node server, so it deploys anywhere Node 22+ runs. Recommended path for the Handshake submission:
+
+1. Create a Replit project and upload this folder (or push it from Git).
+2. Add a `replit.nix` with `pkgs.nodejs_22` so Replit runs Node 22.
+3. Set the run command to `npm start` (Replit auto-detects `package.json`).
+4. Open the public `.replit.dev` URL, create a room, and confirm a second device can join with the code. Submit **that** URL to Handshake — never a localhost address.
+
+> Rooms and rounds live in memory, so a host that restarts or sleeps mid-game resets everything. Keep that in mind when picking a host: free tiers that suspend idle projects (Render, Glitch) only sleep when nobody is playing, since the game's traffic keeps them awake.
+
+## Verify
 
 ```sh
 npm test
 ```
 
-## Demo 边界
+## Demo boundaries
 
-房间与对局只保存在内存，服务重启后消失。15 秒无心跳移除离线玩家；刷新需重新加入，进行中的回合不接受新玩家。未实现公网匹配、账号、持久化、派对积分、其他小游戏和正式发布。音效默认关闭。像素画由 Canvas 程序绘制，无外部图片素材；界面字体可联网加载，离线使用系统字体。
+Rooms and rounds are kept in memory only and disappear on restart. Players idle for 15 seconds without a heartbeat are removed; a refresh requires rejoining, and in-progress rounds reject new players. No public matchmaking, accounts, persistence, party scoring, extra mini-games, or production release yet. Sound effects default to off. All pixel art is drawn procedurally on Canvas with no external image assets; the UI font loads from the web when online and falls back to a system font offline.
 
-本项目当前为本地预览，不是完成部署的产品。
+This project is a local preview, not a finished deployed product.
