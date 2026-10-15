@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGame,createPlayer,step,tileIndex,exists} from '../public/engine.js';
+const fixture=()=>{const g=createGame([createPlayer('a','A'),createPlayer('b','B')]);g.time=0;return g;};
+test('countdown does not move players or damage tiles',()=>{const g=createGame([createPlayer('a','A'),createPlayer('b','B')]);const x=g.players[0].x;for(let i=0;i<30;i++)step(g,1/30,{a:{x:1}});assert.equal(g.players[0].x,x);assert.ok(g.tiles.every(t=>t===null));});
+test('first step cracks a tile, and revisiting never resets its one-second deadline',()=>{const g=fixture();step(g,.01);const index=tileIndex(g,g.players[0].x,g.players[0].y),deadline=g.tiles[index];assert.equal(deadline,1.01);for(let i=0;i<10;i++)step(g,.05);assert.equal(g.tiles[index],deadline);assert.ok(exists(g,g.players[0].x,g.players[0].y,deadline-.01));assert.equal(exists(g,g.players[0].x,g.players[0].y,deadline),false);});
+test('stationary players fall together and draw rather than awarding loop-order winner',()=>{const g=fixture();for(let i=0;i<30;i++)step(g,.05);assert.equal(g.phase,'ended');assert.equal(g.players.filter(p=>p.alive).length,0);assert.deepEqual(g.winners,[]);});
+test('leaving the map eliminates a player and awards survivor',()=>{const g=fixture();g.players[0].x=.01;step(g,.05,{a:{x:-1}});assert.equal(g.players[0].alive,false);assert.deepEqual(g.winners,['b']);});
+test('jump clears a missing tile but landing in a hole eliminates',()=>{const g=fixture();g.players[0].x=3.9;g.tiles[3*g.cols+4]=0;step(g,.05,{a:{x:1,jump:true}});assert.equal(g.players[0].alive,true);assert.ok(g.players[0].jump>0);g.players[0].jump=.001;step(g,.01);assert.equal(g.players[0].alive,false);});
+test('jump cooldown blocks repeated jump',()=>{const g=fixture();step(g,.01,{a:{jump:true}});g.players[0].jump=0;step(g,.01,{a:{jump:true}});assert.equal(g.players[0].jump,0);assert.ok(g.players[0].cooldown>2);});
+test('diagonal and out-of-range input cannot exceed movement speed',()=>{const g=fixture(),p=g.players[0],x=p.x,y=p.y;step(g,.05,{a:{x:900,y:900}});assert.ok(Math.abs(Math.hypot(p.x-x,p.y-y)-g.speed*.05)<1e-8);});
+test('round hard-stops at 120 seconds and preserves tied survivors',()=>{const g=fixture();g.players[0].x=8.5;g.players[0].y=6.5;g.players[1].x=9.5;g.players[1].y=6.5;g.time=119.99;step(g,.02);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,['a','b']);});
+test('outer-ring warning does not resurrect a previously collapsed tile',()=>{const g=fixture();g.time=45;g.tiles[0]=1;step(g,.01);assert.equal(g.tiles[0],1);assert.equal(g.tiles[1],48);});

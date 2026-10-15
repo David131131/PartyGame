@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PartyGame · SkyWalker</title><meta name="description" content="踩过的地板将在一秒后消失。留到最后，成为天空漫步者。"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css"></head>
+<body>
+<div class="shell">
+  <header class="topbar"><a class="brand" href="/" aria-label="PartyGame 首页"><span class="brand-icon">▦</span> PARTY<span>GAME</span><small>PLAY TOGETHER.</small></a><div class="top-right"><span class="demo-tag">DEMO / 001</span><button class="icon-button" id="sound" aria-label="开启音效" title="切换音效">音效 OFF</button></div></header>
+  <main>
+    <div class="breadcrumb"><span>THE ARCADE</span><i>/</i> SKY WALKER <span class="status-dot"></span><span>首发试玩</span></div>
+    <section class="heading"><div><div class="eyebrow">01 — SURVIVAL ARENA</div><h1>SKY<span>WALKER</span><span class="title-spark">✦</span></h1><p>脚下的世界正在消失。<strong>别停下，留到最后。</strong></p></div><div class="specs"><div><b>2–8</b><span>PLAYERS</span></div><div><b>120<span>s</span></b><span>MAX / ROUND</span></div><div><b>1.0<span>s</span></b><span>TILE DECAY</span></div></div></section>
+    <div class="play-layout">
+      <section class="arena-panel" aria-label="SkyWalker 游戏区域">
+        <div class="arena-bar"><span><i class="live-dot"></i><b id="mode-label">浮空花园</b><small id="phase-label">等待出发</small></span><span class="arena-meta"><span id="alive">04 WALKERS</span><b id="timer">02:00</b></span></div>
+        <div class="canvas-wrap"><canvas id="game" width="960" height="640" tabindex="0" aria-label="SkyWalker 方格竞技场，WASD或方向键移动，空格跳跃"></canvas><span class="arena-coordinate">SECTOR 01 / CLOUD GARDEN</span><div id="countdown" class="countdown" hidden></div><div id="spectating" class="spectating" hidden>你已坠落 · 正在观战</div><div id="end-screen" class="end-screen" hidden><div class="result-card"><div class="eyebrow">ROUND COMPLETE</div><div class="trophy">♛</div><h2 id="result-title">本轮结束</h2><p id="result-detail"></p><button id="again" class="button primary">再来一局 <span>↗</span></button><button id="back" class="text-button">返回准备区</button></div></div></div>
+        <div class="arena-footer"><span><i class="legend-tile safe"></i>完好</span><span><i class="legend-tile cracked"></i>即将坍塌</span><span><i class="legend-tile gone"></i>空洞</span><span class="last-survivor">LAST WALKER WINS <span>✦</span></span></div>
+      </section>
+      <aside class="side-panel">
+        <section class="session-card"><div class="card-label"><span>YOUR PARTY</span><span class="little-spark">✦</span></div><h2 id="session-title">准备好起跳了吗？</h2><p class="muted" id="session-subtitle">先和 3 位练习机器人来一局。</p><div id="setup"><label class="field-label" for="nickname">你的昵称</label><input id="nickname" maxlength="16" placeholder="Walker" value="Player 1" autocomplete="off"><button id="practice" class="button primary">开始练习 <span>↗</span></button><div class="divider"><span>或邀请朋友一起</span></div><button id="create" class="button secondary">＋ 创建多人房间</button><div class="join-row"><input id="room-code" maxlength="6" placeholder="6 位房间码" aria-label="房间码" autocomplete="off"><button id="join" class="button secondary">加入</button></div></div><div id="room-ui" hidden><div class="room-code-box"><span>房间码</span><b id="room-number"></b><button id="copy" class="text-button" aria-label="复制房间码">复制</button></div><button id="start" class="button primary">开始对局 <span>↗</span></button><button id="leave" class="text-button">离开房间</button></div><div id="practice-ui" hidden><div class="practice-note">单人练习 · 3 位 AI 对手<br>使用下方按键移动，别站着不动。</div><button id="quit-practice" class="button secondary">结束练习</button></div><p id="message" role="status" class="message"></p></section>
+        <section class="players-card"><div class="card-label"><span>WALKERS</span><span id="player-count">04</span></div><div id="players"></div></section>
+        <section class="controls-card"><div class="card-label">HOW TO SURVIVE</div><div class="control-line"><div class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>移动 <small>/ 方向键</small></span></div><div class="control-line"><kbd class="space-key">SPACE</kbd><span>短跳 <small id="jump-status">2.4s 冷却</small></span></div><div class="jump-track"><i id="jump-fill"></i></div><p>踩过的地板 <b>1 秒后消失</b>。<br>掉下去即淘汰，最后存活者获胜。</p></section>
+      </aside>
+    </div>
+    <div class="touch-controls" aria-label="触屏操作"><div class="dpad"><button data-dir="up" aria-label="向上">↑</button><button data-dir="left" aria-label="向左">←</button><button data-dir="down" aria-label="向下">↓</button><button data-dir="right" aria-label="向右">→</button></div><button id="touch-jump">JUMP ↗</button></div>
+    <footer class="page-footer"><span><span class="tiny-square"></span> SMALL GAMES. BIG PARTY.</span><span>SKYWALKER <i>·</i> PIXEL PLAYGROUND / V0.1</span></footer>
+  </main>
+</div>
+<script type="module" src="/app.js"></script>
+</body></html>

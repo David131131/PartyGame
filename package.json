@@ -1,0 +1,9 @@
+{
+  "name": "partygame",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SkyWalker — a pixel-art multiplayer party game demo",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=22" }
+}
