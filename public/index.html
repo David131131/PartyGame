@@ -17,8 +17,12 @@
 .slime-preview canvas{display:block;margin:0 auto}
 .player-row .player-score{margin-left:auto;font:bold 12px 'Space Mono',monospace;color:#31576a}
 .player-row .player-name{overflow:hidden;text-overflow:ellipsis}
-.solo-buttons{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
-.solo-option .button{flex:1;min-width:110px}
+.solo-fab{position:fixed;right:22px;bottom:22px;z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.solo-fab>button{border:2px solid #6fa24b;background:#eaf7df;color:#315d28;border-radius:999px;padding:10px 18px;font:bold 12px 'Space Mono',monospace;cursor:pointer;box-shadow:0 8px 20px #315d2833;white-space:nowrap}
+.solo-fab>button:hover{background:#dff0c9}
+.solo-menu{display:flex;flex-direction:column;gap:8px;background:#fffffff2;border:1px solid #c3dce7;border-radius:14px;padding:10px;box-shadow:0 12px 30px #426e8540}
+.solo-menu[hidden]{display:none}
+.solo-menu .button{min-width:160px;text-align:center}
 /* Spectator view switcher */
 .spectating{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
 .spectate-nav{display:flex;align-items:center;gap:12px}
@@ -50,8 +54,9 @@ body.in-round .play-layout{grid-template-columns:minmax(0,1fr)}
     <div class="entry-progress" aria-label="Setup progress"><span>✓ · YOUR SLIME</span><i></i><span class="current">02 · YOUR PARTY</span></div>
     <div class="entry-heading"><div class="eyebrow">BETTER WITH A LITTLE COMPANY</div><h1>Find your <span>party.</span></h1><p>Create a room for your friends, or jump into theirs.</p></div>
     <div class="identity-strip"><span class="avatar" style="--c:#a9ec67" aria-hidden="true"></span><span>PLAYING AS <strong id="party-name"></strong></span><button id="edit-profile" class="text-button">Edit profile</button></div>
-    <div id="setup" class="room-options"><section class="room-option"><span class="option-number">01 / HOST</span><div class="room-illustration" aria-hidden="true">＋</div><h2>Start your own party</h2><p>Choose your games, get a room code, and invite your friends.</p><span class="room-detail">2–8 PLAYERS · YOU'RE THE HOST</span><button id="create" class="button primary">CREATE ROOM <span>↗</span></button></section><form id="join-form" class="room-option"><span class="option-number">02 / JOIN</span><div class="room-illustration join-illustration" aria-hidden="true">⌁</div><h2>Your friends are waiting</h2><p>Ask your host for their six-character code. Your slime is on the guest list.</p><label class="field-label" for="room-code">ROOM CODE</label><div class="join-row"><input id="room-code" maxlength="6" placeholder="A1B2C3" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="entry-message"><button id="join" class="button secondary" type="submit">JOIN ↗</button></div></form><section class="room-option solo-option"><span class="option-number">03 / SOLO</span><div class="room-illustration solo-illustration" aria-hidden="true">▶</div><h2>Fly solo</h2><p>Pick a game and warm up against three bots. No room needed.</p><span class="room-detail">PRACTICE · EITHER GAME</span><div class="solo-buttons"><button id="solo-skywalker" class="button secondary" type="button">SKYWALKER ↗</button><button id="solo-potato" class="button secondary" type="button">HOT POTATO ↗</button></div></section></div>
+    <div id="setup" class="room-options"><section class="room-option"><span class="option-number">01 / HOST</span><div class="room-illustration" aria-hidden="true">＋</div><h2>Start your own party</h2><p>Choose your games, get a room code, and invite your friends.</p><span class="room-detail">2–8 PLAYERS · YOU'RE THE HOST</span><button id="create" class="button primary">CREATE ROOM <span>↗</span></button></section><form id="join-form" class="room-option"><span class="option-number">02 / JOIN</span><div class="room-illustration join-illustration" aria-hidden="true">⌁</div><h2>Your friends are waiting</h2><p>Ask your host for their six-character code. Your slime is on the guest list.</p><label class="field-label" for="room-code">ROOM CODE</label><div class="join-row"><input id="room-code" maxlength="6" placeholder="A1B2C3" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="entry-message"><button id="join" class="button secondary" type="submit">JOIN ↗</button></div></form></div>
     <p id="entry-message" role="status" class="message entry-message"></p>
+    <div class="solo-fab"><div class="solo-menu" id="solo-menu" hidden><button id="solo-skywalker" class="button secondary" type="button">SKYWALKER ↗</button><button id="solo-potato" class="button secondary" type="button">HOT POTATO ↗</button></div><button id="solo-toggle" type="button">▶ SOLO GAMES</button></div>
   </main>
   <main id="host-screen" class="entry-screen host-screen" hidden>
     <div class="host-navigation"><button id="host-back" class="text-button">← Back to rooms</button><span>HOST SETUP / GAME LINEUP</span></div>

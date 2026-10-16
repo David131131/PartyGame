@@ -84,9 +84,10 @@ document.addEventListener('click',e=>{
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
 function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='potato'?'You + 3 bots · don\'t be the one holding the bomb':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
-$('solo-skywalker').onclick=()=>{gameId='skywalker';practice();};
-$('solo-potato').onclick=()=>{gameId='potato';practice();};
-$('quit-practice').onclick=()=>{resetPreview();$('solo-'+gameId).focus();};
+$('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
+$('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
+$('solo-toggle').onclick=()=>{$('solo-menu').hidden=!$('solo-menu').hidden;};
+$('quit-practice').onclick=()=>{resetPreview();$('solo-toggle').focus();};
 async function request(action,data={}){const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token:room?.token})});let result;try{result=await res.json();}catch{throw new Error('Could not reach the server.');}if(!res.ok)throw new Error(result.error||'Request failed');return result;}
 function showMessage(text){$('message').textContent=text;$('entry-message').textContent=text;$('host-message').textContent=text;}
 async function enterRoom(action){
