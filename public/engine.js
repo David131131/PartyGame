@@ -1,6 +1,9 @@
 export const RULES = Object.freeze({baseCols:17,baseRows:13,collapse:1,speed:3.4,jumpDuration:0.48,fallTime:0.55,duration:120,countdown:3});
 export const COLORS=['#a9ec67','#ac9bff','#ffbe70','#ff89b4','#6fd7ef','#ffe58a','#f28b78','#bcd5ff'];
-export function createPlayer(id,name,bot=false){return {id,name,bot,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:0,score:0,eliminatedAt:null};}
+/* Curated accessory ids (halo, bow, backwards cap, flower crown and headphones
+   were cut for looking off). 0 = no accessory. */
+export const HATS=[1,2,3,4,5,6,7,8,9,13,14];
+export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:0,score:0,eliminatedAt:null};}
 /* Map scales with the party: 3 players or fewer keep the base 17×13 arena;
    every player beyond the third adds one outer ring (4 → 19×15, 8 → 27×23). */
 export function createGame(players){
@@ -91,5 +94,23 @@ export function step(g,dt,inputs={}){
     }
   }
   const alive=g.players.filter(p=>p.alive);
-  if(alive.length<=1||g.time>=g.duration){g.phase='ended';g.winners=alive.map(p=>p.id);}
+  if(alive.length<=1||g.time>=g.duration){g.phase='ended';g.winners=alive.map(p=>p.id);awardPoints(g);}
+}
+/* Party scoring by placement: 1st always 10; 2nd never exceeds 8.
+   Tie groups (simultaneous falls, shared survival) take the best position
+   in their group; if nobody survived, nobody takes first-place points. */
+export const POINTS={2:[10,5],3:[10,7,4],4:[10,8,6,4],5:[10,8,6,4,2],6:[10,8,6,5,3,2],7:[10,8,6,5,3,2,1],8:[10,8,6,5,4,3,2,1]};
+export function awardPoints(g){
+  const pts=POINTS[g.players.length]||POINTS[8];
+  const noWinner=g.winners.length===0;
+  const order=[...g.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||((b.eliminatedAt??Infinity)-(a.eliminatedAt??Infinity)));
+  let pos=0;
+  while(pos<order.length){
+    const p=order[pos];let end=pos+1;
+    while(end<order.length&&order[end].alive===p.alive&&order[end].eliminatedAt===p.eliminatedAt)end++;
+    const idx=noWinner?1:pos;
+    const value=pts[Math.min(idx,pts.length-1)];
+    for(let i=pos;i<end;i++)order[i].score=(order[i].score||0)+value;
+    pos=end;
+  }
 }

@@ -2,11 +2,14 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
-import {createGame,createPlayer,step} from './public/engine.js';
+import * as sky from './public/engine.js';
+import * as potato from './public/potato.js';
+/* Mini-game registry: each game exposes the same engine interface. */
+const ENGINES={skywalker:sky,potato};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function snapshot(r){return {code:r.code,host:r.host,players:r.players.map(({id,name,bot})=>({id,name,bot})),game:r.game};}
+function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
 function broadcast(r){const data=`data: ${JSON.stringify(snapshot(r))}\n\n`;for(const stream of r.streams.values())if(!stream.destroyed)stream.write(data);}
 function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);delete r.inputs[s.id];if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
 const server=http.createServer(async(req,res)=>{
@@ -26,33 +29,51 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/create'){
           if(rooms.size>=100)return json(res,429,{error:'Too many rooms right now. Try again in a moment.'});
           let code;do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
-          r={code,players:[],host:null,game:null,inputs:{},streams:new Map()};rooms.set(code,r);
+          const gameId=ENGINES[b.game]?b.game:'skywalker';
+          r={code,players:[],host:null,game:null,gamePhase:null,gameId,inputs:{},streams:new Map()};rooms.set(code,r);
         }else r=rooms.get(String(b.code||'').toUpperCase());
         if(!r)return json(res,404,{error:'Room not found. Double-check the room code.'});
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'A round is in progress. Please wait for the next one.'});
         if(r.players.length>=8)return json(res,409,{error:'Room is full (max 8 players).'});
         const id=token(),key=token(),name=String(b.name||'Walker').trim().slice(0,16)||'Walker';
-        r.players.push(createPlayer(id,name));if(!r.host)r.host=id;sessions.set(key,{token:key,id,code:r.code,seen:Date.now()});broadcast(r);return json(res,200,{token:key,id,...snapshot(r)});
+        const pl=ENGINES[r.gameId].createPlayer(id,name);
+        const color=Number(b.color);if(Number.isInteger(color)&&color>=0&&color<sky.COLORS.length)pl.color=color;
+        const hat=Number(b.hat);if(Number.isInteger(hat)&&(hat===0||sky.HATS.includes(hat)))pl.hat=hat;
+        r.players.push(pl);if(!r.host)r.host=id;sessions.set(key,{token:key,id,code:r.code,seen:Date.now()});broadcast(r);return json(res,200,{token:key,id,...snapshot(r)});
       }
       const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'Your session expired. Please rejoin the room.'});s.seen=Date.now();
-      if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,at:Date.now()};return json(res,200,{ok:true});}
+      if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,action:b.action===true,at:Date.now()};return json(res,200,{ok:true});}
       if(url.pathname==='/api/leave'){leave(s);return json(res,200,{ok:true});}
       if(r.host!==s.id)return json(res,403,{error:'Only the host can start the game.'});
       if(url.pathname==='/api/start'){
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'The game has already started.'});
         if(r.players.length<2)return json(res,400,{error:'You need at least 2 players to start.'});
-        r.game=createGame(r.players);r.inputs={};broadcast(r);return json(res,200,{ok:true});
+        r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.inputs={};broadcast(r);return json(res,200,{ok:true});
       }
       return json(res,404,{error:'Not found'});
     }
-    const assets={'/':'index.html','/home':'home.html','/index.html':'index.html','/party-background.jpeg':'party-background.jpeg','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/landscape.css':'landscape.css','/orientation.js':'orientation.js','/app.js':'app.js','/engine.js':'engine.js','/renderer.js':'renderer.js','/favicon.svg':'favicon.svg'};
+    if(req.method==='GET'&&url.pathname.startsWith('/accessories/')){
+      const name=url.pathname.slice(13);
+      if(/^hat\d{2}\.webp$/.test(name)){
+        res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-cache'});res.end(await readFile(fileURLToPath(new URL('./public/accessories/'+name,import.meta.url))));return;
+      }
+    }
+    const assets={'/':'index.html','/home':'home.html','/index.html':'index.html','/party-background.jpeg':'party-background.jpeg','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/game-bgm.m4a':'game-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/landscape.css':'landscape.css','/orientation.js':'orientation.js','/app.js':'app.js','/joystick.js':'joystick.js','/engine.js':'engine.js','/potato.js':'potato.js','/renderer.js':'renderer.js','/potatoRenderer.js':'potatoRenderer.js','/favicon.svg':'favicon.svg'};
     const file=assets[url.pathname];if(req.method!=='GET'||!file){res.writeHead(404);return res.end('Not found');}
     const ext=file.split('.').pop();res.writeHead(200,{'Content-Type':{html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml',jpeg:'image/jpeg',webp:'image/webp',m4a:'audio/mp4',mp4:'video/mp4'}[ext],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(await readFile(fileURLToPath(new URL('./public/'+file,import.meta.url))));
   }catch(e){if(!res.headersSent)json(res,500,{error:'Something went wrong. Please try again.'});else res.end();console.error(e.message);}
 });
 let tick=0;
 setInterval(()=>{for(const r of rooms.values()){
-  if(r.game){const inputs={};for(const [id,input]of Object.entries(r.inputs))if(Date.now()-input.at<350)inputs[id]=input;step(r.game,1/30,inputs);}
+  if(r.game){
+    const inputs={};for(const [id,input]of Object.entries(r.inputs))if(Date.now()-input.at<350)inputs[id]=input;ENGINES[r.gameId].step(r.game,1/30,inputs);
+    // Round just ended: carry the earned points back to the room players so
+    // they persist into the next round (and the lobby scoreboard).
+    if(r.game.phase==='ended'&&r.gamePhase!=='ended'){
+      for(const gp of r.game.players){const rp=r.players.find(q=>q.id===gp.id);if(rp)rp.score=gp.score;}
+    }
+    r.gamePhase=r.game.phase;
+  }
   if(tick%2===0)broadcast(r);
 }tick++;},1000/30);
 setInterval(()=>{for(const s of sessions.values())if(Date.now()-s.seen>15000)leave(s);},3000).unref();

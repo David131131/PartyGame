@@ -132,8 +132,7 @@ by color / hat / face; each mini-game swaps the scene theme.
 
 - **Home**: PARTY GAME title, two buttons (Create / Join), nickname + color pick,
   join = room code input, no account
-- **Lobby** (desktop: players left, settings right; mobile: stacked with fixed
-  bottom ready button): player stand + ready states + host crown, room code with
+- **Lobby** (desktop: players left, settings right; mobile: landscape with the room panel beside the arena): player stand + ready states + host crown, room code with
   copy-invite, free-pick / random-party settings with game cards, round count,
   estimated time, emoji reactions, host Start button
 - **Rules card** before each mini-game: one-line goal, controls, win condition,
@@ -141,8 +140,17 @@ by color / hat / face; each mini-game swaps the scene theme.
 - **In-game HUD**: center-top timer; top-left game name + round #/total; top-right
   alive count or team counts; bottom action button + cooldown; name tags above
   players (hide enemy hider names in PeekaBoo)
-- **Controls**: desktop WASD/arrows + Space action; mobile left joystick + right
-  action button (current demo has D-pad + jump button — acceptable interim)
+- **Mobile orientation**: landscape play. Portrait shows a rotation prompt on the home,
+  setup, and game screens. Rotating preserves the current room; live rounds continue.
+  All setup pages use a viewport-height horizontal stage: side-by-side profile and
+  room cards, and all eight game slots in a four-column, two-row shelf. Portrait
+  layouts are replaced by the rotation prompt on every screen. In a round, the map
+  stays centered with player status and touch controls in the side gutters.
+- **Controls**: desktop WASD/arrows + Space action; mobile fixed left joystick + right
+  jump button. The joystick has a 12 px center dead zone and outputs a unit
+  direction vector outside it: shallow/full deflection and diagonals all use
+  the same movement speed as desktop. Release, cancellation, blur and rotation
+  clear movement; keyboard and joystick inputs never add velocities.
 - **Results**: round result → points animation updating party ranking → final
   podium with "Best escape artist", "Sharpest seeker" style titles (no score effect)
 

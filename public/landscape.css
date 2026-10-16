@@ -12,7 +12,7 @@
 
 /* A wide, compact interface for phones held sideways (including browser chrome). */
 @media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
-  .shell{padding:0 max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+  .shell{padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
   .topbar{height:52px}.brand-logo{width:72px}.brand small{display:none}.top-right{gap:8px}
   .entry-screen{padding:12px 0 24px;max-width:940px}
   .entry-progress{padding:6px 14px;margin-bottom:10px;font-size:10px}
@@ -60,7 +60,20 @@
   .touch-controls,.touch-controls.active{display:none}
   body[data-round="active"] .play-layout{grid-template-columns:1fr;gap:0}
   body[data-round="active"] .side-panel{display:none}
-  body[data-round="active"] .canvas-wrap{width:min(calc(100% - 292px),calc((100dvh - 44px) * 1.5))}
+  body[data-round="active"] .arena-panel{position:relative}
+  body[data-round="active"] .canvas-wrap{position:static;overflow:visible;width:min(calc(100% - 292px),calc((100dvh - 44px) * 1.5))}
+  body[data-round="active"] .canvas-wrap .players-card{top:56px;left:8px;width:130px;max-height:calc(100% - 180px);padding:10px;box-shadow:none}
+  body[data-round="active"] .players-card .card-label{font-size:10px;margin-bottom:5px}
+  body[data-round="active"] .players-card .player-row{font-size:11px;gap:6px;padding:5px 0}
+  body[data-round="active"] .players-card .player-row small{font-size:9px}
+  body[data-round="active"] .players-card .avatar{flex-shrink:0;width:24px}
+  body[data-round="active"] .spectating{top:56px;left:auto;right:8px;transform:none;width:130px;white-space:normal;padding:9px 6px;font-size:10px}
+  body[data-round="active"] .spectate-nav{display:grid;grid-template-columns:44px 44px;gap:6px;justify-content:center}
+  body[data-round="active"] .spectate-nav b{grid-column:1 / -1;grid-row:1;min-width:0;overflow-wrap:anywhere;font-size:11px}
+  body[data-round="active"] .spectate-nav button{width:44px;height:44px}
+  body[data-round="active"] .spectating small{display:none}
+  body[data-round="active"] .end-screen{inset:44px 0 0;z-index:5}
+  body[data-round="active"] .countdown{inset:44px 0 0}
   body[data-round="active"] .touch-controls{display:flex;position:absolute;inset:44px 0 0;align-items:flex-end;pointer-events:none;padding:0 8px max(22px,env(safe-area-inset-bottom));z-index:3;background:none;border:0;width:auto}
   .dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:3px;pointer-events:auto}
   .dpad button{font-size:20px;font-weight:bold;border:2px solid #7da4b5;box-shadow:0 3px 0 #658b9d40;touch-action:none}
@@ -75,4 +88,86 @@
   .enter-overlay{padding-bottom:max(7dvh,env(safe-area-inset-bottom))}.enter-cta{width:min(52vw,500px)}
   .rules-card{max-width:620px;max-height:calc(100dvh - 24px);overflow:auto;padding:18px 24px}
   .rules-heading{flex-direction:row;justify-content:center;gap:18px}.rules-heading img{width:90px}.rules-card ul{font-size:12px;line-height:1.6}
+}
+
+/* Every setup screen is a horizontal stage, rather than a scrolling page. */
+@media (orientation:landscape){
+  body:not([data-screen="arena"]){overflow:hidden}
+  body:not([data-screen="arena"]) .shell{height:100dvh;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));padding-bottom:env(safe-area-inset-bottom)}
+  .topbar{height:clamp(44px,9dvh,96px);flex-shrink:0}.brand-logo{width:clamp(66px,13dvh,132px)}
+  .entry-screen{width:100%;min-height:0;flex:1;max-height:850px;margin:auto;padding:12px 0;display:grid;gap:12px}
+  .entry-progress{display:none}
+  .entry-heading{width:100%;margin:0;padding:12px 20px;text-align:left;box-shadow:none;display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .entry-heading h1{font-size:clamp(24px,4.3dvh,42px);flex-shrink:0}.entry-heading .eyebrow{display:none}.entry-heading p{margin:0;font-size:13px;max-width:340px}
+  #welcome-screen{grid-template-rows:auto minmax(0,1fr)}
+  .profile-layout{min-height:0;width:100%;max-width:none;margin:0;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+  .slime-studio{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+  .slime-studio>.card-label{padding:12px 20px}
+  .slime-preview{min-height:0;overflow:hidden;padding:0 0 12px;align-content:center}
+  .slime-preview canvas{max-width:360px;width:auto;max-height:100%;height:min(25dvh,260px);aspect-ratio:360/260}
+  .studio-bottom{padding:12px 20px}.studio-bottom p{display:none}.studio-bottom h2{font-size:18px;margin-bottom:8px}.palette-preview{margin:10px 0}.studio-bottom .button:disabled{padding:10px}
+  .profile-form{min-height:0;overflow:auto;display:flex;flex-direction:column;justify-content:center;padding:20px 26px;grid-row:auto}
+  .profile-form>.eyebrow{display:none}.profile-form h2{margin:0 0 10px}.profile-form .muted{margin:0 0 16px;line-height:1.5}.profile-form input{min-height:44px;flex-shrink:0;padding:10px 12px}
+  .name-help{margin:8px 0 12px}.profile-form .primary{min-height:44px;flex-shrink:0;padding:12px 16px;margin:0}.entry-back{margin-top:10px;padding:6px 0}
+  #party-screen{grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px 16px}
+  #party-screen .entry-heading{grid-column:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px}
+  #party-screen .entry-heading p{display:none}
+  .identity-strip{grid-column:2;margin:0;justify-self:end;align-self:center;padding:4px 10px 4px 16px}
+  .room-options{grid-column:1 / -1;min-height:0;grid-template-columns:1fr 1fr;gap:16px}
+  .room-option{min-height:0;overflow:auto;justify-content:center;padding:clamp(16px,3dvh,32px);position:relative}
+  .room-illustration{position:absolute;right:20px;top:16px;width:40px;height:40px;font-size:28px;margin:0;border-radius:10px}
+  .option-number{margin-bottom:18px}.room-option p{margin-bottom:16px;line-height:1.5}.room-option h2{font-size:clamp(20px,3dvh,27px)}
+  .room-detail,.room-option .field-label{margin-top:0}.room-option .primary{min-height:44px;margin-top:4px;padding:12px}
+  .room-option .join-row input{min-height:44px;padding:10px;font-size:16px}
+  .entry-message{grid-column:1 / -1;margin:0!important}.entry-message:empty{display:none}
+  .practice-entry{grid-column:1 / -1;margin:0;justify-self:center;padding:0 14px}.practice-entry .text-button{min-height:40px}
+  #host-screen{grid-template-columns:1fr auto;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px 16px}
+  .host-navigation{grid-column:2;grid-row:1;margin:0;padding:0 10px;align-self:stretch}.host-navigation>span{display:none}.host-navigation .text-button{min-height:44px}
+  #host-screen .entry-heading{grid-column:1;grid-row:1}#host-screen .entry-heading p{display:none}
+  .game-library-bar{grid-column:1 / -1;grid-row:2;margin:0;padding:6px 12px}
+  .game-library{grid-column:1 / -1;grid-row:3;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+  .game-slot{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+  .game-cover{height:auto;min-height:0;aspect-ratio:auto}.game-slot-info{padding:10px 12px}.game-slot-info h2{font-size:18px;margin:0}.game-slot-info p{display:none}.slot-status{font-size:9px;margin-top:4px}
+  .game-check{top:7px;right:7px}.slot-number{top:7px;left:10px}.slot-spark{font-size:28px}
+  .lineup-summary{grid-column:1 / -1;grid-row:4;margin:0;padding:10px 16px;flex-direction:row;gap:16px}.lineup-summary>div{display:flex;align-items:center;gap:12px;min-width:0}.lineup-summary .eyebrow{margin:0;font-size:10px}.lineup-summary h2{font-size:20px}.lineup-summary p{display:none}.lineup-summary .primary{width:200px;min-height:44px;padding:10px 14px}
+  #host-message:not(:empty){grid-column:1 / -1;padding:5px 12px;font-size:12px}
+}
+@media (orientation:landscape) and (max-height:600px){
+  .entry-screen{padding:8px 0;gap:8px}.entry-heading{padding:8px 14px;border-radius:10px}.entry-heading h1{font-size:24px}.entry-heading p{font-size:11px;max-width:280px}
+  .profile-layout{gap:14px}.slime-studio>.card-label{padding:6px 14px;font-size:10px}.studio-badge{font-size:14px}
+  .slime-preview canvas{height:min(31dvh,150px);width:auto}.slime-preview #preview-name{font-size:10px;margin-top:-16px;padding:3px 12px}
+  .studio-bottom{padding:8px 14px}.studio-bottom h2{display:none}.palette-preview{margin:0 0 8px}.palette-preview i{width:14px;height:14px}.studio-bottom .button:disabled{font-size:10px;padding:7px 4px}
+  .profile-form{padding:9px 18px;border-radius:12px}.profile-form h2{font-size:21px;margin-bottom:6px}.profile-form .muted{font-size:11px;margin-bottom:8px;line-height:1.4}
+  .profile-form .field-label{font-size:10px;margin-bottom:4px}.profile-form input{font-size:16px}.name-help{font-size:10px;margin:5px 0 8px}.name-help #name-count{font-size:10px}.profile-form .primary{font-size:12px}.entry-back{font-size:11px;margin-top:5px;padding:4px 0}
+  #party-screen{gap:8px 12px;grid-template-rows:44px minmax(0,1fr) auto auto}.room-options{gap:12px}.room-option{padding:14px 18px}.room-option h2{font-size:19px;margin-bottom:7px}.room-option p{font-size:11px;margin-bottom:10px}.option-number{font-size:10px;margin-bottom:14px}.room-illustration{width:28px;height:28px;font-size:22px;top:10px;right:14px}.room-detail{font-size:9px;margin-bottom:4px}.room-option .field-label{font-size:10px;margin-bottom:4px}.practice-entry{font-size:11px}.practice-entry .text-button{padding:6px 10px;min-height:36px}
+  #host-screen{gap:6px 10px;grid-template-rows:44px 28px minmax(0,1fr) 54px}.game-library{gap:8px}.game-slot{border-radius:9px}.game-slot-info{padding:4px 8px}.game-slot-info h2{font-size:14px}.slot-status{display:none}
+  .available-badge,.coming-badge{bottom:4px;left:5px;font-size:8px;padding:2px 4px}.slot-spark{font-size:20px}.slot-number{font-size:10px;top:4px;left:7px}.game-check{width:21px;height:21px;top:4px;right:4px;font-size:12px}
+  .game-library-bar{padding:4px 10px}.game-library-bar h2{font-size:11px}.game-library-bar h2 span,.game-library-bar>span{font-size:10px}
+  .lineup-summary{padding:4px 10px}.lineup-summary h2{font-size:17px}.lineup-summary .primary{width:180px;font-size:12px}.lineup-summary .eyebrow{font-size:9px}
+}
+/* When a software keyboard leaves very little height, scroll only the focused panel. */
+@media (orientation:landscape) and (max-height:300px){
+  .profile-form,.room-option{justify-content:flex-start}.profile-form .muted{display:none}
+}
+@media (orientation:landscape) and (max-height:400px){
+  .profile-form .muted{display:none}
+}
+
+/* Constant-speed thumb stick; its travel is visual feedback, never a throttle. */
+.joystick-group{display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.joystick{position:relative;width:132px;height:132px;flex-shrink:0;border:3px solid #8aadb9;border-radius:50%;background:radial-gradient(circle,#f6fcffdd 0 13%,#d5e8edcc 14% 44%,#edf7facc 45%);box-shadow:0 4px 0 #557c8c33,inset 0 0 0 7px #ffffff69;touch-action:none;-webkit-tap-highlight-color:transparent}
+.joystick-cross{position:absolute;inset:16px;pointer-events:none;border:1px dashed #7b9fac66;border-radius:50%}
+.joystick-cross::before,.joystick-cross::after{content:'';position:absolute;background:#7b9fac55;left:50%;top:50%;transform:translate(-50%,-50%)}
+.joystick-cross::before{width:100%;height:1px}.joystick-cross::after{height:100%;width:1px}
+.joystick-thumb{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border:3px solid #6a928e;border-radius:50%;background:radial-gradient(circle at 35% 28%,#f7ffe6,#c2e89b);box-shadow:0 4px 0 #557c8c33,inset 0 2px 0 #ffffffb3;transform:translate(var(--stick-x,0px),var(--stick-y,0px));pointer-events:none}
+.joystick.engaged{border-color:#64977b}.joystick.engaged .joystick-thumb{background:#c4ed97;border-color:#477f5f}
+#joystick-help{padding:3px 8px;border:1px solid #a4c4ca;border-radius:6px;background:#f7fcffe8;color:#41626d;font:700 9px var(--sans);letter-spacing:.6px;pointer-events:none}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
+  body[data-round="active"] .touch-controls{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  body[data-round="active"] .canvas-wrap .players-card{max-height:calc(100% - 232px)}
+  #touch-jump{margin-bottom:30px}
+}
+@media (orientation:landscape) and (max-height:340px){
+  .joystick{width:112px;height:112px}.joystick-group{margin-left:10px}#joystick-help{display:none}
+  body[data-round="active"] .canvas-wrap .players-card{max-height:calc(100% - 194px)}
 }

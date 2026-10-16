@@ -26,7 +26,7 @@ function cloud(c,x,y,s,alpha){
   block(62,-13,19,14,'#f7fdff');block(8,7,71,5,'#ffffff');
   c.restore();
 }
-function sky(c,clock,par=0){
+export function sky(c,clock,par=0){
   const bg=c.createLinearGradient(0,0,0,640);
   bg.addColorStop(0,'#78c6ed');bg.addColorStop(.55,'#b3e1f4');bg.addColorStop(1,'#e2f4f4');
   c.fillStyle=bg;c.fillRect(0,0,960,640);
@@ -43,7 +43,7 @@ function sky(c,clock,par=0){
   cloud(c,779+Math.sin(clock*.07+3)*22-par,447,1.7,.74);
   cloud(c,359+Math.sin(clock*.04)*30-par,616,1.4,.65);
 }
-function fallTrail(c,x,base,age,color,zoom=1){
+export function fallTrail(c,x,base,age,color,zoom=1){
   // Particle positions are derived from elimination time, not frame rate or state mutation.
   if(age<0||age>.85)return;
   c.save();
@@ -58,7 +58,10 @@ function fallTrail(c,x,base,age,color,zoom=1){
   }
   c.restore();
 }
-export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false){
+/* Lazy-loaded accessory images (hat01..hat16), shared by preview and game. */
+const hatImages=new Map();
+export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';hatImages.set(id,img);}return hatImages.get(id);}
+export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   c.save();
   c.translate(Math.round(x),Math.round(y));
   c.scale(scale,scale);
@@ -96,10 +99,15 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false){
   rect(c,-2+shift,eyeY+6,1,2,outline);
   rect(c,2+shift,eyeY+6,1,2,outline);
   rect(c,-1+shift,eyeY+8,3,1,outline);
+  // Hat goes on TOP of the body so it reads as worn in front of the slime.
+  if(hat&&hat.complete&&hat.naturalWidth){
+    const hw=22,hhy=20;
+    c.drawImage(hat,-hw/2,top-hhy+4,hw,hhy);
+  }
   c.restore();
 }
 /* One island tile: green → yellow (warning) → red (final second) → falls away. */
-function drawTile(c,px,py,size,left,clock,checker,seed){
+export function drawTile(c,px,py,size,left,clock,checker,seed){
   const falling=left<=0,drop=falling?left*left*210:0;const ty=py+drop;
   c.globalAlpha=falling?Math.max(0,1+left/.45):1;
   let color,light,inside,border;
@@ -144,7 +152,7 @@ export class Renderer{
       drawTile(c,ox+x*size,oy+y*size,size,left,clock,(x+y)%2===0,(x*31+y*47)%11);
     }
     [...g.players].sort((a,b)=>a.y-b.y).forEach(p=>{
-      const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[idx%8];
+      const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[p.color!=null?p.color:idx%8];
       let pos=this.positions.get(p.id)||{x:p.x,y:p.y};
       const blend=online?.4:1;
       pos={x:pos.x+(p.x-pos.x)*blend,y:pos.y+(p.y-pos.y)*blend};
@@ -162,7 +170,7 @@ export class Renderer{
       if(p.alive&&!p.fallAt){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
       py-=jumpHeight;
       const walk=p.jump>0||p.fallAt?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk);
+      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null);
       c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
       c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48*zoom),width,15*zoom);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37*zoom));

@@ -1,6 +1,6 @@
 // One rotation gate for the home screen and every stage of party setup/play.
 (() => {
-  const portrait = matchMedia('(orientation: portrait) and (max-width: 760px), (orientation: portrait) and (pointer: coarse) and (max-width: 1100px)');
+  const portrait = matchMedia('(orientation: portrait)');
   const gate = document.createElement('section');
   gate.className = 'rotation-gate';
   gate.hidden = true;
