@@ -50,12 +50,17 @@ Create room → friends join → setup rounds → ready → rules card → mini-
 - ✓ Tile states normal → cracking → red flash → gone
 - ✓ Fall into a hole or off the edge = eliminated
 - ✓ Last walker standing wins; simultaneous falls tie (winners = all survivors)
-- ✓ Short hop with cooldown (2.4 s) — crosses one-tile gaps, one emergency save
+- ✓ Short hop, no cooldown — crosses one-tile gaps, jump again as soon as you land
 - ✓ No player collision (route-cutting competition only, no shoving)
 - ✓ Outer ring starts collapsing ~45 s with visible warning, accelerates, hard stop 120 s
 - ✓ Countdown before simultaneous start
-- ✗ Map size does not yet scale with player count (fixed 17×13)
-- ✗ Fall trail particles + lighter game-feel polish
+- ✓ Follow-camera per player (2× zoom, smooth, clamped with a 64px sky margin);
+  lobby/preview keeps the full-map view
+- ✓ **Map scales with the party**: 3 players or fewer play the base 17×13 arena;
+  every player beyond the third adds one outer ring (4 → 19×15 … 8 → 27×23)
+- ✓ Fall trail particles + lighter game-feel polish
+- ✓ Spectator view switching (◀ ▶ buttons or arrow keys) after elimination
+- ✗ Map size does not yet scale with player count (fixed 17×13 + 13×9)
 
 Design notes: difficulty comes from readable danger, never from surprise/no-warning
 decay. Two players → smaller map so they keep meeting.

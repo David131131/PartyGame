@@ -1,14 +1,46 @@
-export const RULES = Object.freeze({cols:17,rows:13,collapse:1,speed:3.4,jumpDuration:0.48,jumpCooldown:2.4,duration:120,countdown:3});
+export const RULES = Object.freeze({baseCols:17,baseRows:13,collapse:1,speed:3.4,jumpDuration:0.48,fallTime:0.55,duration:120,countdown:3});
 export const COLORS=['#a9ec67','#ac9bff','#ffbe70','#ff89b4','#6fd7ef','#ffe58a','#f28b78','#bcd5ff'];
-export function createPlayer(id,name,bot=false){return {id,name,bot,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,score:0,eliminatedAt:null};}
+export function createPlayer(id,name,bot=false){return {id,name,bot,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:0,score:0,eliminatedAt:null};}
+/* Map scales with the party: 3 players or fewer keep the base 17×13 arena;
+   every player beyond the third adds one outer ring (4 → 19×15, 8 → 27×23). */
 export function createGame(players){
-  const g={...RULES,phase:'countdown',time:-RULES.countdown,tiles:Array(RULES.cols*RULES.rows).fill(null),players:players.map(p=>({...p})),winners:[],round:1};
-  const starts=[[3.5,3.5],[13.5,9.5],[13.5,3.5],[3.5,9.5],[8.5,2.5],[8.5,10.5],[2.5,6.5],[14.5,6.5]];
-  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i];Object.assign(p,{alive:true,jump:0,cooldown:0,dx:0,dy:0,eliminatedAt:null,target:null});});
+  const ring=Math.max(0,players.length-3);
+  const cols=RULES.baseCols+2*ring,rows=RULES.baseRows+2*ring;
+  const g={...RULES,cols,rows,phase:'countdown',time:-RULES.countdown,tiles:Array(cols*rows).fill(null),players:players.map(p=>({...p})),winners:[],round:1};
+  const c0=3.5,c1x=cols-3.5,c1y=rows-3.5,mx=(cols-1)/2+.5,my=(rows-1)/2+.5;
+  const starts=[[c0,c0],[c1x,c1y],[c1x,c0],[c0,c1y],[mx,c0],[mx,c1y],[c0,my],[c1x,my]];
+  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,jump:0,cooldown:0,dx:0,dy:0,fallAt:0,eliminatedAt:null,target:null});});
   return g;
 }
 export function tileIndex(g,x,y){const c=Math.floor(x),r=Math.floor(y);return c<0||r<0||c>=g.cols||r>=g.rows?-1:r*g.cols+c;}
 export function exists(g,x,y,at=g.time){const i=tileIndex(g,x,y);return i>=0&&(g.tiles[i]===null||g.tiles[i]>at);}
+/* Forgiving hitbox: while the slime's center is only slightly past the edge of
+   a hole, a solid neighbor tile still supports it. Committed steps past the
+   support radius (and walking off the map) fall. */
+function supported(g,p){
+  if(tileIndex(g,p.x,p.y)<0)return false;                 // off the map: never supported
+  const x=Math.floor(p.x),y=Math.floor(p.y);
+  for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+    const i=tileIndex(g,nx,ny);
+    if(i<0||!(g.tiles[i]===null||g.tiles[i]>g.time))continue;
+    if(Math.max(Math.abs(p.x-(nx+.5)),Math.abs(p.y-(ny+.5)))<=.68)return true;
+  }
+  return false;
+}
+/* The tile that actually carries the slime's weight: normally the one under
+   the center; while hovering over a hole edge, the solid neighbor supporting
+   it. That tile starts its decay, so edge-walking still cracks the ground. */
+function steppedTile(g,p){
+  const i=tileIndex(g,p.x,p.y);
+  if(i>=0&&(g.tiles[i]===null||g.tiles[i]>g.time))return i;
+  const x=Math.floor(p.x),y=Math.floor(p.y);
+  for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
+    const j=tileIndex(g,nx,ny);
+    if(j<0||!(g.tiles[j]===null||g.tiles[j]>g.time))continue;
+    if(Math.max(Math.abs(p.x-(nx+.5)),Math.abs(p.y-(ny+.5)))<=.68)return j;
+  }
+  return -1;
+}
 function botInput(g,p){
   if(p.target&&Math.hypot(p.target[0]-p.x,p.target[1]-p.y)<0.13)p.target=null;
   if(!p.target){
@@ -37,20 +69,25 @@ export function step(g,dt,inputs={}){
   }}
   for(const p of g.players){
     if(!p.alive)continue;
-    p.cooldown=Math.max(0,p.cooldown-dt);
+    // Falling: no control; death is declared when the fall ends.
+    if(p.fallAt){if(g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=g.time;}continue;}
     const input=p.bot?botInput(g,p):(inputs[p.id]||{});
     let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
     const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
-    if(p.jump<=0&&!exists(g,p.x,p.y)){p.alive=false;p.eliminatedAt=g.time;continue;}
-    const before=tileIndex(g,p.x,p.y);
-    if(p.jump<=0&&before>=0&&g.tiles[before]===null)g.tiles[before]=g.time+g.collapse;
-    if(input.jump&&p.cooldown<=0&&p.jump<=0){p.jump=g.jumpDuration;p.cooldown=g.jumpCooldown;}
+    if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
+    if(p.jump<=0){const s=steppedTile(g,p);if(s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;}
+    // No cooldown: any grounded press jumps again right away.
+    if(input.jump&&p.jump<=0){p.jump=g.jumpDuration;}
     p.dx=dx;p.dy=dy;if(dx)p.face=Math.sign(dx);
-    const speed=g.speed*(p.jump>0?1.22:1);
-    p.x+=dx*speed*dt;p.y+=dy*speed*dt;p.jump=Math.max(0,p.jump-dt);
+    const speed=g.speed;
+    // Axis-split grounded movement: resolve X then Y so diagonal steps can't
+    // clip a hole corner; supported() forgives steps that barely cross an edge.
+    p.x+=dx*speed*dt;
+    if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
+    p.y+=dy*speed*dt;p.jump=Math.max(0,p.jump-dt);
     if(p.jump<=0){
-      if(!exists(g,p.x,p.y)){p.alive=false;p.eliminatedAt=g.time;continue;}
-      const i=tileIndex(g,p.x,p.y);if(g.tiles[i]===null)g.tiles[i]=g.time+g.collapse;
+      if(!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
+      const s=steppedTile(g,p);if(s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;
     }
   }
   const alive=g.players.filter(p=>p.alive);

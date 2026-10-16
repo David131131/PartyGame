@@ -1,4 +1,19 @@
 import {COLORS} from './engine.js';
+const CAM_ZOOM=2;
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+/* Camera target in map pixels: follows the local player while alive, then the
+   first survivor, then the map center. Clamped to map bounds plus a sky margin
+   so the view never hugs the island edge; centers when the map fits inside. */
+export function cameraFor(g,me,size,vw=960,vh=640,margin=64,followId=null){
+  const cols=g.cols*size,rows=g.rows*size;
+  const want=followId?g.players.find(p=>p.id===followId&&p.alive):null;
+  const tgt=want||g.players.find(p=>p.id===me&&p.alive)||g.players.find(p=>p.alive)||{x:g.cols/2,y:g.rows/2};
+  let tx=(tgt.x+.5)*size-vw/2,ty=(tgt.y+.5)*size-vh/2;
+  tx=clamp(tx,-margin,cols-vw+margin);ty=clamp(ty,-margin,rows-vh+margin);
+  if(cols<=vw)tx=(cols-vw)/2;
+  if(rows<=vh)ty=(rows-vh)/2;
+  return {x:tx,y:ty};
+}
 function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
 function cloud(c,x,y,s,alpha){
   c.save();c.globalAlpha*=alpha;
@@ -11,8 +26,7 @@ function cloud(c,x,y,s,alpha){
   block(62,-13,19,14,'#f7fdff');block(8,7,71,5,'#ffffff');
   c.restore();
 }
-
-function sky(c,clock){
+function sky(c,clock,par=0){
   const bg=c.createLinearGradient(0,0,0,640);
   bg.addColorStop(0,'#78c6ed');bg.addColorStop(.55,'#b3e1f4');bg.addColorStop(1,'#e2f4f4');
   c.fillStyle=bg;c.fillRect(0,0,960,640);
@@ -22,14 +36,14 @@ function sky(c,clock){
   rect(c,70,47,27,31,'#fff1bb');rect(c,67,52,35,19,'#fff1bb');
   rect(c,82,21,4,10,'#fff7d5');rect(c,82,101,4,10,'#fff7d5');
   rect(c,37,64,10,4,'#fff7d5');rect(c,123,64,10,4,'#fff7d5');
-  cloud(c,25+Math.sin(clock*.08)*19,220,1,.75);
-  cloud(c,794+Math.sin(clock*.06+1)*23,147,1.4,.86);
-  cloud(c,11+Math.sin(clock*.05+2)*24,514,1.8,.8);
-  cloud(c,779+Math.sin(clock*.07+3)*22,447,1.7,.74);
-  cloud(c,359+Math.sin(clock*.04)*30,616,1.4,.65);
+  // Clouds drift with the clock and parallax against the moving camera.
+  cloud(c,25+Math.sin(clock*.08)*19-par,220,1,.75);
+  cloud(c,794+Math.sin(clock*.06+1)*23-par,147,1.4,.86);
+  cloud(c,11+Math.sin(clock*.05+2)*24-par,514,1.8,.8);
+  cloud(c,779+Math.sin(clock*.07+3)*22-par,447,1.7,.74);
+  cloud(c,359+Math.sin(clock*.04)*30-par,616,1.4,.65);
 }
-
-function fallTrail(c,x,base,age,color){
+function fallTrail(c,x,base,age,color,zoom=1){
   // Particle positions are derived from elimination time, not frame rate or state mutation.
   if(age<0||age>.85)return;
   c.save();
@@ -37,10 +51,10 @@ function fallTrail(c,x,base,age,color){
     const elapsed=age-i*.035;
     if(elapsed<0)continue;
     c.globalAlpha=Math.max(0,(1-age/.85)*(1-i/10))*.65;
-    const drift=((i*7)%11-5)*(2+age*5);
-    const y=base-13+Math.max(0,elapsed)*Math.max(0,elapsed)*150;
-    const size=i%3===0?4:2;
-    rect(c,x+drift,y,size,size+(i%2)*3,i%2?'#ffffff':color);
+    const drift=((i*7)%11-5)*(2+age*5)*zoom;
+    const y=base-13*zoom+Math.max(0,elapsed)*Math.max(0,elapsed)*150*zoom;
+    const size=(i%3===0?4:2)*zoom;
+    rect(c,x+drift,y,size,size+(i%2)*3*zoom,i%2?'#ffffff':color);
   }
   c.restore();
 }
@@ -84,59 +98,75 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false){
   rect(c,-1+shift,eyeY+8,3,1,outline);
   c.restore();
 }
+/* One island tile: green → yellow (warning) → red (final second) → falls away. */
+function drawTile(c,px,py,size,left,clock,checker,seed){
+  const falling=left<=0,drop=falling?left*left*210:0;const ty=py+drop;
+  c.globalAlpha=falling?Math.max(0,1+left/.45):1;
+  let color,light,inside,border;
+  if(falling||left<=0.5){color='#dd3b2c';light='#ff9d8a';inside='#c22e20';border='#7c2018';}
+  else if(left<=3){color='#f4d13c';light='#ffed9e';inside='#e2bb2c';border='#8a7420';}
+  else{color=checker?'#93bc68':'#82ac60';light=checker?'#c0df8b':'#b2d682';inside=checker?'#a0c776':'#90ba6d';border='#4e754f';}
+  if(left>0&&left<.32){const flash=Math.floor(clock*12)%2===0;color=flash?'#ff4a33':'#dd3b2c';light='#ffc4b0';}
+  rect(c,px,ty,size-1,size-1,border);
+  rect(c,px+1,ty+1,size-3,size-4,color);rect(c,px+2,ty+1,size-5,2,light);rect(c,px+2,ty+3,2,size-8,light);rect(c,px+6,ty+7,size-13,size-16,inside);rect(c,px+6,ty+size-5,size-9,2,'#00000017');
+  if(left>3&&seed<3){rect(c,px+11,ty+14,2,5,'#638e4d');rect(c,px+14,ty+11,2,8,'#638e4d');rect(c,px+25,ty+25,3,2,'#d0e4a0');}
+  c.globalAlpha=1;
+}
 export class Renderer{
-  constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.positions=new Map();this.previousPhase='';this.endedClock=0;}
-  draw(g,me,clock,preview=false,online=false){
+  constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.positions=new Map();this.previousPhase='';this.endedClock=0;this.lastClock=0;this.camX=null;this.camY=null;}
+  draw(g,me,clock,preview=false,online=false,followId=null){
     const c=this.c;c.clearRect(0,0,960,640);
-    sky(c,clock);
+    const dt=Math.min(.1,Math.max(0,clock-(this.lastClock||clock)));this.lastClock=clock;
+    const zoom=preview?1:CAM_ZOOM;
+    sky(c,clock,this.camX===null?0:this.camX*.12);
     if(g.phase!==this.previousPhase){
-      if(g.phase==='countdown')this.positions.clear();
+      if(g.phase==='countdown'){this.positions.clear();this.camX=this.camY=null;}
       if(g.phase==='ended')this.endedClock=clock;
       this.previousPhase=g.phase;
     }
     // Finish visual falls after the authoritative game clock stops at round end.
     const effectTime=g.time+(g.phase==='ended'?Math.min(.9,Math.max(0,clock-this.endedClock)):0);
-    const size=38,ox=(960-g.cols*size)/2,oy=(640-g.rows*size)/2-3;
+    const size=38*zoom;
+    // Camera: full-map view in the lobby/preview; follow the local player (or an
+    // explicit spectate target) at CAM_ZOOM magnification during play.
+    let ox,oy;
+    if(preview){ox=(960-g.cols*size)/2;oy=(640-g.rows*size)/2-3;this.camX=this.camY=null;}
+    else{
+      const t=cameraFor(g,me,size,960,640,64,followId);
+      if(this.camX===null){this.camX=t.x;this.camY=t.y;}
+      const k=Math.min(1,dt*6);
+      this.camX+=(t.x-this.camX)*k;this.camY+=(t.y-this.camY)*k;
+      ox=-this.camX;oy=-this.camY;
+    }
     for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
       const i=y*g.cols+x,expiry=g.tiles[i],left=expiry===null?Infinity:expiry-effectTime;
       if(left<=-.45)continue;
-      const falling=left<=0,drop=falling?left*left*210:0;const px=ox+x*size,py=oy+y*size+drop;
-      c.globalAlpha=falling?Math.max(0,1+left/.45):1;
-      const warning=left<=3,crack=left<=1;
-      const checker=(x+y)%2===0;
-      let color=checker?'#93bc68':'#82ac60',light=checker?'#c0df8b':'#b2d682',inside=checker?'#a0c776':'#90ba6d';
-      if(warning){color=crack?'#df9954':'#d8bf6a';light=crack?'#ffcc85':'#fff0a6';inside=crack?'#eeb16d':'#e8d384';}
-      if(left<.32){const flash=Math.floor(clock*12)%2===0;color=flash?'#eb625d':'#ce4d51';light='#ffd4ad';inside=flash?'#ff8580':'#e56b69';}
-      rect(c,px,py,size-1,size-1,warning?'#775f47':'#4e754f');
-      rect(c,px+1,py+1,size-3,size-4,color);rect(c,px+2,py+1,size-5,2,light);rect(c,px+2,py+3,2,size-8,light);rect(c,px+6,py+7,size-13,size-16,inside);rect(c,px+6,py+size-5,size-9,2,'#00000017');
-      const seed=(x*31+y*47)%11;
-      if(!warning&&seed<3){rect(c,px+11,py+14,2,5,'#638e4d');rect(c,px+14,py+11,2,8,'#638e4d');rect(c,px+25,py+25,3,2,'#d0e4a0');}
-      if(warning&&!crack){
-        // Corner brackets distinguish the 3-second warning even without color vision.
-        rect(c,px+6,py+6,7,2,'#816939');rect(c,px+6,py+6,2,7,'#816939');
-        rect(c,px+size-13,py+size-8,7,2,'#816939');rect(c,px+size-8,py+size-13,2,7,'#816939');
-      }
-      if(crack){const dark='#713e38';rect(c,px+18,py+4,3,9,dark);rect(c,px+14,py+12,6,3,dark);rect(c,px+13,py+14,3,8,dark);rect(c,px+8,py+21,8,3,dark);if(left<.6){rect(c,px+16,py+20,8,3,dark);rect(c,px+22,py+20,3,10,dark);}}
-    }c.globalAlpha=1;
+      drawTile(c,ox+x*size,oy+y*size,size,left,clock,(x+y)%2===0,(x*31+y*47)%11);
+    }
     [...g.players].sort((a,b)=>a.y-b.y).forEach(p=>{
       const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[idx%8];
-      let pos=this.positions.get(p.id)||{x:p.x,y:p.y};const blend=online?.4:1;pos={x:pos.x+(p.x-pos.x)*blend,y:pos.y+(p.y-pos.y)*blend};this.positions.set(p.id,pos);
+      let pos=this.positions.get(p.id)||{x:p.x,y:p.y};
+      const blend=online?.4:1;
+      pos={x:pos.x+(p.x-pos.x)*blend,y:pos.y+(p.y-pos.y)*blend};
+      this.positions.set(p.id,pos);
       const px=ox+pos.x*size,base=oy+pos.y*size;let py=base;
-      if(!p.alive){
-        const age=effectTime-(p.eliminatedAt??g.time);
-        fallTrail(c,px,base,age,color);
+      // Falling (either mid-fall or already eliminated) shares the same drop animation.
+      const fallStart=p.fallAt||(p.eliminatedAt??g.time);
+      if(!p.alive||p.fallAt){
+        const age=effectTime-fallStart;
+        fallTrail(c,px,base,age,color,zoom);
         if(age>.6)return;
-        py+=age*age*240;c.globalAlpha=Math.max(0,1-age/.6);
+        py+=age*age*240*zoom;c.globalAlpha=Math.max(0,1-age/.6);
       }
-      const jumpHeight=p.jump>0?Math.sin(p.jump/g.jumpDuration*Math.PI)*32:0;
-      if(p.alive){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14),Math.round(base+5),28,7);}
+      const jumpHeight=p.jump>0&&!p.fallAt?Math.sin(p.jump/g.jumpDuration*Math.PI)*32*zoom:0;
+      if(p.alive&&!p.fallAt){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
       py-=jumpHeight;
-      const walk=p.jump>0?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,px,py,color,2, p.face,walk);
-      c.globalAlpha=p.alive?1:c.globalAlpha;c.font='bold 10px monospace';c.textAlign='center';
-      const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12;
-      c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48),width,15);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37));
-      if(p.id===me){rect(c,px-3,py-28,6,3,'#d0ff95');rect(c,px-1,py-25,2,2,'#d0ff95');}c.globalAlpha=1;
+      const walk=p.jump>0||p.fallAt?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
+      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk);
+      c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
+      const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
+      c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48*zoom),width,15*zoom);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
+      if(p.id===me){rect(c,px-3*zoom,py-28*zoom,6*zoom,3*zoom,'#d0ff95');rect(c,px-1*zoom,py-25*zoom,2*zoom,2*zoom,'#d0ff95');}c.globalAlpha=1;
     });
     if(preview){c.textAlign='center';c.fillStyle='#ffffffeb';c.fillRect(330,578,300,28);c.fillStyle='#365d70';c.font='10px monospace';c.fillText('READY WHEN YOU ARE.  MAKE YOUR MOVE.',480,596);}
     if(g.time>=45&&g.phase==='playing'){

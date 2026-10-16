@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Party Game</title>
 <link rel="icon" href="/favicon.svg">
 <style>
@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;background:#101119;overflow:hidden}
 .modal.show{opacity:1;pointer-events:auto}
 .rules-card{position:relative;max-width:440px;width:calc(100% - 40px);background:#181a25;border:2px solid #2d303e;border-radius:16px;padding:26px 28px;color:#eeeef4;font-family:'Space Grotesk',system-ui,sans-serif;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .rules-card h2{margin:0 0 14px;font-size:20px;letter-spacing:1px}
-.rules-card h2 b{color:#c4f67c}
+.rules-heading{display:flex;flex-direction:column;align-items:center;gap:14px}.rules-heading img{display:block;width:160px;height:auto;image-rendering:pixelated}.rules-heading span{font-size:16px}
 .rules-card ul{margin:0;padding-left:18px;line-height:1.9;font-size:14px;color:#c9cbe0}
 .rules-card ul b{color:#ad9cf0}
 .rules-card .close{position:absolute;top:12px;right:14px;background:transparent;border:0;color:#9497ab;font-size:20px;cursor:pointer;line-height:1;padding:6px}
@@ -42,11 +42,17 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
 /* ---------- enter overlay (splash) ---------- */
 .enter-overlay{position:fixed;inset:0;z-index:10;display:grid;place-items:end center;padding-bottom:11vh;cursor:pointer;overflow:hidden;transition:opacity .6s ease}
 .enter-overlay.hide{opacity:0;pointer-events:none}
-/* The intro video plays once, then freezes on its last frame.
-   transform shifts + zooms the video so the baked-in title sits screen-center. */
-.enter-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:translate(-6.66%,2.9%) scale(1.13)}
+/* The intro video loops continuously behind the click prompt. */
+.enter-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .enter-inner{position:relative;z-index:2;text-align:center;padding:0 20px}
-.enter-cta{display:block;width:min(66vw,700px);margin:0 auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+/* CTA tap-pulse: a periodic press-down that invites the click. */
+.enter-cta{display:block;width:min(66vw,700px);margin:0 auto;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5));animation:ctaTap 2.4s ease-in-out infinite}
+@keyframes ctaTap{
+  0%,52%,100%{transform:scale(1) translateY(0)}
+  63%{transform:scale(.93) translateY(4px)}
+  78%{transform:scale(1.04) translateY(-3px)}
+  90%{transform:scale(1) translateY(0)}
+}
 
 /* ---------- toast ---------- */
 .toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%) translateY(16px);background:#ad9cf0;color:#14161f;font:12px 'Space Mono',monospace;letter-spacing:.5px;padding:12px 22px;border-radius:10px;opacity:0;pointer-events:none;transition:.25s;z-index:6}
@@ -63,6 +69,7 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
   .title,.spark{animation:none!important}
 }
 </style>
+<link rel="stylesheet" href="/landscape.css">
 </head>
 <body>
 <img class="home-bg" src="/home-bg.webp" alt="">
@@ -78,11 +85,11 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
 <div class="modal" id="modal" role="dialog" aria-label="Rules">
   <div class="rules-card">
     <button class="close" id="modal-close" aria-label="Close">✕</button>
-    <h2>PARTY <b>GAME</b> · HOW TO PLAY</h2>
+    <h2 class="rules-heading"><img src="/title.webp" alt="Party Game" width="815" height="508"><span>HOW TO PLAY</span></h2>
     <ul>
       <li><b>2–8 players</b> join a room with a 6-character code. No login, no install.</li>
       <li>Every mini-game round lasts <b>under 3 minutes</b>.</li>
-      <li><b>SkyWalker</b> — tiles you step on vanish 1 second later. Don't fall. <b>Last walker standing wins.</b></li>
+      <li><b>SkyWalker</b> — tiles vanish 1 second after you step on them. Fall into a hole and you're out. <b>Last slime standing wins.</b></li>
       <li>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, hop with <kbd>SPACE</kbd>. Phones get touch controls.</li>
     </ul>
   </div>
@@ -93,8 +100,7 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
 <audio id="bgm" src="/home-bgm.m4a" loop preload="auto"></audio>
 
 <div class="enter-overlay" id="enter" role="button" tabindex="0" aria-label="Enter the game">
-  <video class="enter-video" id="enter-video" src="/enter-bg.mp4" autoplay muted playsinline poster="/home-bg.webp"></video>
-  <img class="enter-video" id="enter-freeze" src="/enter-freeze.webp" alt="" hidden>
+  <video class="enter-video" id="enter-video" src="/enter-bg.mp4" autoplay muted loop playsinline poster="/home-bg.webp"></video>
   <div class="enter-inner">
     <img class="enter-cta" src="/click-enter.webp" alt="Click to enter">
   </div>
@@ -124,10 +130,7 @@ $('start').onclick=()=>location.href='/';
 
 /* Enter overlay: the first click anywhere starts the looping BGM and reveals the menu.
    (Browsers only allow audio after a user gesture — this overlay is that gesture.) */
-const bgm=$('bgm'),enter=$('enter'),intro=$('enter-video'),freeze=$('enter-freeze');
-/* When the intro finishes, swap to the exact last frame (static image) —
-   avoids any browser quirk about which frame shows after 'ended'. */
-intro.addEventListener('ended',()=>{intro.hidden=true;freeze.hidden=false;});
+const bgm=$('bgm'),enter=$('enter'),intro=$('enter-video');
 enter.addEventListener('click',()=>{
   bgm.volume=.55;
   bgm.play().catch(()=>{});
@@ -141,5 +144,6 @@ $('modal-close').onclick=()=>$('modal').classList.remove('show');
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').classList.remove('show');});
 </script>
+<script src="/orientation.js"></script>
 </body>
 </html>

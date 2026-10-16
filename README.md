@@ -14,7 +14,7 @@ Open http://localhost:4173. Click **PRACTICE** to play against 3 bots, or open t
 
 ## Controls & rules
 
-- WASD / arrow keys to move; Space to hop, 2.4 s cooldown. Phones get an on-screen D-pad and jump button.
+- WASD / arrow keys to move; Space to hop (no cooldown — jump again the moment you land). Phones get an on-screen D-pad and jump button.
 - Tiles you step on vanish 1 second later; stepping on them again does not refresh the timer.
 - Fall into a hole or walk off the platform and you're out. Last walker standing wins; simultaneous falls tie.
 - After 45 s the outer ring starts collapsing; the round hard-stops at 120 s, surviving players tie.

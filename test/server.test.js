@@ -16,7 +16,10 @@ test('two clients: room sync, host permissions, game start, movement, replay and
     for(let i=0;i<5;i++){await post('input',{token:a.token,x:1,y:0,jump:false});await new Promise(r=>setTimeout(r,50));}
     const ga=(await snap(a.token)).game,gb=(await snap(b.token)).game;
     assert.ok(ga.players[0].x>3.5);assert.ok(Math.abs(ga.players[0].x-gb.players[0].x)<.3);assert.ok(ga.tiles.some(t=>t!==null));
-    await new Promise(r=>setTimeout(r,1400));assert.equal((await snap(a.token)).game.phase,'ended');
+    // Both clients must eventually fall through both islands; poll instead of assuming a fixed death time.
+    let ended=false;
+    for(let i=0;i<40&&!ended;i++){await new Promise(r=>setTimeout(r,200));ended=(await snap(a.token)).game.phase==='ended';}
+    assert.equal(ended,true);
     assert.equal((await post('start',{token:a.token})).status,200);
     await post('leave',{token:a.token});a=null;assert.equal((await snap(b.token)).host,b.id);
     assert.equal((await post('input',{token:'not-a-token',x:0,y:0})).status,401);
