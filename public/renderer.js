@@ -59,12 +59,10 @@ export function fallTrail(c,x,base,age,color,zoom=1){
   c.restore();
 }
 /* Lazy-loaded accessory images (hat01..hat17), shared by preview and game.
-   HAT_DY fine-tunes a hat's vertical seat (positive = lower onto the head);
-   HAT_FLIP mirrors a hat horizontally. */
+   HAT_DY fine-tunes a hat's vertical seat; positive = lower onto the head. */
 const HAT_DY={17:4};
-const HAT_FLIP=new Set([17]);
 const hatImages=new Map();
-export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';img.dy=HAT_DY[id]||0;img.flip=HAT_FLIP.has(id);hatImages.set(id,img);}return hatImages.get(id);}
+export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';img.dy=HAT_DY[id]||0;hatImages.set(id,img);}return hatImages.get(id);}
 export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   c.save();
   c.translate(Math.round(x),Math.round(y));
@@ -105,12 +103,8 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   rect(c,-1+shift,eyeY+8,3,1,outline);
   // Hat goes on TOP of the body so it reads as worn in front of the slime.
   if(hat&&hat.complete&&hat.naturalWidth){
-    const hw=22,hhy=20,hatY=top-hhy+4+(hat.dy||0);
-    if(hat.flip){
-      c.save();c.translate(0,hatY+hhy/2);c.scale(-1,1);
-      c.drawImage(hat,-hw/2,-hhy/2,hw,hhy);
-      c.restore();
-    }else c.drawImage(hat,-hw/2,hatY,hw,hhy);
+    const hw=22,hhy=20;
+    c.drawImage(hat,-hw/2,top-hhy+4+(hat.dy||0),hw,hhy);
   }
   c.restore();
 }
