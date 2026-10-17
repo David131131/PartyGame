@@ -62,6 +62,9 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/start'){
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'The game has already started.'});
         if(r.players.length<2)return json(res,400,{error:'You need at least 2 players to start.'});
+        // The host may reselect the game pool between parties (same room).
+        const sel=Array.isArray(b.games)?b.games.filter(g=>ENGINES[g]):[];
+        if(sel.length)r.games=sel;
         // Build the shuffled party queue, then deal the first game.
         const pool=(r.games.length?r.games:['skywalker']).slice();
         for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
@@ -89,6 +92,9 @@ setInterval(()=>{for(const r of rooms.values()){
     // they persist into the next round (and the lobby scoreboard).
     if(r.game.phase==='ended'&&r.gamePhase!=='ended'){
       for(const gp of r.game.players){const rp=r.players.find(q=>q.id===gp.id);if(rp)rp.score=gp.score;}
+      // The last queued round finishes the party: straight to the final
+      // standings, no ready gate for a game that will never come.
+      if(r.queue&&r.queueIndex>=r.queue.length-1&&!r.partyDone){r.partyDone=true;r.ready=new Set();}
     }
     r.gamePhase=r.game.phase;
   }

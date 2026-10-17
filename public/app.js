@@ -147,9 +147,9 @@ function updateLineup(){
 }
 $('select-skywalker').onchange=()=>{updateLineup();$('host-message').textContent='';};
 $('select-potato').onchange=()=>{updateLineup();$('host-message').textContent='';};
-$('create').onclick=()=>{showMessage('');updateLineup();showScreen('host');};
-$('host-back').onclick=()=>{showScreen('party');$('create').focus();};
-$('host-create').onclick=()=>enterRoom('create');
+$('create').onclick=()=>{hostFromRoom=false;$('host-create').textContent='CREATE ROOM ↗';showMessage('');updateLineup();showScreen('host');};
+$('host-back').onclick=()=>{if(hostFromRoom){hostFromRoom=false;$('host-create').textContent='CREATE ROOM ↗';showScreen('arena');}else{showScreen('party');$('create').focus();}};
+$('host-create').onclick=()=>{if(room)hostStart();else enterRoom('create');};
 const cover=$('skywalker-cover').getContext('2d');cover.imageSmoothingEnabled=false;
 cover.fillStyle='#a8dced';cover.fillRect(0,0,300,160);
 cover.fillStyle='#f8fdff';cover.fillRect(17,32,52,12);cover.fillRect(29,25,28,10);cover.fillRect(235,102,48,12);cover.fillRect(248,95,22,10);
@@ -170,8 +170,23 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(room.code);s
 $('again').onclick=async()=>{
   if(mode==='practice'){practice();return;}
   if(room?.queue&&!room.partyDone){try{await request('ready');}catch(e){showMessage(e.message);}return;}
+  if(room?.partyDone&&room.host===room.id){openHostChooser();return;}
   if(room?.host===room?.id){try{await request('start');$('end-screen').hidden=true;focusArena();}catch(e){showMessage(e.message);}}
 };
+/* After the final standings, the host reselects games in the SAME room. */
+let hostFromRoom=false;
+function openHostChooser(){
+  hostFromRoom=true;
+  for(const id of ['skywalker','potato'])$('select-'+id).checked=!!(room.games||[]).includes(id);
+  updateLineup();
+  $('host-create').textContent='START PARTY ↗';
+  showScreen('host');
+}
+async function hostStart(){
+  const games=['skywalker','potato'].filter(id=>$('select-'+id)?.checked);
+  if(!games.length)return showMessage('Pick at least one game.');
+  try{await request('start',{games});showScreen('arena');$('end-screen').hidden=true;focusArena();}catch(e){showMessage(e.message);}
+}
 $('back').onclick=()=>{if(mode==='online')leaveRoom();else resetPreview();};
 $('nickname').oninput=updateProfile;
 function clearInput(){keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();}
@@ -306,16 +321,20 @@ function updateUI(g){
       $('round-info').textContent=final?'FINAL STANDINGS':isParty?`ROUND ${Math.min(room.queueIndex+1,room.queue.length)} / ${room.queue.length}${room.queueIndex+1<room.queue.length?' · NEXT: '+TITLES[room.queue[room.queueIndex+1]]:''}`:'ROUND COMPLETE';
       $('result-title').textContent=final?'PARTY COMPLETE!':draw?'DRAW':win?(gameId==='potato'?'YOU OUTLIVED THE BOMB!':gameId==='colorrush'?'YOU CLAIMED THE LAST TILE!':'YOU ARE THE LAST WALKER!'):'SO CLOSE — GO AGAIN';
       $('result-detail').textContent=final?('Champion: '+leader.name+' · '+(leader.score||0)+' pts'):draw?(gameId==='potato'?'The bomb took everyone — one more round to decide.':gameId==='colorrush'?(g.winners.length?'Time is up — shared survival. Play again!':'Everyone missed the color — try another round.'):'No one owns the sky — one more round to decide.'):'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+' · Survived '+Math.max(0,Math.floor(g.time))+' seconds';
-      // Party scoreboard between rounds.
-      $('standings').replaceChildren(...sorted.map((p,i)=>{const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar';const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));
+      // Party scoreboard between rounds; medals for the top three.
+      $('standings').replaceChildren(...sorted.map((p,i)=>{const medal=i<3&&(p.score||0)>0?['gold','silver','bronze'][i]:'';const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'')+(medal?' '+medal:'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar';if(medal){const m=document.createElement('span');m.className='st-medal';m.textContent=['1ST','2ND','3RD'][i];row.append(m);}const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));
       const readyCount=(room.ready||[]).length,alreadyReady=(room.ready||[]).includes(room.id);
       if(isParty&&!final){
         $('again').textContent=alreadyReady?'WAITING FOR OTHERS…':'READY NEXT ↗';
         $('again').disabled=alreadyReady;
         $('ready-status').textContent=alreadyReady?`${readyCount} / ${room.players.length} ready · next game starts when everyone is ready.`:'Everyone presses READY to start the next game.';
+      }else if(final){
+        $('again').disabled=mode==='online'&&room.host!==room.id;
+        $('again').textContent=$('again').disabled?'WAITING FOR HOST':'CHOOSE GAMES ↗';
+        $('ready-status').textContent=$('again').disabled?'The host picks the next games for this party.':'Pick the next games — same room, same scoreboard.';
       }else{
         $('again').disabled=mode==='online'&&room.host!==room.id;
-        $('again').textContent=final?( $('again').disabled?'WAITING FOR HOST':'PARTY AGAIN ↗'):mode==='online'?( $('again').disabled?'Waiting for host':'START NEXT ROUND ↗'):'PLAY AGAIN ↗';
+        $('again').textContent=$('again').disabled?'Waiting for host':mode==='online'?'START NEXT ROUND ↗':'PLAY AGAIN ↗';
         $('ready-status').textContent='';
       }
       $('back').textContent=mode==='online'?'LEAVE ROOM':'BACK TO LOBBY';beep(win||final?1047:220,.25);
