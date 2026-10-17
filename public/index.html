@@ -23,6 +23,36 @@
 .solo-menu{display:flex;flex-direction:column;gap:8px;background:#fffffff2;border:1px solid #c3dce7;border-radius:14px;padding:10px;box-shadow:0 12px 30px #426e8540}
 .solo-menu[hidden]{display:none}
 .solo-menu .button{min-width:160px;text-align:center}
+/* Compact phone layout: preview on the left, compact pickers on the right,
+   so the slime stays visible next to its controls on small screens. */
+/* The landscape "stage" locks scrolling globally. Let each setup screen scroll
+   inside its stage instead, so tall screens (profile studio) never get squeezed. */
+@media (orientation:landscape){
+  body:not([data-screen="arena"]) .entry-screen{overflow-y:auto}
+  /* The profile studio is too tall for the squeezed stage grid; let it flow
+     naturally and scroll inside the stage instead of collapsing. */
+  body[data-screen="profile"] .entry-screen{display:block}
+  body[data-screen="profile"] .profile-layout{height:auto;margin-bottom:24px}
+}
+@media (max-width:760px), (max-height:500px){
+  .entry-heading{margin-bottom:12px}
+  .entry-heading h1{font-size:24px}
+  .entry-heading p{font-size:11px;margin-top:4px}
+  .entry-progress{margin-bottom:12px}
+  .profile-layout{grid-template-columns:1fr;gap:16px;max-width:600px}
+  .slime-studio{display:grid;grid-template-columns:44% 1fr;grid-template-rows:auto auto;overflow:hidden}
+  .slime-studio>.card-label{grid-column:1/-1;grid-row:1}
+  .slime-preview{grid-column:1;grid-row:2;align-self:center;min-width:0;padding-bottom:6px}
+  .slime-preview canvas{width:100%;max-width:none;height:auto;display:block}
+  .slime-preview #preview-name{font-size:10px;padding:3px 10px;margin-top:-12px}
+  .studio-bottom{grid-column:2;grid-row:2;min-width:0;padding:12px 14px;text-align:left;max-height:320px;overflow-y:auto}
+  .studio-bottom h2{font-size:17px;margin:0 0 2px}
+  .studio-bottom p{font-size:11px;margin:0 0 8px}
+  .color-swatches{margin:6px 0 10px;gap:6px}
+  .color-swatch{width:24px;height:24px;border-radius:7px}
+  .hat-grid{grid-template-columns:repeat(4,1fr);gap:6px;max-height:170px}
+  .hat-cell{padding:3px;border-width:2px}
+}
 /* Spectator view switcher */
 .spectating{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
 .spectate-nav{display:flex;align-items:center;gap:12px}
@@ -78,14 +108,14 @@ body.in-round .play-layout{grid-template-columns:minmax(0,1fr)}
   <main id="arena-screen" hidden>
     <div class="play-layout">
       <section class="arena-panel" aria-label="SkyWalker arena">
-        <div class="arena-bar"><button id="landscape-exit" class="icon-button" aria-label="Leave game">← EXIT</button><span><i class="live-dot"></i><b id="mode-label">CLOUD GARDEN</b><small id="phase-label">WAITING TO START</small></span><span class="arena-meta"><span id="alive">04 WALKERS</span><b id="timer">02:00</b></span></div>
-        <div class="canvas-wrap"><canvas id="game" width="960" height="640" tabindex="0" aria-label="SkyWalker tile arena — move with WASD or arrow keys, jump with Space"></canvas><span class="arena-coordinate">SECTOR 01 / CLOUD GARDEN</span><section class="players-card" aria-label="Scoreboard"><div class="card-label"><span>SCOREBOARD</span><span id="player-count">04</span></div><div id="players"></div></section><div id="countdown" class="countdown" hidden></div><div id="spectating" class="spectating" hidden><span>YOU FELL · SPECTATING</span><span class="spectate-nav"><button id="spectate-prev" aria-label="Previous player">◀</button><b id="spectate-name">—</b><button id="spectate-next" aria-label="Next player">▶</button></span><small>ARROW KEYS TO SWITCH</small></div><div id="end-screen" class="end-screen" hidden><div class="result-card"><div class="eyebrow">ROUND COMPLETE</div><div class="trophy">♛</div><h2 id="result-title">ROUND OVER</h2><p id="result-detail"></p><button id="again" class="button primary">PLAY AGAIN <span>↗</span></button><button id="back" class="text-button">BACK TO LOBBY</button></div></div></div>
+        <div class="arena-bar"><button id="landscape-exit" class="icon-button" aria-label="Leave game">← EXIT</button><span><i class="live-dot"></i><b id="mode-label">CLOUD GARDEN</b><small id="phase-label">WAITING TO START</small></span><span class="arena-meta"><span id="alive">04 WALKERS</span><span id="dash-status" class="dash-status" hidden role="status">SHIFT · DASH 1/1</span><b id="timer">02:00</b></span></div>
+        <div class="canvas-wrap"><canvas id="game" width="960" height="640" tabindex="0" aria-label="SkyWalker tile arena — move with WASD or arrow keys, jump with Space"></canvas><div id="tunnel-hint" class="tunnel-hint" hidden role="status"><span class="tunnel-key" aria-hidden="true">F</span><div class="tunnel-message"><strong id="tunnel-prompt">Press F to enter tunnel</strong><span id="tunnel-route"></span><small class="tunnel-touch-tip">Or tap ENTER on the right</small><small id="tunnel-countdown" hidden aria-hidden="true"></small></div></div><span class="arena-coordinate">SECTOR 01 / CLOUD GARDEN</span><section class="players-card" aria-label="Scoreboard"><div class="card-label"><span>SCOREBOARD</span><span id="player-count">04</span></div><div id="players"></div></section><div id="countdown" class="countdown" hidden></div><div id="spectating" class="spectating" hidden><span>YOU FELL · SPECTATING</span><span class="spectate-nav"><button id="spectate-prev" aria-label="Previous player">◀</button><b id="spectate-name">—</b><button id="spectate-next" aria-label="Next player">▶</button></span><small>ARROW KEYS TO SWITCH</small></div><div id="end-screen" class="end-screen" hidden><div class="result-card"><div class="eyebrow">ROUND COMPLETE</div><div class="trophy">♛</div><h2 id="result-title">ROUND OVER</h2><p id="result-detail"></p><button id="again" class="button primary">PLAY AGAIN <span>↗</span></button><button id="back" class="text-button">BACK TO LOBBY</button></div></div></div>
       </section>
       <aside class="side-panel">
         <section class="session-card"><div class="card-label"><span>YOUR PARTY</span><span class="little-spark">✦</span></div><h2 id="session-title">Ready to jump in?</h2><p class="muted" id="session-subtitle">Warm up against 3 practice bots first.</p><div id="room-ui" hidden><div class="room-code-box"><span>ROOM CODE</span><b id="room-number"></b><button id="copy" class="text-button" aria-label="Copy room code">COPY</button></div><button id="start" class="button primary">START ROUND <span>↗</span></button><button id="leave" class="text-button">LEAVE ROOM</button></div><div id="practice-ui" hidden><div class="practice-note">Solo practice · 3 AI opponents<br>Use the controls below — keep moving.</div><button id="quit-practice" class="button secondary">END PRACTICE</button></div><p id="message" role="status" class="message"></p></section>
       </aside>
     </div>
-    <div class="touch-controls" aria-label="Touch controls"><div class="joystick-group"><div id="touch-stick" class="joystick" role="group" aria-label="Movement joystick" aria-describedby="joystick-help"><span class="joystick-cross" aria-hidden="true"></span><span class="joystick-thumb" aria-hidden="true"></span></div><span id="joystick-help">DRAG TO MOVE</span></div><button id="touch-jump">JUMP ↗</button><button id="touch-pass" hidden>PASS ✦</button></div>
+    <div class="touch-controls" aria-label="Touch controls"><div class="joystick-group"><div id="touch-stick" class="joystick" role="group" aria-label="Movement joystick" aria-describedby="joystick-help"><span class="joystick-cross" aria-hidden="true"></span><span class="joystick-thumb" aria-hidden="true"></span></div><span id="joystick-help">DRAG TO MOVE</span></div><div class="touch-actions"><button id="touch-dash" hidden>DASH 1/1</button><button id="touch-pass" hidden>PASS ✦</button><button id="touch-tunnel" hidden>TUNNEL · F</button><button id="touch-jump">JUMP ↗</button></div></div>
   </main>
 </div>
 <script src="/orientation.js"></script>

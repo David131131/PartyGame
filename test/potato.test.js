@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,createPlayer,step,wallAt,RULES} from '../public/potato.js';
+import {createGame,createPlayer,step,wallAt,elevationAt,terrainAt,tunnelNear,tunnelCooldown,RULES} from '../public/potato.js';
 const fixture=n=>{const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));g.time=0;g.phase='playing';return g;};
 const finishCountdown=g=>{while(g.phase==='countdown')step(g,.05);};
 test('hot potato: countdown assigns the bomb to one player when play starts',()=>{
@@ -64,33 +64,30 @@ test('hot potato: last slime standing wins and party points follow placement',()
   assert.equal(g.players[2].score,7);
   assert.equal(g.players[1].score,4);
 });
-test('hot potato: the bomb holder runs faster',()=>{
-  const g=fixture(2);g.holder='p1';g.bombAt=g.time+5;
-  const h=g.players[0],v=g.players[1];
-  h.x=3.5;h.y=3.5;v.x=12;v.y=6;
-  step(g,.05,{p0:{x:1},p1:{x:0}});
-  const normalStep=h.x-3.5;
-  step(g,.05,{p0:{x:0},p1:{x:1}});
-  const holderStep=v.x-12;
-  assert.ok(holderStep>normalStep*1.2,'holder moves further per tick');
+test('hot potato: bomb holder moves at exactly 1.2 times ordinary speed',()=>{
+  const g=fixture(2);g.holder='p1';g.bombAt=5;
+  const a=g.players[0],b=g.players[1];a.x=3.5;a.y=3.5;b.x=15.5;b.y=3.5;
+  step(g,.05,{p0:{x:1},p1:{x:1}});
+  assert.ok(Math.abs((a.x-3.5)*1.2-(b.x-15.5))<1e-9);
+  assert.ok(Math.abs(a.x-3.5-g.speed*.05)<1e-9);
 });
 test('hot potato: walls block movement and spawns sit on open tiles',()=>{
   const g=createGame([createPlayer('a','A'),createPlayer('b','B')]);
   for(const p of g.players)assert.equal(wallAt(g,p.x,p.y),false,'spawn on open tile');
   assert.equal(wallAt(g,0.5,0.5),true,'rim is solid');
-  assert.equal(wallAt(g,6.5,4.5),true,'plateau edge is solid');
-  assert.equal(wallAt(g,8.5,4.5),false,'stair is open');
-  const w=createGame([createPlayer('a','A')]);
-  const p=w.players[0];p.x=6.5;p.y=3.2;
+  assert.equal(wallAt(g,g.plateau.x0+.5,g.plateau.y0+.5),true,'plateau edge is solid');
+  assert.equal(wallAt(g,g.cols/2,g.plateau.y0+.5),false,'stair is open');
+  const w=createGame([createPlayer('a','A'),createPlayer('b','B')]);w.time=0;
+  const p=w.players[0];p.x=w.plateau.x0+.5;p.y=w.plateau.y0-.2;
   for(let i=0;i<12;i++)step(w,.05,{a:{y:1}});
-  assert.ok(p.y<4,'cannot enter the plateau wall tile');
+  assert.ok(p.y<w.plateau.y0,'cannot enter the plateau wall tile');
 });
 test('hot potato: Space jumps and the hop clears obstacles',()=>{
   const g=fixture(2);g.holder='p1';g.bombAt=g.time+5;
   const p=g.players[0];
-  p.x=5.5;p.y=5.5;                     // wall at (6,5) blocks grounded moves
+  p.x=g.plateau.x0-.5;p.y=g.plateau.y0+1.5; // jump through the west parapet
   for(let i=0;i<10;i++)step(g,.05,{p0:{x:1,jump:i===0},p1:{}});
-  assert.ok(p.x>7,'landed inside the plateau');
+  assert.ok(p.x>g.plateau.x0+1,'landed inside the plateau');
   assert.equal(wallAt(g,p.x,p.y),false);
 });
 test('hot potato: players stay inside the arena',()=>{
@@ -100,4 +97,233 @@ test('hot potato: players stay inside the arena',()=>{
     assert.ok(p.x>=.5&&p.x<=RULES.cols-.5,'x in bounds');
     assert.ok(p.y>=.5&&p.y<=RULES.rows-.5,'y in bounds');
   }
+});
+test('hot potato: map obstacles exactly match collision tiles and snapshots retain the map',()=>{
+  const g=fixture(8),copy=JSON.parse(JSON.stringify(g));
+  assert.deepEqual(copy,g);
+  const obstacles=new Set(copy.map.obstacles.map(o=>`${o.x},${o.y}`));
+  for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
+    assert.equal(obstacles.has(`${x},${y}`),Boolean(wallAt(copy,x+.5,y+.5)));
+    assert.equal(elevationAt(copy,x+.5,y+.5),elevationAt(g,x+.5,y+.5));
+  }
+});
+test('hot potato: all eight spawns and four stairs share a connected walkable courtyard',()=>{
+  const g=fixture(8),start=g.players[0],queue=[[Math.floor(start.x),Math.floor(start.y)]],seen=new Set();
+  for(let i=0;i<queue.length;i++){
+    const [x,y]=queue[i],key=`${x},${y}`;if(seen.has(key)||wallAt(g,x+.5,y+.5))continue;
+    seen.add(key);for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]])queue.push([x+dx,y+dy]);
+  }
+  for(const p of g.players)assert.ok(seen.has(`${Math.floor(p.x)},${Math.floor(p.y)}`));
+  for(const s of g.map.stairs)assert.ok(seen.has(`${s.x},${s.y}`));
+  assert.ok(seen.has(`${Math.floor(g.cols/2)},${Math.floor(g.rows/2)}`),'terrace center is reachable without jumping');
+});
+test('hot potato: each stair continuously joins ground and terrace elevations',()=>{
+  const g=fixture(2),e=.00001;
+  for(const stair of g.map.stairs){
+    const horizontal=stair.dir==='east'||stair.dir==='west',reverse=stair.dir==='south'||stair.dir==='east';
+    const at=t=>elevationAt(g,stair.x+(horizontal?t:.5),stair.y+(horizontal?.5:t));
+    assert.ok(Math.abs(at(e)-(reverse?1:0))<.0001);
+    assert.equal(at(.5),.5);
+    assert.ok(Math.abs(at(1-e)-(reverse?0:1))<.0001);
+  }
+  assert.equal(elevationAt(g,g.cols/2,g.rows/2),1);assert.equal(elevationAt(g,3.5,3.5),0);
+});
+
+test('hot potato: expanded arena has only walkable boost tiles and four paired tunnels',()=>{
+  const g=fixture(8);assert.equal(g.cols,19);assert.equal(g.rows,15);
+  assert.ok(g.map.pads.length>0);assert.ok(g.map.pads.every(p=>p.kind==='boost'));
+  assert.ok(g.map.effects.every(row=>!row.includes('ice')));assert.equal(g.map.tunnels.length,4);
+  for(const t of g.map.tunnels){
+    assert.equal(wallAt(g,t.x+.5,t.y+.5),false);
+    const exit=g.map.tunnels.find(e=>e.id===t.to);assert.ok(exit);assert.equal(exit.to,t.id);assert.equal(exit.pair,t.pair);
+    assert.ok(!g.map.pads.some(p=>p.x===t.x&&p.y===t.y));
+  }
+  for(const pad of g.map.pads){
+    assert.equal(wallAt(g,pad.x+.5,pad.y+.5),false);
+    assert.equal(terrainAt(g,pad.x+.5,pad.y+.5),pad.kind);
+    assert.ok(!g.players.some(p=>Math.floor(p.x)===pad.x&&Math.floor(p.y)===pad.y));
+  }
+});
+test('hot potato: boost lasts two seconds after leaving and composes with the holder speed bonus',()=>{
+  for(const holder of ['p0','p1']){
+    const g=fixture(2);g.holder=holder;g.bombAt=10;
+    const roleSpeed=g.speed*(holder==='p0'?g.holderMultiplier:1);
+    const pad=g.map.pads[0],p=g.players[0];p.x=pad.x+.2;p.y=pad.y+.5;
+    step(g,.05,{p0:{x:1}});
+    assert.ok(Math.abs(p.x-(pad.x+.2)-roleSpeed*g.boostMultiplier*.05)<1e-9);
+    assert.ok(Math.abs(p.boostUntil-g.time-2)<1e-9);
+    const until=p.boostUntil;
+    p.x=1.3;p.y=2.5;step(g,.05,{p0:{x:1}});
+    assert.equal(p.terrain,'normal');assert.equal(p.boostUntil,until);
+    assert.ok(Math.abs(p.x-1.3-roleSpeed*g.boostMultiplier*.05)<1e-9);
+    while(g.time<until-1e-8)step(g,.05);
+    const x=p.x;step(g,.05,{p0:{x:1}});assert.ok(Math.abs(p.x-x-roleSpeed*.05)<1e-9);
+  }
+});
+test('hot potato: staying on or revisiting boost pads refreshes time without stacking speed',()=>{
+  const g=fixture(2),pad=g.map.pads[0],p=g.players[0];g.holder='p1';g.bombAt=10;
+  p.x=pad.x+.5;p.y=pad.y+.5;
+  for(let i=0;i<15;i++)step(g,.05);
+  assert.ok(Math.abs(p.boostUntil-g.time-2)<1e-9);
+  const x=p.x;step(g,.05,{p0:{x:1}});assert.ok(Math.abs(p.x-x-g.speed*g.boostMultiplier*.05)<1e-9);
+  p.x=1.5;p.y=2.5;for(let i=0;i<10;i++)step(g,.05);
+  const old=p.boostUntil;p.x=pad.x+.5;p.y=pad.y+.5;step(g,.05);
+  assert.ok(p.boostUntil>old);assert.ok(Math.abs(p.boostUntil-g.time-2)<1e-9);
+});
+test('hot potato: jumping over a pad does not activate it; an existing boost survives a jump',()=>{
+  const g=fixture(2),pad=g.map.pads[0],p=g.players[0];g.holder='p1';g.bombAt=10;
+  p.x=pad.x+.2;p.y=pad.y+.5;step(g,.05,{p0:{x:1,jump:true}});
+  assert.equal(p.boostUntil,0);assert.ok(Math.abs(p.x-(pad.x+.2)-g.speed*.05)<1e-9);
+  p.x=1.3;p.y=2.5;p.jump=0;p.boostUntil=g.time+1;
+  step(g,.05,{p0:{x:1,jump:true}});assert.ok(Math.abs(p.x-1.3-g.speed*g.boostMultiplier*.05)<1e-9);
+});
+test('hot potato: dash is one charge per player, has a fixed duration, and cannot repeat before an explosion',()=>{
+  const g=fixture(3),p=g.players[0];g.holder='p2';g.bombAt=10;p.x=3.5;p.y=2.5;
+  assert.ok(g.players.every(p=>p.dashCharges===1));
+  for(let i=0;i<6;i++)step(g,.05,{p0:{x:1,dash:i===0}});
+  assert.equal(p.dashCharges,0);assert.equal(p.dashLeft,0);
+  const expected=g.speed*(g.dashMultiplier*g.dashDuration+.3-g.dashDuration);
+  assert.ok(Math.abs(p.x-3.5-expected)<1e-9);
+  const x=p.x;step(g,.05,{p0:{x:1,dash:true}});
+  assert.ok(Math.abs(p.x-x-g.speed*.05)<1e-9);assert.equal(p.dashLeft,0);
+  assert.equal(g.players[1].dashCharges,1,'unused charges belong to each individual');
+});
+test('hot potato: diagonal dashes and tiny direction inputs do not change dash speed',()=>{
+  for(const vector of [{x:1,y:0},{x:1,y:1},{x:.001,y:.001}]){
+    const g=fixture(2),p=g.players[0];g.holder='p1';g.bombAt=10;p.x=9.5;p.y=3.5;
+    step(g,.05,{p0:{...vector,dash:true}});
+    assert.ok(Math.abs(Math.hypot(p.x-9.5,p.y-3.5)-g.speed*g.dashMultiplier*.05)<1e-9);
+  }
+});
+test('hot potato: dashes respect walls and cannot skip a one-tile crate',()=>{
+  const g=fixture(2),p=g.players[0];g.holder='p1';g.bombAt=10;
+  p.x=g.plateau.x0-.1;p.y=g.plateau.y0+.5;
+  for(let i=0;i<8;i++)step(g,.05,{p0:{x:1,dash:i===0}});
+  assert.ok(p.x<g.plateau.x0);assert.equal(wallAt(g,p.x,p.y),false);
+  assert.equal(p.dashCharges,0);
+});
+test('hot potato: pass keeps the fuse and spent dash charges, explosion refills living slimes to exactly one',()=>{
+  const g=fixture(4);g.holder='p0';g.bombAt=5;
+  const [a,b,c,d]=g.players;a.x=3.5;a.y=2.5;b.x=4.5;b.y=2.5;
+  a.dashCharges=0;b.dashCharges=0;c.dashCharges=1;d.alive=false;d.dashCharges=0;
+  step(g,.05,{p0:{action:true}});assert.equal(g.holder,'p1');assert.equal(g.bombAt,5);
+  assert.equal(a.dashCharges,0);assert.equal(b.dashCharges,0);
+  g.bombAt=g.time+.05;step(g,.05);
+  assert.equal(b.alive,false);assert.equal(b.dashCharges,0);assert.equal(b.dashLeft,0);
+  assert.equal(a.dashCharges,1);assert.equal(c.dashCharges,1,'unused charges never stack to two');assert.equal(d.dashCharges,0);
+  const replay=createGame(g.players);assert.ok(replay.players.every(p=>p.alive&&p.dashCharges===1&&p.dashLeft===0));
+});
+test('hot potato: held or stale dash input cannot automatically spend the fresh charge after an explosion',()=>{
+  const g=fixture(3),p=g.players[1];g.holder='p0';g.bombAt=.05;p.dashCharges=0;p.x=9.5;p.y=3.5;
+  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,1);
+  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,1);
+  step(g,.05,{p1:{dash:false}});step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,0);
+});
+test('hot potato: dead players cannot move or dash and never regain a charge',()=>{
+  const g=fixture(3),p=g.players[0];g.holder='p1';g.bombAt=.05;p.alive=false;p.dashCharges=1;
+  const {x,y}=p;step(g,.05,{p0:{x:1,dash:true}});
+  assert.equal(p.x,x);assert.equal(p.y,y);assert.equal(p.dashCharges,0);assert.equal(p.dashLeft,0);
+});
+
+test('hot potato: bomb may be passed back at 1.5 seconds but not before, without changing the fuse',()=>{
+  const g=fixture(2);g.holder='p0';g.bombAt=5;
+  g.players[0].x=3.5;g.players[0].y=2.5;g.players[1].x=4.5;g.players[1].y=2.5;
+  step(g,.05,{p0:{action:true}});const lock=g.players[1].passLock;
+  assert.equal(g.passCd,1.5);assert.ok(Math.abs(lock-g.time-1.5)<1e-9);
+  for(let i=0;i<29;i++)step(g,.05,{p1:{action:true}});
+  assert.equal(g.holder,'p1');
+  step(g,.05,{p1:{action:true}});assert.equal(g.holder,'p0');assert.equal(g.bombAt,5);
+});
+test('hot potato: paired tunnels go both ways and have a five-second shared route cooldown',()=>{
+  for(const entrance of fixture(2).map.tunnels){
+    const g=fixture(2),p=g.players[0];g.holder='p0';g.bombAt=15;
+    const exit=g.map.tunnels.find(t=>t.id===entrance.to);
+    p.x=entrance.x+.5;p.y=entrance.y+.5;
+    assert.equal(tunnelNear(g,p).id,entrance.id);
+    step(g,.05,{p0:{interact:true}});
+    assert.equal(p.x,exit.x+.5);assert.equal(p.y,exit.y+.5);
+    assert.deepEqual(p.lastSafe,{x:p.x,y:p.y});assert.ok(Math.abs(tunnelCooldown(g,entrance)-5)<1e-9);
+    assert.equal(tunnelCooldown(g,exit),tunnelCooldown(g,entrance));
+    assert.equal(g.holder,'p0');assert.equal(g.bombAt,15);assert.equal(p.dashCharges,1);
+    step(g,.05);step(g,.05,{p0:{interact:true}});assert.equal(p.x,exit.x+.5);
+    step(g,.05);g.time=g.tunnelLocks[entrance.pair]-.1;
+    step(g,.05,{p0:{interact:true}});assert.equal(p.x,exit.x+.5);
+    step(g,.05);step(g,.05,{p0:{interact:true}});
+    assert.equal(p.x,entrance.x+.5);assert.equal(p.y,entrance.y+.5);
+  }
+});
+test('hot potato: using a route blocks every player at both entrances while the other route stays available',()=>{
+  const g=fixture(4),[p,q,r,s]=g.players,[a,b,c,d]=g.map.tunnels;g.holder='p3';g.bombAt=15;
+  p.x=a.x+.5;p.y=a.y+.5;step(g,.05,{p0:{interact:true}});
+  const lock=g.tunnelLocks[a.pair];
+  q.x=a.x+.5;q.y=a.y+.5;r.x=b.x+.5;r.y=b.y+.5;
+  step(g,.05,{p1:{interact:true},p2:{interact:true}});
+  assert.equal(q.x,a.x+.5);assert.equal(q.y,a.y+.5);assert.equal(q.teleportedAt,null);
+  assert.equal(r.x,b.x+.5);assert.equal(r.y,b.y+.5);assert.equal(r.teleportedAt,null);
+  assert.equal(g.tunnelLocks[a.pair],lock,'failed attempts do not extend the cooldown');
+  // The original traveller can immediately use a different, available route.
+  p.x=c.x+.5;p.y=c.y+.5;step(g,.05,{p0:{interact:true}});
+  assert.equal(p.x,d.x+.5);assert.equal(p.y,d.y+.5);assert.ok(g.tunnelLocks[c.pair]>g.time);
+  step(g,.05);g.time=lock-.05;
+  step(g,.05,{p1:{interact:true}});
+  assert.equal(q.x,b.x+.5);assert.equal(q.y,b.y+.5);assert.ok(g.tunnelLocks[a.pair]>lock);
+});
+test('hot potato: simultaneous attempts on one route admit one player and lock both ends atomically',()=>{
+  const g=fixture(3),[p,q]=g.players,[a,b]=g.map.tunnels;g.holder='p2';g.bombAt=15;
+  p.x=a.x+.5;p.y=a.y+.5;q.x=b.x+.5;q.y=b.y+.5;
+  step(g,.05,{p0:{interact:true},p1:{interact:true}});
+  assert.notEqual(p.teleportedAt,null);assert.equal(q.teleportedAt,null);
+  assert.equal(tunnelCooldown(g,a),5);assert.equal(tunnelCooldown(g,b),5);
+});
+test('hot potato: holding F cannot auto-return after cooldown; release and a new press are required',()=>{
+  const g=fixture(2),p=g.players[0],[entrance,exit]=g.map.tunnels;g.holder='p1';g.bombAt=15;
+  p.x=entrance.x+.5;p.y=entrance.y+.5;
+  for(let i=0;i<110;i++)step(g,.05,{p0:{interact:true}});
+  assert.equal(p.x,exit.x+.5);assert.equal(p.y,exit.y+.5);
+  step(g,.05);step(g,.05,{p0:{interact:true}});
+  assert.equal(p.x,entrance.x+.5);assert.equal(p.y,entrance.y+.5);
+});
+test('hot potato: remote, airborne and dead players cannot enter a tunnel',()=>{
+  for(const state of ['remote','airborne','dead']){
+    const g=fixture(3),p=g.players[0],entrance=g.map.tunnels[0];g.holder='p2';g.bombAt=15;
+    p.x=entrance.x+.5;p.y=entrance.y+.5;
+    if(state==='remote')p.x+=g.tunnelRange+.01;
+    if(state==='airborne')p.jump=.2;
+    if(state==='dead')p.alive=false;
+    const {x,y}=p;assert.equal(tunnelNear(g,p),null);step(g,.05,{p0:{interact:true}});
+    assert.equal(p.x,x);assert.equal(p.y,y);assert.ok(Object.values(g.tunnelLocks).every(t=>t===0));assert.equal(p.teleportedAt,null);
+  }
+});
+test('hot potato: a tunnel stops an in-flight dash and preserves boost, fuse and explosion timing',()=>{
+  const g=fixture(3),p=g.players[0],[entrance,exit]=g.map.tunnels;g.holder='p0';g.bombAt=.1;
+  p.x=entrance.x+.5;p.y=entrance.y+.5;p.dashCharges=0;p.dashLeft=.2;p.boostUntil=2;
+  step(g,.05,{p0:{interact:true}});
+  assert.equal(p.x,exit.x+.5);assert.equal(p.dashLeft,0);assert.equal(p.dashCharges,0);
+  assert.equal(p.boostUntil,2);assert.equal(g.bombAt,.1);const lock=g.tunnelLocks[entrance.pair];
+  step(g,.05);assert.equal(p.alive,false);assert.equal(p.boostUntil,0);assert.equal(g.tunnelLocks[entrance.pair],lock);
+  const replay=createGame(g.players);assert.ok(replay.players.every(p=>p.boostUntil===0&&p.teleportedAt===null));assert.ok(Object.values(replay.tunnelLocks).every(t=>t===0));
+});
+
+test('hot potato: shared route locks survive an explosion and a different player dying',()=>{
+  const g=fixture(3),p=g.players[0],[a]=g.map.tunnels;g.holder='p1';g.bombAt=.1;
+  p.x=a.x+.5;p.y=a.y+.5;step(g,.05,{p0:{interact:true}});
+  const lock=g.tunnelLocks[a.pair];step(g,.05);
+  assert.equal(g.players[1].alive,false);assert.equal(p.alive,true);assert.equal(g.tunnelLocks[a.pair],lock);
+});
+test('hot potato: holder bonus applies once to both boosts and diagonal dashes',()=>{
+  for(const boost of [false,true])for(const dash of [false,true]){
+    const g=fixture(3),[p,q]=g.players;g.holder='p1';g.bombAt=10;
+    p.x=3.5;p.y=2.5;q.x=9.5;q.y=3.5;
+    if(boost){p.boostUntil=2;q.boostUntil=2;}
+    step(g,.05,{p0:{x:1,y:1,dash},p1:{x:1,y:1,dash}});
+    const normal=Math.hypot(p.x-3.5,p.y-2.5),holder=Math.hypot(q.x-9.5,q.y-3.5);
+    const expected=g.speed*(boost?g.boostMultiplier:1)*(dash?g.dashMultiplier:1)*.05;
+    assert.ok(Math.abs(normal-expected)<1e-9);assert.ok(Math.abs(holder-normal*1.2)<1e-9);
+  }
+});
+test('hot potato: passing the bomb immediately transfers the movement bonus to the new holder',()=>{
+  const g=fixture(2),[p,q]=g.players;g.holder='p0';g.bombAt=10;p.x=3.5;p.y=2.5;q.x=4.5;q.y=2.5;
+  step(g,.05,{p0:{action:true}});assert.equal(g.holder,'p1');
+  const px=p.x,qx=q.x;step(g,.05,{p0:{x:1},p1:{x:1}});
+  assert.ok(Math.abs(p.x-px-g.speed*.05)<1e-9);assert.ok(Math.abs(q.x-qx-g.speed*1.2*.05)<1e-9);
 });

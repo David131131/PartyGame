@@ -171,3 +171,50 @@
   .joystick{width:112px;height:112px}.joystick-group{margin-left:10px}#joystick-help{display:none}
   body[data-round="active"] .canvas-wrap .players-card{max-height:calc(100% - 194px)}
 }
+
+/* Actions have their own right-hand column, shared by both mini-games. */
+.touch-actions{display:flex;align-items:center;gap:12px;pointer-events:auto;touch-action:none;user-select:none}
+#touch-pass,#touch-dash{min-width:76px;min-height:52px;padding:10px 8px;border:2px solid #8aadb9;border-radius:14px;background:#fff3cf;color:#5f4b48;box-shadow:0 3px 0 #557c8c33;font:700 12px var(--sans);touch-action:none;-webkit-tap-highlight-color:transparent}
+#touch-dash{background:#ddf9db;border-color:#8ebc8b;color:#326242}
+#touch-dash:disabled,#touch-pass:disabled{opacity:.6;box-shadow:none}
+.dash-status{padding:5px 8px;border:1px solid #c3ced3;border-radius:6px;background:#edf2f4;color:#71818a;font:700 10px var(--sans);white-space:nowrap}
+.dash-status.ready{border-color:#85b291;background:#e2f5d5;color:#346344}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
+  .touch-actions{width:130px;flex-direction:column;gap:8px;align-items:center;margin-bottom:8px}
+  .touch-actions #touch-jump{margin:0;width:72px;height:72px;font-size:12px}
+  .touch-actions #touch-pass,.touch-actions #touch-dash{width:100px;min-height:48px;padding:8px;font-size:11px}
+  .arena-meta .dash-status{font-size:9px;padding:4px 6px}
+  body[data-game="potato"][data-round="active"] .spectating{top:50px;padding:4px 6px;gap:3px}
+  body[data-game="potato"][data-round="active"] .spectate-nav{grid-template-columns:36px 36px;gap:2px}
+  body[data-game="potato"][data-round="active"] .spectate-nav button{width:36px;height:36px}
+}
+@media (orientation:landscape) and (max-height:340px){
+  .touch-actions{gap:5px;margin-bottom:0}.touch-actions #touch-jump{width:58px;height:58px}
+  .touch-actions #touch-pass,.touch-actions #touch-dash{min-height:44px}
+  body[data-game="potato"] .arena-meta .dash-status{display:none}
+}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
+  body[data-self="dead"] .touch-controls{display:none}
+}
+#touch-tunnel{min-width:76px;min-height:52px;padding:10px 8px;border:2px solid #ad94c6;border-radius:14px;background:#eee1fa;color:#644c86;box-shadow:0 3px 0 #81619633;font:700 12px var(--sans);touch-action:none;-webkit-tap-highlight-color:transparent}
+#touch-tunnel:disabled{opacity:.6;box-shadow:none}
+.tunnel-hint{position:absolute;top:76px;bottom:auto;left:50%;transform:translateX(-50%);width:340px;max-width:90%;display:flex;align-items:center;gap:14px;padding:14px 18px;background:#fffaf5f5;border:2px solid #ac8fca;border-radius:14px;box-shadow:0 5px 0 #644c8626,0 12px 30px #382c4a24;color:#503d69;font:600 13px var(--sans);text-align:left;white-space:normal;pointer-events:none;z-index:4}
+.tunnel-hint:not([hidden]){animation:tunnel-popup .2s ease-out}
+.tunnel-key{display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;background:#e6d4f7;border:2px solid #a68ac2;border-bottom-width:5px;border-radius:10px;font:800 27px var(--sans);color:#654583}
+.tunnel-message{display:flex;flex-direction:column;gap:4px;min-width:0}.tunnel-message strong{font-size:15px;line-height:1.3;color:#4b365e}.tunnel-message>span{font-size:12px;color:#735f82}.tunnel-message small{font-size:11px;line-height:1.4}.tunnel-touch-tip{display:none}
+.tunnel-hint.cooling .tunnel-key{background:#ece8f0;border-color:#c4b9cf;color:#8c8098}
+.tunnel-hint[data-pair="B"]{border-color:#ca95ac}.tunnel-hint[data-pair="B"]:not(.cooling) .tunnel-key{background:#f6d8e5;border-color:#ca95ac;color:#8e4d6a}
+@keyframes tunnel-popup{from{opacity:0;transform:translate(-50%,8px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.tunnel-hint:not([hidden]){animation:none}}
+@media (orientation:landscape) and (max-height:600px) and (max-width:1100px){
+  .touch-actions #touch-tunnel{width:100px;min-height:48px;padding:8px;font-size:10px}
+  body[data-round="active"] .tunnel-hint{top:88px;bottom:auto;width:306px;max-width:calc(100% - 300px);gap:10px;padding:8px 12px;border-radius:10px}
+  .tunnel-key{width:34px;height:34px;font-size:22px}.tunnel-message strong{font-size:12px}.tunnel-message>span,.tunnel-message small{font-size:10px}.tunnel-hint.cooling .tunnel-message>span{display:none}
+}
+@media (orientation:landscape) and (max-height:340px){
+  .touch-actions #touch-tunnel{min-height:44px}
+}
+
+@media (orientation:landscape) and (max-height:600px) and (max-width:760px){
+  body[data-round="active"] .tunnel-hint{top:110px}
+}

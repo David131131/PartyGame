@@ -25,3 +25,78 @@ test('two clients: room sync, host permissions, game start, movement, replay and
     assert.equal((await post('input',{token:'not-a-token',x:0,y:0})).status,401);
   }finally{if(a)await post('leave',{token:a.token});if(b)await post('leave',{token:b.token});if(c)await post('leave',{token:c.token});}
 });
+
+test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions restore only survivors',{skip:!base,timeout:35000},async()=>{
+  const clients=[];
+  const post=async(action,data={})=>{const response=await fetch(base+'/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});assert.equal(response.status,200);return response.json();};
+  const snap=async token=>{
+    const ctrl=new AbortController();try{
+      const response=await fetch(base+'/events?token='+token,{signal:ctrl.signal}),reader=response.body.getReader();let text='';
+      while(!text.includes('\n\n')){const {value,done}=await reader.read();assert.equal(done,false);text+=new TextDecoder().decode(value);}
+      return JSON.parse(text.split('\n\n')[0].slice(6));
+    }finally{ctrl.abort();}
+  };
+  try{
+    clients.push(await post('create',{name:'Potato host',game:'potato'}));
+    for(const name of ['Potato guest','Potato third'])clients.push(await post('join',{name,code:clients[0].code}));
+    await post('start',{token:clients[0].token});
+    await new Promise(resolve=>setTimeout(resolve,3100));
+    const initial=(await snap(clients[0].token)).game;
+    assert.equal(initial.passCd,1.5);assert.equal(initial.holderMultiplier,1.2);assert.equal(initial.cols,19);assert.equal(initial.rows,15);assert.ok(initial.map.pads.length>0);
+    assert.ok(initial.players.every(p=>p.dashCharges===1));
+    await Promise.all(clients.map(c=>post('input',{token:c.token,x:0,y:0,dash:true})));
+    await new Promise(resolve=>setTimeout(resolve,150));
+    const after=(await snap(clients[0].token)).game;
+    assert.ok(after.players.every(p=>p.dashCharges===0),'all three clients spent their own charge');
+    const guest=(await snap(clients[1].token)).game;
+    assert.deepEqual(guest.players.map(p=>p.dashCharges),after.players.map(p=>p.dashCharges));
+    // Walk the host to the nearest hatch using only the normal room input API.
+    const entrance=initial.map.tunnels[0],exit=initial.map.tunnels.find(t=>t.id===entrance.to);
+    let arrived=false;
+    for(let i=0;i<25;i++){
+      const current=(await snap(clients[0].token)).game.players.find(p=>p.id===clients[0].id);
+      const dx=entrance.x+.5-current.x,dy=entrance.y+.5-current.y,d=Math.hypot(dx,dy);
+      if(d<initial.tunnelRange-.08){arrived=true;break;}
+      await post('input',{token:clients[0].token,x:dx/d,y:dy/d});
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    assert.equal(arrived,true,'host reached the hatch');
+    await post('input',{token:clients[0].token,x:0,y:0,interact:true});
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const warped=(await snap(clients[1].token)).game,traveller=warped.players.find(p=>p.id===clients[0].id);
+    assert.equal(traveller.x,exit.x+.5);assert.equal(traveller.y,exit.y+.5);
+    assert.ok(warped.tunnelLocks[entrance.pair]>warped.time+4.8);assert.equal(traveller.dashCharges,0);
+    assert.equal(warped.tunnelLocks[initial.map.tunnels.find(t=>t.pair!==entrance.pair).pair],0);
+    const ownerView=(await snap(clients[0].token)).game;assert.deepEqual(ownerView.tunnelLocks,warped.tunnelLocks);
+    assert.equal(warped.bombAt,initial.bombAt,'travelling preserves the live fuse');
+    // A second client approaches the other end while the shared route is locked.
+    const pursuer=clients[1];let reachedExit=false;
+    for(let i=0;i<40;i++){
+      const current=(await snap(pursuer.token)).game.players.find(p=>p.id===pursuer.id);
+      const dx=exit.x+.5-current.x,dy=exit.y+.5-current.y,d=Math.hypot(dx,dy);
+      if(d<initial.tunnelRange-.08){reachedExit=true;break;}
+      await post('input',{token:pursuer.token,x:dx/d,y:dy/d});
+      await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    assert.equal(reachedExit,true);
+    await post('input',{token:pursuer.token,x:0,y:0});
+    await new Promise(resolve=>setTimeout(resolve,50));
+    const beforeBlocked=(await snap(pursuer.token)).game.players.find(p=>p.id===pursuer.id);
+    await post('input',{token:pursuer.token,x:0,y:0,interact:true});
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const blocked=(await snap(clients[2].token)).game,blockedPlayer=blocked.players.find(p=>p.id===pursuer.id);
+    assert.equal(blockedPlayer.x,beforeBlocked.x);assert.equal(blockedPlayer.y,beforeBlocked.y);
+    assert.equal(blockedPlayer.teleportedAt,null);assert.deepEqual(blocked.tunnelLocks,warped.tunnelLocks);
+    let exploded;
+    for(let i=0;i<110;i++){
+      await Promise.all(clients.map(c=>post('input',{token:c.token,x:0,y:0,dash:false})));
+      await new Promise(resolve=>setTimeout(resolve,200));
+      const game=(await snap(clients[0].token)).game;
+      if(game.players.some(p=>!p.alive)){exploded=game;break;}
+    }
+    assert.ok(exploded,'first bomb exploded');
+    assert.equal(exploded.players.filter(p=>p.alive).length,2);
+    for(const p of exploded.players)assert.equal(p.dashCharges,p.alive?1:0);
+    assert.ok(exploded.bombAt>exploded.time+19);
+  }finally{for(const c of clients)await post('leave',{token:c.token});}
+});

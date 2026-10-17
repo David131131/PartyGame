@@ -117,13 +117,39 @@ with player count too, not just time.
 - 2 players: swap roles if PeekaBoo plays twice in a party
 - Larger groups: prefer players who haven't been seeker yet
 
-## 6. Third mini-game: Hot Potato (recommended)
+## 6. Hot Potato — sunset bazaar chase
 
-Bomb holder chases others and passes with the action key on contact; the holder
-when the timer ends is eliminated. 60–120 s. Reuses maps and the move+action
-control scheme; adds chase/tag pacing to contrast SkyWalker (routing) and
-PeekaBoo (stealth). Alternatives on the bench: Color Rush (easiest rules),
-Coin Dash (risk/reward), Push Party (collision feel — defer).
+Implemented demo: 2–8 players in a 19×15 courtyard, with a raised central
+terrace, four stairs, and jumpable walls/crates. Normal movement is 3.4 tiles/s; the current bomb holder moves at 1.2× that
+(4.08 tiles/s). This role multiplier also applies to boosts and dashes. Desktop
+and mobile use the same engine rules.
+
+- A global 20-second fuse keeps burning through passes. E / PASS hands it to
+  the nearest living slime within 1.6 tiles; both get a 1.5-second exchange lock.
+- Explosion eliminates the holder and immediately deals a new 20-second bomb.
+  Last survivor wins; placement scores accumulate. Duration = (players−1)×20s.
+- Gold chevron tiles accelerate movement to 135%. The buff lasts two seconds
+  after leaving a pad; staying on or revisiting a pad refreshes its duration
+  without stacking speed. Jumping over a pad does not activate it. Existing
+  boosts persist through jumps and tunnels. Ice tiles have been removed.
+- Four marked hatches form two bidirectional pairs: A1 ↔ A2 and B1 ↔ B2.
+  A proximity popup at the top of the arena shows “Press F to enter tunnel”, the linked exit, and
+  recharge time; leaving the hatch dismisses it without interrupting play.
+  F / ENTER near a hatch teleports to its partner, carrying the bomb and
+  preserving the fuse and dash charge. Using a route locks both of its entrances for all players for five seconds;
+  the other route remains available. These shared locks survive explosions
+  and player deaths and reset for a new round. Travelling stops any current dash; holding the
+  button never auto-returns. Dead or airborne slimes cannot enter.
+- Every living player gets one dash per bomb, capped at one. Explosion restores
+  each survivor to one, including anyone who did not spend it. Passing never
+  restores a charge; eliminated players have zero and cannot dash.
+- Shift / DASH locks the last movement direction for a 0.28-second burst at
+  2.6× movement speed. Active boosts also affect dashes. Dashes collide
+  with walls; Space / JUMP remains the way over obstacles. Held inputs cannot
+  automatically consume a newly restored dash.
+- Phone landscape: left joystick and a right-hand column of DASH / PASS / TUNNEL / JUMP.
+  Action controls hide during spectating; the HUD shows the local dash count.
+
 
 ## 7. UI / UX direction
 

@@ -42,7 +42,7 @@ const server=http.createServer(async(req,res)=>{
         r.players.push(pl);if(!r.host)r.host=id;sessions.set(key,{token:key,id,code:r.code,seen:Date.now()});broadcast(r);return json(res,200,{token:key,id,...snapshot(r)});
       }
       const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'Your session expired. Please rejoin the room.'});s.seen=Date.now();
-      if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,action:b.action===true,at:Date.now()};return json(res,200,{ok:true});}
+      if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,action:b.action===true,dash:b.dash===true,interact:b.interact===true,at:Date.now()};return json(res,200,{ok:true});}
       if(url.pathname==='/api/leave'){leave(s);return json(res,200,{ok:true});}
       if(r.host!==s.id)return json(res,403,{error:'Only the host can start the game.'});
       if(url.pathname==='/api/start'){
