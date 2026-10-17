@@ -20,38 +20,43 @@ function sunsetSky(c,clock,par=0){
 }
 /* One floor tile of the lower level: warm sand checker. */
 function sandTile(c,px,py,size,checker,seed){
-  rect(c,px,py,size-1,size-1,'#c99f6a');
-  rect(c,px+1,py+1,size-3,size-4,checker?'#e9c98f':'#e2c084');
-  rect(c,px+2,py+1,size-5,2,checker?'#f6dfae':'#f0d6a0');
-  rect(c,px+6,py+7,size-13,size-16,checker?'#eed6a8':'#e7cd9e');
-  if(seed<3){rect(c,px+11,py+14,2,5,'#c9a06a');rect(c,px+14,py+11,2,8,'#c9a06a');rect(c,px+25,py+25,3,2,'#f6e2b4');}
+  rect(c,px,py,size-1,size-1,'#a8834f');
+  rect(c,px+1,py+1,size-3,size-4,checker?'#e0bd7e':'#d8b372');
+  rect(c,px+2,py+1,size-5,2,checker?'#f0d69c':'#ead092');
+  rect(c,px+6,py+7,size-13,size-16,checker?'#e6ca94':'#dfc28a');
+  if(seed<3){rect(c,px+11,py+14,2,5,'#b8925c');rect(c,px+14,py+11,2,8,'#b8925c');rect(c,px+25,py+25,3,2,'#f2dcab');}
 }
-/* A raised plateau tile: lighter stone with a drop shadow toward the viewer. */
+/* A raised plateau tile: lighter top slab with a clearly darker cliff side. */
 function plateauTile(c,px,py,size,stair){
-  rect(c,px,py+5,size-1,size-5,'#a97f4f');                       // cast shadow below
-  rect(c,px+5,py,size-6,size-1,'#a97f4f');                      // shadow to the right
-  rect(c,px,py,size-1,size-1,'#8a6a3c');
-  rect(c,px+1,py+1,size-3,size-4,stair?'#d8b98a':'#f3e3bd');
-  rect(c,px+2,py+1,size-5,2,'#fff1d0');
-  if(stair){rect(c,px+5,py+5,size-11,size-9,'#e2c48e');rect(c,px+5,py+9,size-11,2,'#c7a26a');}
-  else{rect(c,px+6,py+7,size-13,size-16,'#ead7ab');rect(c,px+6,py+9,size-9,2,'#d9c28f');}
+  const side=Math.max(9,Math.round(size*.24));
+  rect(c,px,py+size-side,size-1,side,'#6f5330');                  // south cliff face
+  rect(c,px+size-side,py,side,size-1,'#6f5330');                  // east cliff face
+  rect(c,px+1,py+size-side,size-3,1,'#8a6a3c');                   // face top light
+  rect(c,px+size-side,py+1,1,size-3,'#8a6a3c');
+  rect(c,px,py,size-side+1,size-side+1,'#7c5c33');                // slab border
+  rect(c,px+1,py+1,size-side-1,size-side-1,stair?'#d4b283':'#f3e3bd');
+  rect(c,px+2,py+1,size-side-3,2,'#fff1d0');
+  if(stair){rect(c,px+4,py+size-side,size-9,5,'#dfbe8b');rect(c,px+4,py+size-side+1,size-9,2,'#c7a26a');rect(c,px+5,py+size-side+3,size-11,1,'#b8925c');}
+  else{rect(c,px+5,py+6,size-side-9,size-side-15,'#ead7ab');}
 }
-/* A wooden crate obstacle. */
+/* A wooden crate obstacle: dark outline, plank lines and a cross brace. */
 function crate(c,px,py,size){
-  rect(c,px+2,py+3,size-4,size-4,'#6d4a2f');
-  rect(c,px,py,size-2,size-2,'#a06b3a');
-  rect(c,px+1,py+1,size-4,size-5,'#c08447');
-  rect(c,px+2,py+1,size-6,2,'#e0a35e');
-  rect(c,px+3,py+5,size-8,2,'#8a5a30');rect(c,px+3,py+9,size-8,2,'#8a5a30');
-  rect(c,px+5,py+3,2,size-9,'#8a5a30');rect(c,px+9,py+3,2,size-9,'#8a5a30');
+  rect(c,px+2,py+3,size-4,size-4,'#43290f');
+  rect(c,px,py,size-2,size-2,'#7c4f28');
+  rect(c,px+1,py+1,size-4,size-5,'#b57a40');
+  rect(c,px+2,py+1,size-6,2,'#e2a35e');
+  rect(c,px+2,py+size-4,size-6,2,'#5e3a1a');
+  rect(c,px+3,py+5,size-8,2,'#5e3a1a');rect(c,px+3,py+9,size-8,2,'#5e3a1a');
+  rect(c,px+5,py+3,2,size-9,'#5e3a1a');rect(c,px+9,py+3,2,size-9,'#5e3a1a');
+  for(let i=0;i<3;i++){rect(c,px+4+i*3,py+7+i*2,2,2,'#6b3f1d');rect(c,px+11-i*3,py+7+i*2,2,2,'#6b3f1d');}
 }
 /* The rocky rim around the arena. */
 function rock(c,px,py,size){
-  rect(c,px,py,size-1,size-1,'#7d6a54');
-  rect(c,px+1,py+1,size-3,size-4,'#9a8669');
+  rect(c,px,py,size-1,size-1,'#4f4133');
+  rect(c,px+1,py+1,size-3,size-4,'#8d7a60');
   rect(c,px+2,py+1,size-5,2,'#b7a27e');
-  rect(c,px+4,py+6,size-9,size-10,'#87745c');
-  rect(c,px+7,py+4,3,2,'#6f5f4a');rect(c,px+13,py+12,3,2,'#6f5f4a');
+  rect(c,px+4,py+6,size-9,size-10,'#6f5f4a');
+  rect(c,px+7,py+4,3,2,'#5a4c3c');rect(c,px+13,py+12,3,2,'#5a4c3c');
 }
 function bombIcon(c,x,y,s,flash){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(s,s);
@@ -99,6 +104,15 @@ export class Renderer{
         plateauTile(c,px,py,size,stair);
       }else sandTile(c,px,py,size,(x+y)%2===0,(x*31+y*47)%11);
     }
+    // Cast shadows from the raised plateau onto the sand below it so the
+    // height difference reads clearly.
+    for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
+      const px=ox+x*size,py=oy+y*size;
+      const underSouth=x>=pl.x0&&x<=pl.x1&&y-1>=pl.y0&&y-1<=pl.y1;
+      const underEast=y>=pl.y0&&y<=pl.y1&&x-1>=pl.x0&&x-1<=pl.x1;
+      if(!g.walls[y][x]&&underSouth&&!(x>=pl.x0&&x<=pl.x1&&y>=pl.y0&&y<=pl.y1)){c.globalAlpha=.28;rect(c,px,py,size-1,5,'#5a3a1e');c.globalAlpha=1;}
+      if(!g.walls[y][x]&&underEast&&!(x>=pl.x0&&x<=pl.x1&&y>=pl.y0&&y<=pl.y1)){c.globalAlpha=.2;rect(c,px,py,5,size-1,'#5a3a1e');c.globalAlpha=1;}
+    }
     const holder=g.players.find(p=>p.id===g.holder);
     const bombLeft=holder?(g.bombAt-g.time):null;
     [...g.players].sort((a,b)=>a.y-b.y).forEach(p=>{
@@ -115,7 +129,8 @@ export class Renderer{
         py+=age*age*240*zoom;c.globalAlpha=Math.max(0,1-age/.6);
       }
       if(p.alive){c.fillStyle='#5a341266';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
-      const walk=preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
+      if(p.jump>0)py-=Math.sin(p.jump/g.jumpDuration*Math.PI)*32*zoom;
+      const walk=p.jump>0?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
       sprite(c,px,py,p.alive?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null);
       c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
@@ -132,6 +147,11 @@ export class Renderer{
       rect(c,330,15,300,27,'#734936');rect(c,332,17,296,23,'#fff0bc');
       c.fillStyle='#713e28';c.font='bold 11px monospace';c.textAlign='center';
       c.fillText(`BOMB · ${holder.name.slice(0,12)} · ${Math.max(0,Math.ceil(bombLeft))}s`,480,32);
+    }
+    if(g.phase==='playing'){
+      rect(c,310,601,340,23,'#5a3412');rect(c,312,603,336,19,'#ffe9c4');
+      c.fillStyle='#5a3412';c.font='bold 10px monospace';c.textAlign='center';
+      c.fillText('SPACE = JUMP OVER THINGS · E = PASS',480,617);
     }
   }
 }

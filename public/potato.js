@@ -2,8 +2,8 @@
 // Same engine interface as SkyWalker.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
-export const RULES = Object.freeze({cols:17,rows:13,speed:3.4,holderSpeed:4.3,countdown:3,passRange:1.6,passLock:1,bombTime:20});
-export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,passLock:0,score:0,eliminatedAt:null};}
+export const RULES = Object.freeze({cols:17,rows:13,speed:3.4,holderSpeed:4.3,countdown:3,passRange:1.6,passCd:1,jumpDuration:0.48,bombTime:20});
+export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,passLock:0,lastSafe:null,score:0,eliminatedAt:null};}
 /* Arena layout: a rocky rim, wooden crates, and a raised stone plateau in the
    middle reached only through four stair tiles. walls[y][x] blocks movement. */
 function buildWalls(cols,rows){
@@ -28,7 +28,7 @@ export function createGame(players){
   const g={...RULES,duration:(n-1)*20,phase:'countdown',time:-RULES.countdown,players:players.map(p=>({...p})),winners:[],holder:null,bombAt:0,walls:buildWalls(RULES.cols,RULES.rows),plateau:{x0:6,y0:4,x1:10,y1:8}};
   const c0=3.5,c1x=RULES.cols-3.5,c1y=RULES.rows-3.5,mx=(RULES.cols-1)/2+.5,my=(RULES.rows-1)/2+.5;
   const starts=[[c0,c0],[c1x,c1y],[c1x,c0],[c0,c1y],[mx,c0],[mx,c1y],[c0,my],[c1x,my]];
-  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,passLock:0,eliminatedAt:null});});
+  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,jump:0,passLock:0,lastSafe:{x:starts[i%8][0],y:starts[i%8][1]},eliminatedAt:null});});
   return g;
 }
 export function wallAt(g,x,y){
@@ -39,8 +39,8 @@ function assignBomb(g){
   const alive=g.players.filter(p=>p.alive);
   if(alive.length<2)return;
   g.holder=alive[Math.floor(Math.random()*alive.length)].id;
-  g.bombAt=g.time+g.bombTime;
-  const h=g.players.find(p=>p.id===g.holder);if(h)h.passLock=g.time+g.passLock;
+  g.bombAt=g.time+g.bombTime;   // a fresh 20-second fuse for the new bomb
+  const h=g.players.find(p=>p.id===g.holder);if(h)h.passLock=g.time+g.passCd;
 }
 function nearestAlive(g,p,range){
   let best=null,bd=Infinity;
@@ -78,18 +78,31 @@ export function step(g,dt,inputs={}){
     let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
     const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
     p.dx=dx;p.dy=dy;if(dx)p.face=Math.sign(dx);
+    // Space jumps: a hop that clears walls and crates (no cooldown).
+    if(input.jump===true&&p.jump<=0)p.jump=g.jumpDuration;
+    const airborne=p.jump>0;
     const spd=p.id===g.holder?g.holderSpeed:g.speed;
-    p.x+=dx*spd*dt;if(wallAt(g,p.x,p.y))p.x-=dx*spd*dt;
-    p.y+=dy*spd*dt;if(wallAt(g,p.x,p.y))p.y-=dy*spd*dt;
+    p.x+=dx*spd*dt;
+    if(!airborne&&wallAt(g,p.x,p.y))p.x-=dx*spd*dt;
+    p.y+=dy*spd*dt;
+    if(!airborne&&wallAt(g,p.x,p.y))p.y-=dy*spd*dt;
+    p.jump=Math.max(0,p.jump-dt);
+    if(airborne&&p.jump===0){
+      // Landing: if the hop fell short inside a wall, snap back to the last safe spot.
+      if(wallAt(g,p.x,p.y)&&p.lastSafe){p.x=p.lastSafe.x;p.y=p.lastSafe.y;}
+    }
+    if(!airborne&&!wallAt(g,p.x,p.y))p.lastSafe={x:p.x,y:p.y};
     p.x=Math.max(.5,Math.min(g.cols-.5,p.x));p.y=Math.max(.5,Math.min(g.rows-.5,p.y));
   }
-  // Pass: the holder hands the bomb to the nearest slime in range.
+  // Pass: the holder hands the bomb to the nearest slime in range. The fuse
+  // keeps burning — passing never resets the countdown — but both slimes
+  // share a short exchange cooldown.
   const holder=g.players.find(p=>p.id===g.holder);
   if(holder&&holder.alive&&g.time>=holder.passLock){
     const act=holder.bot?botInput(g,holder).action:(inputs[holder.id]||{}).action===true;
     if(act){
       const t=nearestAlive(g,holder,g.passRange);
-      if(t){g.holder=t.id;g.bombAt=g.time+g.bombTime;t.passLock=g.time+g.passLock;t.dx=t.dy=0;}
+      if(t){g.holder=t.id;holder.passLock=g.time+g.passCd;t.passLock=g.time+g.passCd;t.dx=t.dy=0;}
     }
   }
   // Explosion: the holder is out and a fresh bomb lands on a random player

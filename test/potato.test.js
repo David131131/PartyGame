@@ -13,14 +13,16 @@ test('hot potato: game length is (players-1) x 20 seconds',()=>{
   assert.equal(createGame([createPlayer('a','A'),createPlayer('b','B'),createPlayer('c','C'),createPlayer('d','D')]).duration,60);
   assert.equal(createGame([createPlayer('a','A'),createPlayer('b','B'),createPlayer('c','C'),createPlayer('d','D'),createPlayer('e','E')]).duration,80);
 });
-test('hot potato: pass hands the bomb to a slime within range and locks the new holder',()=>{
+test('hot potato: pass hands the bomb over without resetting the fuse and locks both slimes',()=>{
   const g=fixture(2);g.holder='p0';g.bombAt=g.time+5;
   const h=g.players[0],t=g.players[1];
   h.x=5;h.y=5;t.x=6;t.y=5;h.passLock=0;
+  const fuse=g.bombAt;
   step(g,.05,{p0:{action:true}});
   assert.equal(g.holder,'p1');
-  assert.ok(t.passLock>g.time);
-  assert.ok(g.bombAt>g.time+4);
+  assert.ok(t.passLock>g.time,'receiver on exchange cooldown');
+  assert.ok(h.passLock>g.time,'passer on exchange cooldown');
+  assert.equal(g.bombAt,fuse,'the fuse keeps burning through the pass');
 });
 test('hot potato: pass fails out of range or while locked',()=>{
   const g=fixture(2);g.holder='p0';g.bombAt=g.time+5;
@@ -82,6 +84,14 @@ test('hot potato: walls block movement and spawns sit on open tiles',()=>{
   const p=w.players[0];p.x=6.5;p.y=3.2;
   for(let i=0;i<12;i++)step(w,.05,{a:{y:1}});
   assert.ok(p.y<4,'cannot enter the plateau wall tile');
+});
+test('hot potato: Space jumps and the hop clears obstacles',()=>{
+  const g=fixture(2);g.holder='p1';g.bombAt=g.time+5;
+  const p=g.players[0];
+  p.x=5.5;p.y=5.5;                     // wall at (6,5) blocks grounded moves
+  for(let i=0;i<10;i++)step(g,.05,{p0:{x:1,jump:i===0},p1:{}});
+  assert.ok(p.x>7,'landed inside the plateau');
+  assert.equal(wallAt(g,p.x,p.y),false);
 });
 test('hot potato: players stay inside the arena',()=>{
   const g=fixture(2);g.holder='p0';g.bombAt=g.time+5;
