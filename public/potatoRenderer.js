@@ -1,8 +1,58 @@
-// Hot Potato renderer — reuses the SkyWalker sky, tiles, slime and camera.
+// Hot Potato renderer — a warm sunset arena with a raised plateau, crates and
+// a rocky rim. Reuses the shared slime sprite, hats and follow camera.
 import {COLORS} from './potato.js';
-import {cameraFor,sky,fallTrail,drawTile,sprite,hatImage} from './renderer.js';
+import {cameraFor,fallTrail,sprite,hatImage} from './renderer.js';
 const CAM_ZOOM=2;
 function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);}
+/* Sunset sky: warm gradient, low sun, a few soft clouds. */
+function sunsetSky(c,clock,par=0){
+  const skyGrad=c.createLinearGradient(0,0,0,640);
+  skyGrad.addColorStop(0,'#ff9d4f');skyGrad.addColorStop(.45,'#ffc882');skyGrad.addColorStop(1,'#ffe6b8');
+  c.fillStyle=skyGrad;c.fillRect(0,0,960,640);
+  c.fillStyle='#fff3d6';c.beginPath();c.arc(780+par,112,58,0,Math.PI*2);c.fill();
+  c.globalAlpha=.5;
+  const drift=(clock*4+par)%1200;
+  for(let i=0;i<4;i++){
+    const cx=((i*310+drift)%1200)-140,cy=58+i*38;
+    rect(c,cx,cy,92,14,'#ffe9c4');rect(c,cx+16,cy-9,58,10,'#ffe9c4');
+  }
+  c.globalAlpha=1;
+}
+/* One floor tile of the lower level: warm sand checker. */
+function sandTile(c,px,py,size,checker,seed){
+  rect(c,px,py,size-1,size-1,'#c99f6a');
+  rect(c,px+1,py+1,size-3,size-4,checker?'#e9c98f':'#e2c084');
+  rect(c,px+2,py+1,size-5,2,checker?'#f6dfae':'#f0d6a0');
+  rect(c,px+6,py+7,size-13,size-16,checker?'#eed6a8':'#e7cd9e');
+  if(seed<3){rect(c,px+11,py+14,2,5,'#c9a06a');rect(c,px+14,py+11,2,8,'#c9a06a');rect(c,px+25,py+25,3,2,'#f6e2b4');}
+}
+/* A raised plateau tile: lighter stone with a drop shadow toward the viewer. */
+function plateauTile(c,px,py,size,stair){
+  rect(c,px,py+5,size-1,size-5,'#a97f4f');                       // cast shadow below
+  rect(c,px+5,py,size-6,size-1,'#a97f4f');                      // shadow to the right
+  rect(c,px,py,size-1,size-1,'#8a6a3c');
+  rect(c,px+1,py+1,size-3,size-4,stair?'#d8b98a':'#f3e3bd');
+  rect(c,px+2,py+1,size-5,2,'#fff1d0');
+  if(stair){rect(c,px+5,py+5,size-11,size-9,'#e2c48e');rect(c,px+5,py+9,size-11,2,'#c7a26a');}
+  else{rect(c,px+6,py+7,size-13,size-16,'#ead7ab');rect(c,px+6,py+9,size-9,2,'#d9c28f');}
+}
+/* A wooden crate obstacle. */
+function crate(c,px,py,size){
+  rect(c,px+2,py+3,size-4,size-4,'#6d4a2f');
+  rect(c,px,py,size-2,size-2,'#a06b3a');
+  rect(c,px+1,py+1,size-4,size-5,'#c08447');
+  rect(c,px+2,py+1,size-6,2,'#e0a35e');
+  rect(c,px+3,py+5,size-8,2,'#8a5a30');rect(c,px+3,py+9,size-8,2,'#8a5a30');
+  rect(c,px+5,py+3,2,size-9,'#8a5a30');rect(c,px+9,py+3,2,size-9,'#8a5a30');
+}
+/* The rocky rim around the arena. */
+function rock(c,px,py,size){
+  rect(c,px,py,size-1,size-1,'#7d6a54');
+  rect(c,px+1,py+1,size-3,size-4,'#9a8669');
+  rect(c,px+2,py+1,size-5,2,'#b7a27e');
+  rect(c,px+4,py+6,size-9,size-10,'#87745c');
+  rect(c,px+7,py+4,3,2,'#6f5f4a');rect(c,px+13,py+12,3,2,'#6f5f4a');
+}
 function bombIcon(c,x,y,s,flash){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(s,s);
   rect(c,-5,-2,10,9,'#20242e');
@@ -19,7 +69,7 @@ export class Renderer{
     const c=this.c;c.clearRect(0,0,960,640);
     const dt=Math.min(.1,Math.max(0,clock-(this.lastClock||clock)));this.lastClock=clock;
     const zoom=preview?1:CAM_ZOOM;
-    sky(c,clock,this.camX===null?0:this.camX*.12);
+    sunsetSky(c,clock,this.camX===null?0:this.camX*.08);
     if(g.phase!==this.previousPhase){
       if(g.phase==='countdown'){this.positions.clear();this.camX=this.camY=null;}
       if(g.phase==='ended')this.endedClock=clock;
@@ -36,9 +86,18 @@ export class Renderer{
       this.camX+=(t.x-this.camX)*k;this.camY+=(t.y-this.camY)*k;
       ox=-this.camX;oy=-this.camY;
     }
-    // Solid arena floor (no decay here).
+    const pl=g.plateau||{x0:6,y0:4,x1:10,y1:8};
     for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
-      drawTile(c,ox+x*size,oy+y*size,size,Infinity,clock,(x+y)%2===0,(x*31+y*47)%11);
+      const px=ox+x*size,py=oy+y*size;
+      if(g.walls[y][x]){
+        const onPlateauEdge=x>=pl.x0&&x<=pl.x1&&y>=pl.y0&&y<=pl.y1;
+        if(onPlateauEdge)plateauTile(c,px,py,size,false);
+        else if(x===0||y===0||x===g.cols-1||y===g.rows-1)rock(c,px,py,size);
+        else crate(c,px,py,size);
+      }else if(x>=pl.x0&&x<=pl.x1&&y>=pl.y0&&y<=pl.y1){
+        const stair=(x===8&&y===4)||(x===8&&y===8)||(x===6&&y===6)||(x===10&&y===6);
+        plateauTile(c,px,py,size,stair);
+      }else sandTile(c,px,py,size,(x+y)%2===0,(x*31+y*47)%11);
     }
     const holder=g.players.find(p=>p.id===g.holder);
     const bombLeft=holder?(g.bombAt-g.time):null;
@@ -55,21 +114,20 @@ export class Renderer{
         if(age>.6)return;
         py+=age*age*240*zoom;c.globalAlpha=Math.max(0,1-age/.6);
       }
-      if(p.alive){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
+      if(p.alive){c.fillStyle='#5a341266';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
       const walk=preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
       sprite(c,px,py,p.alive?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null);
       c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
       c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48*zoom),width,15*zoom);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
       if(p.id===me){rect(c,px-3*zoom,py-28*zoom,6*zoom,3*zoom,'#d0ff95');rect(c,px-1*zoom,py-25*zoom,2*zoom,2*zoom,'#d0ff95');}
-      // Bomb rides above the holder, flashing as the fuse burns.
       if(p.alive&&p.id===g.holder&&g.phase==='playing'){
         const flash=bombLeft<=3&&Math.floor(clock*10)%2===0;
         bombIcon(c,px,py-46*zoom,zoom,flash);
       }
       c.globalAlpha=1;
     });
-    if(preview){c.textAlign='center';c.fillStyle='#ffffffeb';c.fillRect(330,578,300,28);c.fillStyle='#365d70';c.font='10px monospace';c.fillText('HOT POTATO · DON\'T BE HOLDING THE BOMB',480,596);}
+    if(preview){c.textAlign='center';c.fillStyle='#fffffff0';c.fillRect(330,578,300,28);c.fillStyle='#8a5a30';c.font='10px monospace';c.fillText('HOT POTATO · DON\'T BE HOLDING THE BOMB',480,596);}
     if(g.phase==='playing'&&holder&&holder.alive){
       rect(c,330,15,300,27,'#734936');rect(c,332,17,296,23,'#fff0bc');
       c.fillStyle='#713e28';c.font='bold 11px monospace';c.textAlign='center';
