@@ -9,9 +9,9 @@ const ENGINES={skywalker:sky,potato};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
+function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
 function broadcast(r){const data=`data: ${JSON.stringify(snapshot(r))}\n\n`;for(const stream of r.streams.values())if(!stream.destroyed)stream.write(data);}
-function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);delete r.inputs[s.id];if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
+function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);delete r.inputs[s.id];r.ready.delete(s.id);if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   try{
@@ -29,8 +29,9 @@ const server=http.createServer(async(req,res)=>{
         if(url.pathname==='/api/create'){
           if(rooms.size>=100)return json(res,429,{error:'Too many rooms right now. Try again in a moment.'});
           let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
-          const gameId=ENGINES[b.game]?b.game:'skywalker';
-          r={code,players:[],host:null,game:null,gamePhase:null,gameId,inputs:{},streams:new Map()};rooms.set(code,r);
+          const games=Array.isArray(b.games)?b.games.filter(g=>ENGINES[g]):[];
+          const gameId=games.length?games[0]:'skywalker';
+          r={code,players:[],host:null,game:null,gamePhase:null,gameId,games,queue:null,queueIndex:0,ready:new Set(),partyDone:false,inputs:{},streams:new Map()};rooms.set(code,r);
         }else r=rooms.get(String(b.code||'').trim());
         if(!r)return json(res,404,{error:'Room not found. Double-check the room code.'});
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'A round is in progress. Please wait for the next one.'});
@@ -44,11 +45,28 @@ const server=http.createServer(async(req,res)=>{
       const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'Your session expired. Please rejoin the room.'});s.seen=Date.now();
       if(url.pathname==='/api/input'){r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,action:b.action===true,dash:b.dash===true,interact:b.interact===true,at:Date.now()};return json(res,200,{ok:true});}
       if(url.pathname==='/api/leave'){leave(s);return json(res,200,{ok:true});}
+      if(url.pathname==='/api/ready'){
+        if(r.partyDone)return json(res,409,{error:'The party is already complete.'});
+        if(!r.game||r.game.phase!=='ended')return json(res,409,{error:'There is no finished round to ready up for.'});
+        r.ready.add(s.id);
+        const everyoneReady=r.players.every(p=>r.ready.has(p.id));
+        if(everyoneReady){
+          r.queueIndex++;
+          if(!r.queue||r.queueIndex>=r.queue.length){r.partyDone=true;r.ready=new Set();broadcast(r);return json(res,200,{ok:true});}
+          r.gameId=r.queue[r.queueIndex];
+          r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.ready=new Set();r.inputs={};
+        }
+        broadcast(r);return json(res,200,{ok:true});
+      }
       if(r.host!==s.id)return json(res,403,{error:'Only the host can start the game.'});
       if(url.pathname==='/api/start'){
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'The game has already started.'});
         if(r.players.length<2)return json(res,400,{error:'You need at least 2 players to start.'});
-        r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.inputs={};broadcast(r);return json(res,200,{ok:true});
+        // Build the shuffled party queue, then deal the first game.
+        const pool=(r.games.length?r.games:['skywalker']).slice();
+        for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+        r.queue=pool;r.queueIndex=0;r.partyDone=false;r.ready=new Set();
+        r.gameId=pool[0];r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.inputs={};broadcast(r);return json(res,200,{ok:true});
       }
       return json(res,404,{error:'Not found'});
     }

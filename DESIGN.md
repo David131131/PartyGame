@@ -213,3 +213,32 @@ PeekaBoo-specific projection; hiding data only in the renderer is insufficient.
 Team scoring values remain to be tuned. Keep them separate from the existing
 survival placement scoring and document the first-demo values. Multi-round
 selection, random order and the final party podium remain later work.
+
+## 10. Color Rush — Solo prototype (2026-10-17)
+
+Available from the bottom-right SOLO GAMES menu, defaulting to one human and
+three bots; a player-count selector supports 2–8 total participants. Arena sizes
+are 11×9 for 2–3, 13×11 for 4–5, 15×13 for 6–7, and 17×15 for 8 players.
+Size is fixed at round creation and does not shrink after eliminations.
+The board uses 24 shades, including neighboring tones that must be matched
+by eye (no unique tile symbols). A color cue gives exactly three seconds to
+claim a matching tile; other tiles drop, eliminating players who miss. Safe tile
+counts decline from 15 in round 1 to exactly one in round 15. There are at most
+15 rounds and no timed shared-survival ending.
+
+Every cue has three countdown tones, gated by the SFX toggle. Once all falls
+finish, survivors pause for 1.5 seconds while the wrong tiles stay absent. Only
+after this recovery do the floor and next target color appear together.
+
+Tiles return between cues with the same layout for three rounds. Each layout
+preallocates three target colors with the required counts, then reshuffles before
+rounds 4, 7, 10 and 13. Planned colors have complementary central safe tiles so a matching cell is
+geometrically reachable from any corner tile within three seconds at the unchanged
+speed, even on the largest arena. The final unique cell is exactly central.
+The final scarce tiles are all central, making the last cell contestable.
+
+Only this engine reserves a whole occupied cell and checks slime body overlap
+across adjacent cells. There is no pushing or jumping around the reservation.
+Falling/eliminated players stop blocking tiles. Keyboard, joystick and D-pad
+use the same movement speed. This prototype is solo-only; it does not replace
+PeekaBoo's handoff or add a host-room game selection.

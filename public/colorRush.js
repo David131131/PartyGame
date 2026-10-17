@@ -1,15 +1,27 @@
 // Color Rush: three seconds to claim a matching tile. Solo demo engine.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
+// Four neighboring shades per family intentionally make visual matching harder.
+function tint(hex,amount){
+  const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
+  return '#'+rgb.map(v=>Math.round(amount<0?v*(1+amount):v+(255-v)*amount).toString(16).padStart(2,'0')).join('');
+}
 export const PALETTE=Object.freeze([
-  {name:'CORAL',fill:'#f08083',dark:'#b94e63',light:'#ffc0b5',mark:'◆'},
-  {name:'BLUE',fill:'#70bbe9',dark:'#3d7fab',light:'#bbeaff',mark:'≈'},
-  {name:'GREEN',fill:'#99cf77',dark:'#588f58',light:'#d8efa4',mark:'✦'},
-  {name:'YELLOW',fill:'#f3d26d',dark:'#bb9147',light:'#fff0b1',mark:'●'},
-  {name:'VIOLET',fill:'#ae97df',dark:'#7560ac',light:'#dfceff',mark:'+'},
-  {name:'PINK',fill:'#eaa2ca',dark:'#b26c9c',light:'#ffe0ed',mark:'♥'}
-]);
-export const RULES=Object.freeze({cols:9,rows:7,speed:3.75,countdown:3,cueTime:3,dropTime:.85,resetTime:.65,fallTime:.55,shuffleEvery:3,duration:120,radius:.28});
+  ['CORAL','#ed8588'],['SALMON','#ee9991'],['ROSE','#df7f94'],['PEACH','#eda298'],
+  ['APRICOT','#edb779'],['ORANGE','#e9a86e'],['AMBER','#e6bb68'],['HONEY','#e6c77b'],
+  ['LIME','#b8d47b'],['PISTACHIO','#a9cd83'],['MINT','#9bc7a2'],['SAGE','#a1bd91'],
+  ['AQUA','#81c7cc'],['CYAN','#78c2d8'],['SKY','#8cbfe0'],['AZURE','#82aed2'],
+  ['LILAC','#b6a0d8'],['LAVENDER','#b1a8dc'],['VIOLET','#a492cf'],['MAUVE','#b59cc8'],
+  ['BLUSH','#e1b0c5'],['PINK','#e1a1c1'],['ORCHID','#cc9bc5'],['BERRY','#cb8eb0']
+].map(([name,fill])=>Object.freeze({name,fill,dark:tint(fill,-.28),light:tint(fill,.42)})));
+export const RULES=Object.freeze({baseCols:11,baseRows:9,speed:3.75,countdown:3,cueTime:3,dropTime:.55,recoverTime:1.5,fallTime:.55,shuffleEvery:3,maxRounds:15,duration:75.75,radius:.28});
+// One fewer matching tile per round: 15, 14, ... 2, 1.
+export function safeCountForRound(round){return Math.max(1,RULES.maxRounds-Math.max(1,round)+1);}
+function shuffled(values){
+  const out=[...values];
+  for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
+  return out;
+}
 export function createPlayer(id,name,bot=false,color=null,hat=0){
   return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,fallAt:null,eliminatedAt:null,score:0};
 }
@@ -18,19 +30,44 @@ export function tileIndex(g,x,y){
   return tx<0||ty<0||tx>=g.cols||ty>=g.rows?-1:ty*g.cols+tx;
 }
 function shuffleFloor(g){
-  const tiles=Array.from({length:g.cols*g.rows},(_,i)=>i%PALETTE.length);
-  for(let i=tiles.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
+  // Plan three target colors with decreasing counts on ONE unchanged board.
+  // Non-target colors also stay present, including similar-looking decoys.
+  const colors=shuffled(PALETTE.map((_,i)=>i));
+  if(colors[0]===g.target)[colors[0],colors[1]]=[colors[1],colors[0]];
+  g.roundTargets=colors.slice(0,g.shuffleEvery);
+  const tiles=Array(g.cols*g.rows).fill(null),free=new Set(tiles.map((_,i)=>i));
+  const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
+  const center=[...free].filter(i=>Math.abs(i%g.cols-cx)<=1&&Math.abs(Math.floor(i/g.cols)-cy)<=1);
+  const middle=cy*g.cols+cx;
+  const pairs=shuffled([[[-1,-1],[1,1]],[[1,-1],[-1,1]],[[-1,0],[1,0]],[[0,-1],[0,1]]]);
+  // Opposite central pairs cover opposite corners on larger boards. The final
+  // single safe cell is exactly central, reachable at the same movement speed.
+  const reserved=g.roundTargets.map((color,offset)=>{
+    const count=safeCountForRound(g.round+offset);
+    const cells=count===1?[middle]:pairs.pop().map(([dx,dy])=>(cy+dy)*g.cols+cx+dx);
+    for(const cell of cells){tiles[cell]=color;free.delete(cell);}
+    return cells;
+  });
+  for(const [offset,color] of g.roundTargets.entries()){
+    const count=safeCountForRound(g.round+offset);
+    const candidates=shuffled([...free].filter(i=>count>3||center.includes(i)));
+    for(const i of candidates.slice(0,count-reserved[offset].length)){tiles[i]=color;free.delete(i);}
+  }
+  const decoys=colors.slice(g.shuffleEvery),remaining=shuffled([...free]);
+  remaining.forEach((cell,i)=>{tiles[cell]=decoys[i%decoys.length];});
   g.tiles=tiles;g.boardVersion++;
 }
 export function createGame(players){
-  const g={...RULES,players:players.map(p=>({...p})),phase:'countdown',time:-RULES.countdown,winners:[],round:1,stage:'cue',stageStartedAt:0,stageEndsAt:RULES.cueTime,target:null,boardVersion:0};
-  const starts=[[1,1],[7,5],[7,1],[1,5],[4,1],[4,5],[1,3],[7,3]];
+  const rings=Math.max(0,Math.floor((players.length-2)/2));
+  const g={...RULES,cols:RULES.baseCols+2*rings,rows:RULES.baseRows+2*rings,players:players.map(p=>({...p})),phase:'countdown',time:-RULES.countdown,winners:[],round:1,stage:'cue',stageStartedAt:0,stageEndsAt:RULES.cueTime,target:null,dropStartedAt:null,safeCount:safeCountForRound(1),boardVersion:0,roundTargets:[]};
+  const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
+  const starts=[[2,2],[g.cols-3,g.rows-3],[g.cols-3,2],[2,g.rows-3],[cx,2],[cx,g.rows-3],[2,cy],[g.cols-3,cy]];
   g.players.forEach((p,i)=>{const [x,y]=starts[i%starts.length];Object.assign(p,{x:x+.5,y:y+.5,alive:true,dx:0,dy:0,face:1,jump:0,fallAt:null,eliminatedAt:null});});
   shuffleFloor(g);return g;
 }
 export function solidAt(g,x,y){
   const i=tileIndex(g,x,y);
-  return i>=0&&(g.stage!=='drop'||g.tiles[i]===g.target);
+  return i>=0&&(g.stage==='cue'||g.tiles[i]===g.target);
 }
 // Claim the whole cell, plus a small body hitbox across neighboring cell edges.
 // These collision rules are local to this engine; other games stay unchanged.
@@ -43,15 +80,22 @@ export function blockedByPlayer(g,p,x,y){
 }
 function beginCue(g){
   g.stage='cue';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.cueTime;
-  const choices=[...new Set(g.tiles)].filter(color=>color!==g.target);
-  g.target=choices[Math.floor(Math.random()*choices.length)]??g.tiles[0];
+  g.players.forEach((p,i)=>{if(p.bot)p.botReadyAt=g.time+.65+(i%3)*.3+Math.random()*1.15;});
+  g.target=g.roundTargets[(g.round-1)%g.shuffleEvery];
+  g.safeCount=g.tiles.filter(color=>color===g.target).length;
+}
+// The caller deduplicates this integer per round; preview/recovery never beep.
+export function countdownBeat(g){
+  if(g.phase!=='playing'||g.stage!=='cue'||g.target===null)return null;
+  const left=g.stageEndsAt-g.time;
+  return left>1e-9?Math.min(3,Math.ceil(left-1e-9)):null;
 }
 function beginFall(g,p){if(p.fallAt===null){p.fallAt=g.time;p.dx=p.dy=0;}}
 function finish(g){
   g.phase='ended';g.winners=g.players.filter(p=>p.alive&&p.fallAt===null).map(p=>p.id);awardPoints(g);
 }
 function botInput(g,p){
-  if(g.stage!=='cue'||g.time-g.stageStartedAt<.35+(g.players.indexOf(p)%3)*.18)return {};
+  if(g.stage!=='cue'||g.time<(p.botReadyAt??g.stageStartedAt+.65))return {};
   const start=tileIndex(g,p.x,p.y),queue=[start],previous=new Map([[start,null]]);
   let goal=null;
   for(let k=0;k<queue.length;k++){
@@ -79,9 +123,10 @@ function move(g,dt,inputs){
   for(const p of g.players){
     if(!p.alive)continue;
     if(p.fallAt!==null){
-      if(g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt+g.fallTime;}
+      if(g.time+dt+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt+g.fallTime;}
       continue;
     }
+    if(g.stage==='recover'){p.dx=p.dy=0;continue;}
     if(!solidAt(g,p.x,p.y)){beginFall(g,p);continue;}
     const input=p.bot?botInput(g,p):(inputs[p.id]||{});
     let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
@@ -109,17 +154,26 @@ export function step(g,dt,inputs={}){
     const slice=Math.min(left,.01,Math.max(0,g.stageEndsAt-g.time));
     if(slice>1e-9){move(g,slice,inputs);g.time+=slice;left-=slice;}
     if(g.time+1e-9>=g.stageEndsAt){
+      g.time=g.stageEndsAt;
       if(g.stage==='cue'){
-        g.stage='drop';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.dropTime;
+        g.stage='drop';g.stageStartedAt=g.time;g.dropStartedAt=g.time;g.stageEndsAt=g.time+g.dropTime;
         for(const p of g.players)if(p.alive&&p.fallAt===null&&!solidAt(g,p.x,p.y))beginFall(g,p);
       }else if(g.stage==='drop'){
-        g.stage='reset';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.resetTime;
+        const pending=g.players.filter(p=>p.alive&&p.fallAt!==null);
+        if(pending.length){
+          g.stageEndsAt=Math.max(g.time+.01,...pending.map(p=>p.fallAt+g.fallTime));
+          continue;
+        }
+        if(g.round>=g.maxRounds){finish(g);continue;}
+        // Full 1.5 seconds AFTER every fall resolves; holes stay open and
+        // survivors pause until the floor and next color return together.
+        g.stage='recover';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.recoverTime;
       }else{
         g.round++;if((g.round-1)%g.shuffleEvery===0)shuffleFloor(g);beginCue(g);
       }
     }
     const alive=g.players.filter(p=>p.alive),falling=alive.some(p=>p.fallAt!==null);
     // Resolve all pending falls before choosing the winner, including a shared fall.
-    if(!falling&&(alive.length<=1||g.time+1e-9>=g.duration))finish(g);
+    if(!falling&&alive.length<=1)finish(g);
   }
 }

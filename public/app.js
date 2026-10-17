@@ -46,12 +46,15 @@ for(const a of Object.values(gameBgm)){a.loop=true;a.volume=.12;}
 function startGameBgm(){const a=gameBgm[gameId];if(!a)return;try{a.currentTime=0;a.play();}catch{}}
 function stopGameBgm(){for(const a of Object.values(gameBgm)){a.pause();a.currentTime=0;}}
 let currentScreen='profile',enteringRoom=false;
-let mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,wasSelfAlive=true,lastHolder=0;
+let mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0;
 // Slime customization: color index (0-7) and accessory id (0 = none, 1-16).
 let myColor=0,myHat=0;
 try{myColor=Number(sessionStorage.getItem('partygame-color'))||0;myHat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
 myColor=Math.max(0,Math.min(7,myColor));if(myHat!==0&&!HATS.includes(myHat))myHat=0;
-const previewPlayers=()=>[ENGINES[gameId].createPlayer('me',$('nickname').value||'Player 1',false,myColor,myHat),...['Mochi','Nova','Pixel'].map((n,i)=>ENGINES[gameId].createPlayer('bot'+i,n,true,(myColor+1+i)%8,0))];
+const previewPlayers=()=>{
+  const count=gameId==='colorrush'?Math.max(2,Math.min(8,Number($('colorrush-players').value)||4)):4;
+  return [ENGINES[gameId].createPlayer('me',$('nickname').value||'Player 1',false,myColor,myHat),...['Mochi','Nova','Pixel','Pip','Luna','Boba','Kiwi'].slice(0,count-1).map((n,i)=>ENGINES[gameId].createPlayer('bot'+i,n,true,(myColor+1+i)%8,0))];
+};
 function resetPreview(){stopGameBgm();game=ENGINES[gameId].createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';spectateId=null;lastHolder=0;showScreen('party');$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='Ready to jump in?';$('session-subtitle').textContent='Warm up against 3 practice bots first.';$('mode-label').textContent='CLOUD GARDEN';$('phase-label').textContent='WAITING TO START';$('message').textContent='';}
 resetPreview();
 try{$('nickname').value=sessionStorage.getItem('partygame-name')||'';}catch{}
@@ -111,7 +114,7 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='colorrush'?'You + 3 bots · 24 shades · 15 rounds · One slime per tile':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='colorrush'?game.players.length+' players · You + bots · 24 shades · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
@@ -121,11 +124,12 @@ async function request(action,data={}){const res=await fetch('/api/'+action,{met
 function showMessage(text){$('message').textContent=text;$('entry-message').textContent=text;$('host-message').textContent=text;}
 async function enterRoom(action){
   if(enteringRoom)return;
-  if(action==='create'&&!$('select-skywalker').checked&&!$('select-potato').checked)return showMessage('Pick a game for your room.');
+  if(action==='create'&&!$('select-skywalker').checked&&!$('select-potato').checked)return showMessage('Pick at least one game for your party.');
   if(action==='join'&&!/^\d{6}$/.test($('room-code').value.trim()))return showMessage('Enter the 6-digit room code.');
   enteringRoom=true;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('host-create').disabled=$('host-back').disabled=$('select-skywalker').disabled=$('select-potato').disabled=true;
   try{
-    const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;lastPhase='';
+    const games=['skywalker','potato'].filter(id=>$('select-'+id)?.checked);
+    const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId,games});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;lastPhase='';
     $('practice-ui').hidden=true;$('room-ui').hidden=false;$('end-screen').hidden=true;$('room-number').textContent=room.code;$('session-title').textContent='Party gathering';$('session-subtitle').textContent='Open the game on the same server and enter the room code.';$('mode-label').textContent='ONLINE ROOM · '+TITLES[gameId];showMessage('');
     connection=new EventSource('/events?token='+room.token);
     connection.onmessage=e=>{const data=JSON.parse(e.data);Object.assign(room,data);game=data.game;if(data.gameId)gameId=data.gameId;showMessage('');$('start').disabled=room.host!==room.id||room.players.length<2||(game&&game.phase!=='ended');$('start').textContent=room.host!==room.id?'Waiting for host':game&&game.phase!=='ended'?'Round in progress':room.players.length<2?'Waiting for players':'START ROUND ↗';if(game&&game.phase==='countdown'){$('end-screen').hidden=true;$('session-title').textContent=gameId==='potato'?'Hot Potato Showdown':'SkyWalker Showdown';}};
@@ -134,13 +138,15 @@ async function enterRoom(action){
 }
 function updateLineup(){
   const skySel=$('select-skywalker').checked,potSel=$('select-potato').checked;
+  const count=Number(skySel)+Number(potSel);
+  const names=[];if(skySel)names.push('SkyWalker');if(potSel)names.push('Hot Potato');
   if(skySel)gameId='skywalker';else if(potSel)gameId='potato';
-  $('lineup-title').textContent=skySel?'SkyWalker':potSel?'Hot Potato':'Choose a game';
-  $('lineup-detail').textContent=(skySel||potSel)?'1 game selected · Invite friends after creating your room.':'Pick SkyWalker or Hot Potato to get your party started.';
-  $('host-create').disabled=enteringRoom||(!skySel&&!potSel);
+  $('lineup-title').textContent=count?names.join(' + '):'Choose your games';
+  $('lineup-detail').textContent=count?`${count} game${count>1?'s':''} selected · played in random order · about ${count*2} min`:'Pick at least one game to get your party started.';
+  $('host-create').disabled=enteringRoom||!count;
 }
-$('select-skywalker').onchange=()=>{if($('select-skywalker').checked)$('select-potato').checked=false;updateLineup();$('host-message').textContent='';};
-$('select-potato').onchange=()=>{if($('select-potato').checked)$('select-skywalker').checked=false;updateLineup();$('host-message').textContent='';};
+$('select-skywalker').onchange=()=>{updateLineup();$('host-message').textContent='';};
+$('select-potato').onchange=()=>{updateLineup();$('host-message').textContent='';};
 $('create').onclick=()=>{showMessage('');updateLineup();showScreen('host');};
 $('host-back').onclick=()=>{showScreen('party');$('create').focus();};
 $('host-create').onclick=()=>enterRoom('create');
@@ -161,7 +167,11 @@ async function leaveRoom(){connection?.close();connection=null;try{await request
 $('leave').onclick=leaveRoom;
 $('landscape-exit').onclick=()=>mode==='online'?leaveRoom():resetPreview();
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(room.code);showMessage('Room code copied.');}catch{showMessage('Room code: '+room.code);}};
-$('again').onclick=async()=>{if(mode==='practice')practice();else if(room?.host===room?.id){try{await request('start');$('end-screen').hidden=true;focusArena();}catch(e){showMessage(e.message);}}};
+$('again').onclick=async()=>{
+  if(mode==='practice'){practice();return;}
+  if(room?.queue&&!room.partyDone){try{await request('ready');}catch(e){showMessage(e.message);}return;}
+  if(room?.host===room?.id){try{await request('start');$('end-screen').hidden=true;focusArena();}catch(e){showMessage(e.message);}}
+};
 $('back').onclick=()=>{if(mode==='online')leaveRoom();else resetPreview();};
 $('nickname').oninput=updateProfile;
 function clearInput(){keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();}
@@ -254,7 +264,7 @@ function updateUI(g){
     $('dash-status').textContent='R'+g.round+'/'+g.maxRounds+' · SAFE '+g.safeCount;
     $('dash-status').classList.toggle('ready',Boolean(playing&&g.stage==='cue'));
     const target=g.target===null?'Get ready':colorRushEngine.PALETTE[g.target].name;
-    const cue=g.phase==='countdown'?Math.ceil(-g.time)+' countdown':g.stage==='cue'?Math.max(0,g.stageEndsAt-g.time).toFixed(1)+' seconds':g.stage;
+    const cue=g.phase==='countdown'?Math.ceil(-g.time)+' countdown':g.stage==='cue'?Math.max(0,g.stageEndsAt-g.time).toFixed(1)+' seconds':g.stage==='recover'?'rest '+Math.max(0,g.stageEndsAt-g.time).toFixed(1)+' seconds':g.stage;
     canvas.setAttribute('aria-label','Color Rush arena — '+target+' — '+cue+' — round '+g.round+' of '+g.maxRounds+' — '+g.safeCount+' safe tiles — move with WASD or arrow keys');
   }else canvas.setAttribute('aria-label',TITLES[gameId]+' arena — move with WASD or arrow keys, jump with Space');
   $('countdown').hidden=!(active&&g.phase==='countdown');$('countdown').textContent=Math.max(1,Math.ceil(-g.time));
@@ -263,6 +273,12 @@ function updateUI(g){
     const n=Math.max(1,Math.ceil(-g.time));
     if(n!==lastCount){lastCount=n;beep(300+(3-n)*110,.14);}
   }else if(lastCount){lastCount=0;}
+  // One chip tone for each second of every Color Rush cue, never during rest.
+  const colorBeat=active&&gameId==='colorrush'?colorRushEngine.countdownBeat(g):null;
+  if(colorBeat!==null){
+    const key=g.round+':'+colorBeat;
+    if(lastColorBeat!==key){lastColorBeat=key;beep(440+(3-colorBeat)*180,colorBeat===1?.18:.12);}
+  }else lastColorBeat='';
   // Local slime death: womp + the fall already grays the sprite.
   if(self&&!self.alive&&wasSelfAlive){sfx(520,80,.45,.05,'sawtooth');}
   wasSelfAlive=self?self.alive:true;
@@ -280,13 +296,29 @@ function updateUI(g){
   const signature=list.map(p=>[p.id,p.name,p.alive,p.bot,p.score]).join('|');
   if($('players').dataset.signature!==signature){$('players').dataset.signature=signature;$('players').replaceChildren(...list.map((p,i)=>{const row=document.createElement('div');row.className='player-row'+(p.alive===false?' dead':'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:i%8]);const avatar=document.createElement('span');avatar.className='avatar';const name=document.createElement('span');name.className='player-name';name.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const tag=document.createElement('small');tag.textContent=p.alive===false?'OUT':p.id===me?'YOU':p.bot?'BOT':'LIVE';const dot=document.createElement('span');dot.className='player-dot';const score=document.createElement('b');score.className='player-score';score.textContent=String(p.score||0);row.append(avatar,name,tag,dot,score);return row;}));}
   if(active&&g.phase!==lastPhase){
-    if(g.phase==='playing'){focusArena();spectateId=null;chime();startGameBgm();}
+    if(g.phase==='playing'){focusArena();spectateId=null;if(gameId!=='colorrush')chime();startGameBgm();}
     if(g.phase==='ended'){
       stopGameBgm();
       $('end-screen').hidden=false;const win=g.winners.includes(me),draw=g.winners.length!==1;
-      $('result-title').textContent=draw?'DRAW':win?(gameId==='potato'?'YOU OUTLIVED THE BOMB!':gameId==='colorrush'?'YOU CLAIMED THE LAST TILE!':'YOU ARE THE LAST WALKER!'):'SO CLOSE — GO AGAIN';
-      $('result-detail').textContent=draw?(gameId==='potato'?'The bomb took everyone — one more round to decide.':gameId==='colorrush'?(g.winners.length?'Time is up — shared survival. Play again!':'Everyone missed the color — try another round.'):'No one owns the sky — one more round to decide.'):'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+' · Survived '+Math.max(0,Math.floor(g.time))+' seconds';
-      $('again').disabled=mode==='online'&&room.host!==room.id;$('again').textContent=$('again').disabled?'Waiting for host':'PLAY AGAIN ↗';$('back').textContent=mode==='online'?'LEAVE ROOM':'BACK TO LOBBY';beep(win?1047:220,.25);
+      const isParty=!!(mode==='online'&&room.queue),final=isParty&&room.partyDone;
+      const sorted=(mode==='online'?room.players:g.players).slice().sort((a,b)=>(b.score||0)-(a.score||0));
+      const leader=sorted[0];
+      $('round-info').textContent=final?'FINAL STANDINGS':isParty?`ROUND ${Math.min(room.queueIndex+1,room.queue.length)} / ${room.queue.length}${room.queueIndex+1<room.queue.length?' · NEXT: '+TITLES[room.queue[room.queueIndex+1]]:''}`:'ROUND COMPLETE';
+      $('result-title').textContent=final?'PARTY COMPLETE!':draw?'DRAW':win?(gameId==='potato'?'YOU OUTLIVED THE BOMB!':gameId==='colorrush'?'YOU CLAIMED THE LAST TILE!':'YOU ARE THE LAST WALKER!'):'SO CLOSE — GO AGAIN';
+      $('result-detail').textContent=final?('Champion: '+leader.name+' · '+(leader.score||0)+' pts'):draw?(gameId==='potato'?'The bomb took everyone — one more round to decide.':gameId==='colorrush'?(g.winners.length?'Time is up — shared survival. Play again!':'Everyone missed the color — try another round.'):'No one owns the sky — one more round to decide.'):'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+' · Survived '+Math.max(0,Math.floor(g.time))+' seconds';
+      // Party scoreboard between rounds.
+      $('standings').replaceChildren(...sorted.map((p,i)=>{const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar';const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));
+      const readyCount=(room.ready||[]).length,alreadyReady=(room.ready||[]).includes(room.id);
+      if(isParty&&!final){
+        $('again').textContent=alreadyReady?'WAITING FOR OTHERS…':'READY NEXT ↗';
+        $('again').disabled=alreadyReady;
+        $('ready-status').textContent=alreadyReady?`${readyCount} / ${room.players.length} ready · next game starts when everyone is ready.`:'Everyone presses READY to start the next game.';
+      }else{
+        $('again').disabled=mode==='online'&&room.host!==room.id;
+        $('again').textContent=final?( $('again').disabled?'WAITING FOR HOST':'PARTY AGAIN ↗'):mode==='online'?( $('again').disabled?'Waiting for host':'START NEXT ROUND ↗'):'PLAY AGAIN ↗';
+        $('ready-status').textContent='';
+      }
+      $('back').textContent=mode==='online'?'LEAVE ROOM':'BACK TO LOBBY';beep(win||final?1047:220,.25);
     }lastPhase=g.phase;
   }
   if(alive<lastAlive)beep(150,.12);lastAlive=alive;
