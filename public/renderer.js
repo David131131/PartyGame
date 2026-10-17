@@ -58,9 +58,11 @@ export function fallTrail(c,x,base,age,color,zoom=1){
   }
   c.restore();
 }
-/* Lazy-loaded accessory images (hat01..hat16), shared by preview and game. */
+/* Lazy-loaded accessory images (hat01..hat17), shared by preview and game.
+   HAT_DY fine-tunes a hat's vertical seat; positive = lower onto the head. */
+const HAT_DY={17:6};
 const hatImages=new Map();
-export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';hatImages.set(id,img);}return hatImages.get(id);}
+export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';img.dy=HAT_DY[id]||0;hatImages.set(id,img);}return hatImages.get(id);}
 export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   c.save();
   c.translate(Math.round(x),Math.round(y));
@@ -102,7 +104,7 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   // Hat goes on TOP of the body so it reads as worn in front of the slime.
   if(hat&&hat.complete&&hat.naturalWidth){
     const hw=22,hhy=20;
-    c.drawImage(hat,-hw/2,top-hhy+4,hw,hhy);
+    c.drawImage(hat,-hw/2,top-hhy+4+(hat.dy||0),hw,hhy);
   }
   c.restore();
 }
