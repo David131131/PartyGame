@@ -1,5 +1,10 @@
 # Work Briefing for Codex — PartyGame
 
+> Historical briefing: Tasks 1 and 2 below have been completed. For the current
+> project state and the next PeekaBoo implementation, read `HANDOFF.md` (updated
+> 2026-10-17) and `DESIGN.md`. The old test counts, file map, and task-specific
+> editing/commit restrictions below are retained as history, not the new handoff.
+
 This document hands off the current state of the PartyGame project and defines
 your next two tasks. Read it fully before editing anything.
 

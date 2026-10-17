@@ -60,7 +60,6 @@ Create room → friends join → setup rounds → ready → rules card → mini-
   every player beyond the third adds one outer ring (4 → 19×15 … 8 → 27×23)
 - ✓ Fall trail particles + lighter game-feel polish
 - ✓ Spectator view switching (◀ ▶ buttons or arrow keys) after elimination
-- ✗ Map size does not yet scale with player count (fixed 17×13 + 13×9)
 
 Design notes: difficulty comes from readable danger, never from surprise/no-warning
 decay. Two players → smaller map so they keep meeting.
@@ -193,16 +192,24 @@ by color / hat / face; each mini-game swaps the scene theme.
 | Layer | Status |
 |---|---|
 | SkyWalker engine (`public/engine.js`) | Done; `createGame(players)` + `step(game,dt,inputs)` interface is the template for future mini-games |
-| Server (`server.js`) | Single-game rooms in memory; SSE broadcast + HTTP input; needs a party layer: game registry, round scheduler, party scores, settings lock, late-join spectate |
-| Client (`public/app.js`, `renderer.js`) | SkyWalker UI only; needs lobby/setup/rules-card/podium screens and a per-game renderer switch |
-| PeekaBoo, Hot Potato | Not started |
+| Server (`server.js`) | In-memory single-game rooms with SkyWalker/Hot Potato registry, six-digit numeric room codes, SSE state and HTTP input; round scores carry forward. Multi-game scheduler/random order and late-join spectating remain future work |
+| Client (`public/app.js`, renderers) | Profile/customization, room flow, eight-slot game shelf, per-game renderers, practice, landscape-only mobile controls (joystick or D-pad); only one mini-game can be selected per room |
+| Hot Potato (`public/potato.js`, `potatoRenderer.js`) | Playable locally and online; latest rules in §6 |
+| PeekaBoo | Next contributor task; implementation scope, role visibility and verification in `HANDOFF.md` |
 | Handshake readiness | UI + server messages in English; `replit.nix` ready; public deployment pending |
 
-## 9. Open decisions to lock before coding
+## 9. Next development handoff (updated 2026-10-17)
 
-1. Confirm GPT's PeekaBoo seeker table replaces the original "below 4 / above 4" rule
-2. Confirm Hot Potato as the third launch game (vs Color Rush)
-3. Party scoring values per mini-game (SkyWalker placement points, PeekaBoo side
-   points, Hot Potato survival points)
-4. First implementation slice: lobby + party scheduler with SkyWalker only, then
-   PeekaBoo, then Hot Potato — or all engines first?
+The next contributor implements **PeekaBoo**, using §5 as the first-demo design
+baseline and `HANDOFF.md` for the current file map, integration work and acceptance
+checklist. That table uses one seeker for 2–5 players and two for 6–8; it differs
+from the earliest verbal “above four” idea, so do not mix the two rules.
+
+PeekaBoo needs per-role server snapshots: waiting seekers cannot receive hidden
+positions, living players cannot receive ghost positions, and object disguises
+must not expose player identities. The current full-state broadcast needs a
+PeekaBoo-specific projection; hiding data only in the renderer is insufficient.
+
+Team scoring values remain to be tuned. Keep them separate from the existing
+survival placement scoring and document the first-demo values. Multi-round
+selection, random order and the final party podium remain later work.
