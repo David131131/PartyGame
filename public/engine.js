@@ -1,8 +1,8 @@
 export const RULES = Object.freeze({baseCols:17,baseRows:13,collapse:1,speed:3.4,jumpDuration:0.48,fallTime:0.55,duration:120,countdown:3});
 export const COLORS=['#a9ec67','#ac9bff','#ffbe70','#ff89b4','#6fd7ef','#ffe58a','#f28b78','#bcd5ff'];
 /* Curated accessory ids (halo, bow, backwards cap, flower crown and headphones
-   were cut for looking off). 0 = no accessory. */
-export const HATS=[1,2,3,4,5,6,7,8,9,13,14];
+   were cut for looking off). 17 = the NYU baseball cap. 0 = no accessory. */
+export const HATS=[1,2,3,4,5,6,7,8,9,13,14,17];
 export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:0,score:0,eliminatedAt:null};}
 /* Map scales with the party: 3 players or fewer keep the base 17×13 arena;
    every player beyond the third adds one outer ring (4 → 19×15, 8 → 27×23). */
