@@ -220,7 +220,10 @@ Available from the bottom-right SOLO GAMES menu, defaulting to one human and
 three bots; a player-count selector supports 2–8 total participants. Arena sizes
 are 11×9 for 2–3, 13×11 for 4–5, 15×13 for 6–7, and 17×15 for 8 players.
 Size is fixed at round creation and does not shrink after eliminations.
-The board uses 24 shades, including neighboring tones that must be matched
+Gameplay uses the shared follow camera at 68 pixels per tile, with a fixed
+color/countdown HUD above the scrolling playfield. Spectating follows the selected
+survivor; previews still fit the entire board.
+The board uses 18 shades, including neighboring tones that must be matched
 by eye (no unique tile symbols). A color cue gives exactly three seconds to
 claim a matching tile; other tiles drop, eliminating players who miss. Safe tile
 counts decline from 15 in round 1 to exactly one in round 15. There are at most

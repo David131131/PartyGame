@@ -5,14 +5,14 @@ const fixture=(n=2)=>{const g=createGame(Array.from({length:n},(_,i)=>createPlay
 const advance=(g,seconds,inputs={})=>{let remaining=seconds;while(remaining>1e-9){const dt=Math.min(.05,remaining);step(g,dt,inputs);remaining-=dt;}};
 const occupied=g=>g.players.filter(p=>p.alive&&p.fallAt===null).map(p=>tileIndex(g,p.x,p.y));
 
-test('color rush: larger board has distinct 2–8 player starts, 24 shades and valid serializable floors',()=>{
+test('color rush: larger board has distinct 2–8 player starts, 18 shades and valid serializable floors',()=>{
   for(let n=2;n<=8;n++){
     const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i,false,i,17)));
     assert.equal(new Set(occupied(g)).size,n);assert.ok(occupied(g).every(i=>i>=0));
     assert.deepEqual(JSON.parse(JSON.stringify(g)),g);
     const rings=Math.max(0,Math.floor((n-2)/2));
-    assert.equal(g.cols,11+2*rings);assert.equal(g.rows,9+2*rings);assert.equal(PALETTE.length,24);
-    assert.equal(new Set(PALETTE.map(c=>c.fill)).size,24);
+    assert.equal(g.cols,11+2*rings);assert.equal(g.rows,9+2*rings);assert.equal(PALETTE.length,18);
+    assert.equal(new Set(PALETTE.map(c=>c.fill)).size,18);
     for(let color=0;color<PALETTE.length;color++)assert.ok(g.tiles.includes(color),'all shades are present, including similar decoys');
     assert.ok(g.tiles.every(c=>Number.isInteger(c)&&c>=0&&c<PALETTE.length));
     g.roundTargets.forEach((color,i)=>assert.equal(g.tiles.filter(t=>t===color).length,safeCountForRound(i+1)));
@@ -137,7 +137,7 @@ test('color rush: every planned cue has a central safe tile reachable from any c
     const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));
     if(start>1){g.phase='playing';g.stage='recover';g.round=start-1;g.time=0;g.stageEndsAt=.01;step(g,.01);}
     const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
-    assert.equal(new Set(g.tiles).size,24);
+    assert.equal(new Set(g.tiles).size,18);
     g.roundTargets.forEach((color,offset)=>{
       const cells=g.tiles.flatMap((c,i)=>c===color?[i]:[]);
       assert.equal(cells.length,safeCountForRound(start+offset));

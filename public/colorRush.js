@@ -1,18 +1,18 @@
 // Color Rush: three seconds to claim a matching tile. Solo demo engine.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
-// Four neighboring shades per family intentionally make visual matching harder.
+// Three neighboring shades per family intentionally make visual matching harder.
 function tint(hex,amount){
   const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16));
   return '#'+rgb.map(v=>Math.round(amount<0?v*(1+amount):v+(255-v)*amount).toString(16).padStart(2,'0')).join('');
 }
 export const PALETTE=Object.freeze([
-  ['CORAL','#ed8588'],['SALMON','#ee9991'],['ROSE','#df7f94'],['PEACH','#eda298'],
-  ['APRICOT','#edb779'],['ORANGE','#e9a86e'],['AMBER','#e6bb68'],['HONEY','#e6c77b'],
-  ['LIME','#b8d47b'],['PISTACHIO','#a9cd83'],['MINT','#9bc7a2'],['SAGE','#a1bd91'],
-  ['AQUA','#81c7cc'],['CYAN','#78c2d8'],['SKY','#8cbfe0'],['AZURE','#82aed2'],
-  ['LILAC','#b6a0d8'],['LAVENDER','#b1a8dc'],['VIOLET','#a492cf'],['MAUVE','#b59cc8'],
-  ['BLUSH','#e1b0c5'],['PINK','#e1a1c1'],['ORCHID','#cc9bc5'],['BERRY','#cb8eb0']
+  ['CORAL','#ed8588'],['SALMON','#ee9991'],['ROSE','#df7f94'],
+  ['ORANGE','#e9a86e'],['AMBER','#e6bb68'],['HONEY','#e6c77b'],
+  ['LIME','#b8d47b'],['PISTACHIO','#a9cd83'],['MINT','#9bc7a2'],
+  ['AQUA','#81c7cc'],['CYAN','#78c2d8'],['SKY','#8cbfe0'],
+  ['LILAC','#b6a0d8'],['LAVENDER','#b1a8dc'],['VIOLET','#a492cf'],
+  ['PINK','#e1a1c1'],['ORCHID','#cc9bc5'],['BERRY','#cb8eb0']
 ].map(([name,fill])=>Object.freeze({name,fill,dark:tint(fill,-.28),light:tint(fill,.42)})));
 export const RULES=Object.freeze({baseCols:11,baseRows:9,speed:3.75,countdown:3,cueTime:3,dropTime:.55,recoverTime:1.5,fallTime:.55,shuffleEvery:3,maxRounds:15,duration:75.75,radius:.28});
 // One fewer matching tile per round: 15, 14, ... 2, 1.

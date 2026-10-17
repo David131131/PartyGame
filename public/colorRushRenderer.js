@@ -1,5 +1,7 @@
 import {COLORS,PALETTE,tileIndex} from './colorRush.js';
-import {sky,sprite,hatImage,fallTrail} from './renderer.js';
+import {sky,sprite,hatImage,fallTrail,cameraFor} from './renderer.js';
+// Keep the cue above the scrolling playfield, and controls below it.
+const VIEW={width:960,top:160,height:436,tileSize:68};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
 const text=(c,value,x,y,size,color,align='center')=>{c.textAlign=align;c.fillStyle=color;c.font=`bold ${size}px monospace`;c.fillText(value,Math.round(x),Math.round(y));};
 function tile(c,x,y,s,color,matched,occupied,fade=1){
@@ -16,14 +18,29 @@ function tile(c,x,y,s,color,matched,occupied,fade=1){
   c.restore();
 }
 export class Renderer{
-  constructor(canvas){this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.endedClock=null;this.lastGame=null;}
-  draw(g,me,clock,preview=false){
+  constructor(canvas){this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.endedClock=null;this.lastGame=null;this.lastClock=null;this.camX=this.camY=null;this.followKey=null;}
+  draw(g,me,clock,preview=false,online=false,followId=null){
     const c=this.c;
-    if(this.lastGame!==g){this.lastGame=g;this.endedClock=null;}
+    if(this.lastGame!==g){this.lastGame=g;this.endedClock=null;this.camX=this.camY=null;this.followKey=null;this.lastClock=null;}
+    const dt=this.lastClock===null?0:Math.min(.1,Math.max(0,clock-this.lastClock));this.lastClock=clock;
+    const focus=g.players.find(p=>p.id===followId&&p.alive)||g.players.find(p=>p.id===me&&p.alive)||g.players.find(p=>p.alive);
+    const followKey=focus?.id??null;
+    if(this.followKey!==followKey){this.camX=this.camY=null;this.followKey=followKey;}
     if(g.phase==='ended'&&this.endedClock===null)this.endedClock=clock;
     if(g.phase!=='ended')this.endedClock=null;
     const effectTime=g.time+(this.endedClock!==null?Math.min(1,clock-this.endedClock):0);
-    sky(c,clock);
+    const s=preview?Math.floor(Math.min(60,420/g.rows,620/g.cols)):VIEW.tileSize,zoom=s/60;
+    // The widest shared slime pose is 20 sprite pixels: leave 10% of a tile free.
+    const slimeScale=s*.9/20;
+    let ox,oy;
+    if(preview){ox=(VIEW.width-g.cols*s)/2;oy=VIEW.top;this.camX=this.camY=null;}
+    else{
+      const target=cameraFor(g,me,s,VIEW.width,VIEW.height,64,followId);
+      if(this.camX===null){this.camX=target.x;this.camY=target.y;}
+      const k=Math.min(1,dt*6);this.camX+=(target.x-this.camX)*k;this.camY+=(target.y-this.camY)*k;
+      ox=-this.camX;oy=VIEW.top-this.camY;
+    }
+    sky(c,clock,(this.camX??0)*.12);
     const mist=c.createLinearGradient(0,330,0,640);mist.addColorStop(0,'#e3d9f400');mist.addColorStop(1,'#b7addc');c.fillStyle=mist;c.fillRect(0,300,960,340);
     // Pixel confetti, kept outside the board so every tile stays readable.
     for(let i=0;i<22;i++){
@@ -31,7 +48,7 @@ export class Renderer{
       if(x>185&&x<775)continue;
       rect(c,x,y+Math.sin(clock*.8+i)*4,5+(i%2)*3,5,PALETTE[(i*7)%PALETTE.length].fill+'bb');
     }
-    const s=Math.floor(Math.min(60,420/g.rows,620/g.cols)),zoom=s/60,ox=(960-g.cols*s)/2,oy=160;
+    c.save();c.beginPath();c.rect(0,VIEW.top,VIEW.width,VIEW.height);c.clip();
     rect(c,ox-10,oy+g.rows*s+11,g.cols*s+20,12,'#6e729535');
     rect(c,ox-8,oy-8,g.cols*s+16,g.rows*s+16,'#7b80a2');
     rect(c,ox-5,oy-5,g.cols*s+10,g.rows*s+10,'#fff9e5');
@@ -47,20 +64,22 @@ export class Renderer{
     }
     for(const p of [...g.players].sort((a,b)=>a.y-b.y)){
       const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[p.color??idx%COLORS.length];
-      const x=ox+p.x*s,base=oy+p.y*s-4;
+      const x=ox+p.x*s,base=oy+p.y*s+5*slimeScale;
       const age=p.fallAt!==null?Math.max(0,effectTime-p.fallAt):0;
       if((!p.alive||p.fallAt!==null)&&age>.7)continue;
       c.save();
       if(p.fallAt!==null){fallTrail(c,x,base,age,color,zoom);c.globalAlpha=Math.max(0,1-age/.7);}
-      else{rect(c,x-15*zoom,base+7*zoom,30*zoom,6*zoom,'#2e416247');}
+      else{rect(c,x-8.5*slimeScale,base+3*slimeScale,17*slimeScale,3*zoom,'#2e416247');}
       const y=base+(p.fallAt!==null?age*age*260*zoom:0);
       const walk=p.fallAt!==null?-1:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,x,y,color,1.8*zoom,p.face,walk,false,hatImage(p.hat));
+      sprite(c,x,y,color,slimeScale,p.face,walk,false,hatImage(p.hat));
       c.font='bold 10px monospace';
       const label=p.id===me?'YOU':p.name.slice(0,8),width=c.measureText(label).width+16;
-      rect(c,x-width/2,y-49*zoom,width,17,p.id===me?'#f2ffdc':'#fffffff0');
-      text(c,label,x,y-37*zoom,10,p.id===me?'#375b35':'#53617b');c.restore();
+      const labelY=y-(p.hat?36:17)*slimeScale-23;
+      rect(c,x-width/2,labelY,width,17,p.id===me?'#f2ffdc':'#fffffff0');
+      text(c,label,x,labelY+12,10,p.id===me?'#375b35':'#53617b');c.restore();
     }
+    c.restore();
     const target=g.target===null?null:PALETTE[g.target],cue=g.stage==='cue',left=Math.max(0,g.stageEndsAt-g.time);
     rect(c,280,19,400,116,'#6d6b91');rect(c,283,16,394,113,'#fffdf2');
     text(c,g.stage==='recover'?'TAKE A BREATHER':'COLOR RUSH',480,37,13,'#737696');
@@ -71,9 +90,9 @@ export class Renderer{
       text(c,cue?'FIND IT. CLAIM IT. STAY ON IT.':g.stage==='drop'?'ONLY MATCHING TILES REMAIN':'BREATHE · NEXT FLOOR + COLOR TOGETHER',512,100,10,'#64768b');
       rect(c,300,114,360,5,'#e5e6eb');rect(c,300,114,360*(cue?left/g.cueTime:1),5,target.fill);
     }else{text(c,'3 SECONDS. ONE TILE. YOURS.',480,80,17,'#53647b');}
-    text(c,'ROUND '+String(g.round).padStart(2,'0')+' / '+g.maxRounds+' · '+g.cols+'×'+g.rows,ox+5,147,11,'#56647c','left');
+    text(c,'ROUND '+String(g.round).padStart(2,'0')+' / '+g.maxRounds+' · '+g.cols+'×'+g.rows,230,147,11,'#56647c','left');
     const roundsLeft=g.shuffleEvery-((g.round-1)%g.shuffleEvery);
-    text(c,g.safeCount+' SAFE · SHUFFLE IN '+roundsLeft,ox+g.cols*s-5,147,10,'#56647c','right');
+    text(c,g.safeCount+' SAFE · SHUFFLE IN '+roundsLeft,780,147,10,'#56647c','right');
     rect(c,255,607,450,22,'#fffdf1ee');text(c,'MOVE: WASD / ARROWS · ONE SLIME PER TILE',480,622,11,'#53647b');
     if(g.boardVersion>1&&g.time-g.stageStartedAt<.55&&cue){
       rect(c,373,555,214,22,'#fffdf2');text(c,'NEW FLOOR COLORS!',480,570,12,'#74619e');
