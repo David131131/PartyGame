@@ -129,21 +129,23 @@ and mobile use the same engine rules.
   the nearest living slime within 1.6 tiles; both get a 1.5-second exchange lock.
 - Explosion eliminates the holder and immediately deals a new 20-second bomb.
   Last survivor wins; placement scores accumulate. Duration = (players−1)×20s.
-- Nine gold chevron tiles accelerate movement to 135%: the original five plus
-  one within each of the four corner districts, clear of spawns and tunnels. The buff lasts two seconds
+- Thirteen gold chevron tiles accelerate movement to 135%: the original five,
+  one within each corner district, and four surrounding the central pad to form
+  a five-tile cross, clear of spawns and tunnels. The buff lasts two seconds
   after leaving a pad; staying on or revisiting a pad refreshes its duration
   without stacking speed. Jumping over a pad does not activate it. Existing
   boosts persist through jumps and tunnels. Ice tiles have been removed.
 - Four marked hatches form two bidirectional pairs: A1 ↔ A2 and B1 ↔ B2.
   A proximity popup at the top of the arena shows “Press F to enter tunnel”, the linked exit, and
-  recharge time; leaving the hatch dismisses it without interrupting play.
-  F / ENTER near a hatch teleports to its partner, carrying the bomb and
+  recharge time; other players see “Bomb holder only” and their tunnel button is disabled.
+  Leaving the hatch dismisses it without interrupting play.
+  Only the living bomb holder may use F / ENTER near a hatch to teleport to its partner, carrying the bomb and
   preserving the fuse and dash charge. Using a route locks both of its entrances for all players for five seconds;
   the other route remains available. These shared locks survive explosions
   and player deaths and reset for a new round. Travelling stops any current dash; holding the
   button never auto-returns. Dead or airborne slimes cannot enter.
-- Every living player gets one dash per bomb, capped at one. Explosion restores
-  each survivor to one, including anyone who did not spend it. Passing never
+- Every living player gets two dashes per bomb, capped at two. Explosion restores
+  each survivor to two, including anyone who did not spend it. Passing never
   restores a charge; eliminated players have zero and cannot dash.
 - Shift / DASH locks the last movement direction for a 0.28-second burst at
   2.6× movement speed. Active boosts also affect dashes. Dashes collide

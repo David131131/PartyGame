@@ -243,7 +243,7 @@ export class Renderer{
     const holder=g.players.find(p=>p.id===g.holder&&p.alive);
     if(preview){
       rect(c,281,16,398,42,'#553e4d');rect(c,284,19,392,36,'#fff0cf');c.textAlign='center';c.fillStyle=P.ink;c.font='bold 15px monospace';c.fillText('SUNSET BAZAAR',480,42);
-      rect(c,222,594,516,28,'#553e4d');rect(c,225,597,510,22,'#fff0cf');c.fillStyle=P.ink;c.font='bold 10px monospace';c.fillText('GOLD = BOOST +2s · A1 ↔ A2 · B1 ↔ B2 · F = TUNNEL',480,612);
+      rect(c,222,594,516,28,'#553e4d');rect(c,225,597,510,22,'#fff0cf');c.fillStyle=P.ink;c.font='bold 10px monospace';c.fillText('GOLD = BOOST +2s · A1 ↔ A2 · B1 ↔ B2 · TUNNEL: BOMB ONLY',480,612);
     }
     if(g.phase==='playing'&&holder){
       const left=Math.max(0,g.bombAt-g.time),urgent=left<=3;
@@ -253,7 +253,7 @@ export class Renderer{
       rect(c,303,52,354,4,'#916270');rect(c,303,52,354*Math.min(1,left/g.bombTime),4,urgent?'#ff785e':'#e5b86e');
     }
     if(g.phase==='playing'){
-      rect(c,202,601,556,25,P.ink);rect(c,205,604,550,19,'#fff0cf');c.fillStyle=P.ink;c.font='bold 10px monospace';c.textAlign='center';c.fillText('SPACE JUMP · E PASS · SHIFT DASH · F TUNNEL (5s)',480,617);
+      rect(c,202,601,556,25,P.ink);rect(c,205,604,550,19,'#fff0cf');c.fillStyle=P.ink;c.font='bold 10px monospace';c.textAlign='center';c.fillText('SPACE JUMP · E PASS · SHIFT DASH ×2 · F TUNNEL (BOMB ONLY)',480,617);
     }
   }
 }

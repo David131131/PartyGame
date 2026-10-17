@@ -2,8 +2,8 @@
 // Same engine interface as SkyWalker.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
-export const RULES = Object.freeze({cols:21,rows:17,speed:3.75,holderMultiplier:1.2,countdown:3,passRange:1.6,passCd:1.5,jumpDuration:0.48,bombTime:20,boostMultiplier:1.35,boostDuration:2,tunnelCd:5,tunnelRange:.75,dashMultiplier:2.6,dashDuration:.28});
-export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,passLock:0,lastSafe:null,score:0,eliminatedAt:null,dashCharges:1,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null};}
+export const RULES = Object.freeze({cols:21,rows:17,speed:3.75,holderMultiplier:1.2,countdown:3,passRange:1.6,passCd:1.5,jumpDuration:0.48,bombTime:20,boostMultiplier:1.35,boostDuration:2,tunnelCd:5,tunnelRange:.75,dashMax:2,dashMultiplier:2.6,dashDuration:.28});
+export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,passLock:0,lastSafe:null,score:0,eliminatedAt:null,dashCharges:RULES.dashMax,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null};}
 /* Arena layout: a rocky rim, wooden crates, and a raised stone plateau in the
    middle reached only through four stair tiles. walls[y][x] blocks movement. */
 function buildWalls(cols,rows,pl){
@@ -44,6 +44,7 @@ function buildMap(walls,cols,rows,pl){
   const effects=Array.from({length:rows},()=>Array(cols).fill('normal')),pads=[];
   const add=(x,y,kind)=>{if(!walls[y][x]&&surfaces[y][x]!=='stairs'){effects[y][x]=kind;pads.push({x,y,kind});}};
   for(const [x,y] of [[cx,cy-5],[cx,cy+5],[cx-5,cy],[cx+5,cy],[cx,cy]])add(x,y,'boost');
+  for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]])add(cx+dx,cy+dy,'boost');
   // Extra pads sit within each corner district, clear of spawns and hatches.
   for(const [x,y] of [[cx-4,cy-3],[cx+4,cy-3],[cx-4,cy+3],[cx+4,cy+3]])add(x,y,'boost');
   const tunnels=[
@@ -52,7 +53,7 @@ function buildMap(walls,cols,rows,pl){
     {id:'B1',pair:'B',x:cx+5,y:cy-3,to:'B2'},
     {id:'B2',pair:'B',x:cx-5,y:cy+3,to:'B1'}
   ];
-  return {theme:'sunset-bazaar',version:6,heights,surfaces,obstacles,stairs,effects,pads,tunnels};
+  return {theme:'sunset-bazaar',version:7,heights,surfaces,obstacles,stairs,effects,pads,tunnels};
 }
 // Visual floor elevation in tile units; controls and collisions stay in XY.
 // Ramps rise continuously, so the slime never pops vertically at a stair edge.
@@ -83,7 +84,7 @@ export function createGame(players){
   g.tunnelLocks=Object.fromEntries(g.map.tunnels.map(t=>[t.pair,0]));
   const mx=cx+.5,my=cy+.5,left=mx-6,right=mx+6,top=my-4,bottom=my+4;
   const starts=[[left,top],[right,bottom],[right,top],[left,bottom],[mx,top],[mx,bottom],[left,my],[right,my]];
-  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,jump:0,passLock:0,lastSafe:{x:starts[i%8][0],y:starts[i%8][1]},eliminatedAt:null,dashCharges:1,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null});});
+  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,jump:0,passLock:0,lastSafe:{x:starts[i%8][0],y:starts[i%8][1]},eliminatedAt:null,dashCharges:RULES.dashMax,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null});});
   return g;
 }
 export function wallAt(g,x,y){
@@ -107,6 +108,7 @@ function nearestAlive(g,p,range){
   return best&&bd<=range?best:null;
 }
 function botTunnel(g,p,target,flee=false){
+  if(p.id!==g.holder)return false;
   const entrance=tunnelNear(g,p);if(!entrance||tunnelCooldown(g,entrance)>1e-9)return false;
   const exit=g.map.tunnels.find(t=>t.id===entrance.to);if(!exit)return false;
   const here=Math.hypot(p.x-target.x,p.y-target.y),there=Math.hypot(exit.x+.5-target.x,exit.y+.5-target.y);
@@ -139,7 +141,7 @@ export function step(g,dt,inputs={}){
     const wasDashHeld=p.dashHeld,wantsDash=input.dash===true;
     const wasTunnelHeld=p.tunnelHeld,wantsTunnel=input.interact===true;
     p.dashHeld=wantsDash;p.tunnelHeld=wantsTunnel;
-    const entrance=wantsTunnel&&!wasTunnelHeld?tunnelNear(g,p):null;
+    const entrance=wantsTunnel&&!wasTunnelHeld&&p.id===g.holder?tunnelNear(g,p):null;
     const exit=entrance&&g.map.tunnels.find(t=>t.id===entrance.to);
     if(exit&&tunnelCooldown(g,entrance)<=1e-9&&!wallAt(g,exit.x+.5,exit.y+.5)){
       p.tunnelFrom={x:p.x,y:p.y};p.x=exit.x+.5;p.y=exit.y+.5;
@@ -151,7 +153,7 @@ export function step(g,dt,inputs={}){
     const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
     if(dx||dy){const d=Math.hypot(dx,dy);p.moveX=dx/d;p.moveY=dy/d;}
     if(wantsDash&&!wasDashHeld&&p.dashCharges>0&&p.dashLeft<=0){
-      p.dashCharges=0;p.dashLeft=g.dashDuration;p.dashX=p.moveX;p.dashY=p.moveY;
+      p.dashCharges--;p.dashLeft=g.dashDuration;p.dashX=p.moveX;p.dashY=p.moveY;
     }
     p.dx=p.dashLeft>0?p.dashX:dx;p.dy=p.dashLeft>0?p.dashY:dy;if(p.dx)p.face=Math.sign(p.dx);
     // Space hops retain their animation; walls and crates stay solid in the air.
@@ -196,7 +198,7 @@ export function step(g,dt,inputs={}){
   if(g.holder&&g.time+1e-9>=g.bombAt){
     const h=g.players.find(p=>p.id===g.holder);
     if(h&&h.alive){h.alive=false;h.eliminatedAt=g.time;h.dashCharges=0;h.dashLeft=0;h.boostUntil=0;}
-    for(const p of g.players){p.dashCharges=p.alive?1:0;p.dashLeft=0;}
+    for(const p of g.players){p.dashCharges=p.alive?g.dashMax:0;p.dashLeft=0;}
     g.holder=null;
     assignBomb(g);
   }

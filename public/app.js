@@ -32,6 +32,7 @@ for(const btn of document.querySelectorAll('#dpad button[data-dir]')){
   btn.addEventListener('pointerup',release);
   btn.addEventListener('pointercancel',release);
   btn.addEventListener('lostpointercapture',release);
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
 // Keep touch controls immediately below the arena, before the lobby on narrow screens.
 document.querySelector('.arena-panel').after(document.querySelector('.touch-controls'));
@@ -107,7 +108,7 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift dashes · F tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-toggle').onclick=()=>{$('solo-menu').hidden=!$('solo-menu').hidden;};
@@ -213,27 +214,28 @@ function updateUI(g){
   $('touch-jump').textContent=self?.cooldown>0?self.cooldown.toFixed(1)+'s':'JUMP ↗';
   $('touch-pass').hidden=$('touch-dash').hidden=$('touch-tunnel').hidden=$('dash-status').hidden=gameId!=='potato';
   if(gameId==='potato'){
-    const ready=Boolean(playing&&self?.alive&&self.dashCharges>0),charges=self?.alive?(self.dashCharges||0):0;
-    $('touch-dash').disabled=!ready;$('touch-dash').textContent=ready?'DASH 1/1':self?.alive?'DASH 0/1':'DASH —';
-    const status='SHIFT · DASH '+charges+'/1';if($('dash-status').textContent!==status)$('dash-status').textContent=status;
+    const ready=Boolean(playing&&self?.alive&&self.dashCharges>0&&self.dashLeft<=0),charges=self?.alive?(self.dashCharges||0):0,maxDash=g.dashMax;
+    $('touch-dash').disabled=!ready;$('touch-dash').textContent=self?.alive?'DASH '+charges+'/'+maxDash:'DASH —';
+    const status='SHIFT · DASH '+charges+'/'+maxDash;if($('dash-status').textContent!==status)$('dash-status').textContent=status;
     $('dash-status').classList.toggle('ready',ready);
     $('touch-pass').disabled=!playing||!self?.alive||g.holder!==me||g.time<self.passLock;
     const passLeft=Math.max(0,(self?.passLock||0)-g.time);
     $('touch-pass').textContent=playing&&g.holder===me&&passLeft>0?'PASS '+passLeft.toFixed(1)+'s':'PASS ✦';
-    const tunnel=potatoEngine.tunnelNear(g,self),lock=potatoEngine.tunnelCooldown(g,tunnel);
-    $('touch-tunnel').disabled=!playing||!self?.alive||!tunnel||lock>1e-9;
-    $('touch-tunnel').textContent=lock>1e-9?'TUNNEL '+lock.toFixed(1)+'s':tunnel?'ENTER → '+tunnel.to:'TUNNEL · F';
-    $('touch-tunnel').title=tunnel?(lock>1e-9?'Route '+tunnel.pair+' is locked for everyone':'Travel to '+tunnel.to):'Move close to a tunnel hatch';
+    const tunnel=potatoEngine.tunnelNear(g,self),lock=potatoEngine.tunnelCooldown(g,tunnel),hasBomb=Boolean(self?.alive&&g.holder===me);
+    $('touch-tunnel').disabled=!playing||!hasBomb||!tunnel||lock>1e-9;
+    $('touch-tunnel').textContent=!hasBomb?'NEED BOMB':lock>1e-9?'TUNNEL '+lock.toFixed(1)+'s':tunnel?'ENTER → '+tunnel.to:'TUNNEL · F';
+    $('touch-tunnel').title=!hasBomb?'Only the bomb holder can use tunnels':tunnel?(lock>1e-9?'Route '+tunnel.pair+' is locked for everyone':'Travel to '+tunnel.to):'Move close to a tunnel hatch';
     const popup=$('tunnel-hint'),showTunnel=Boolean(playing&&self?.alive&&tunnel);
     popup.hidden=!showTunnel;
     if(showTunnel){
-      const cooling=lock>1e-9,prompt=cooling?'Route '+tunnel.pair+' is cooling down':'Press F to enter tunnel';
-      const route=tunnel.id+' → '+tunnel.to+' · Shared 5s cooldown';
-      popup.classList.toggle('cooling',cooling);popup.dataset.pair=tunnel.pair;
+      const cooling=lock>1e-9,prompt=!hasBomb?'Bomb holder only':cooling?'Route '+tunnel.pair+' is cooling down':'Press F to enter tunnel';
+      const route=tunnel.id+' → '+tunnel.to+' · Bomb required · Shared 5s cooldown';
+      $('tunnel-touch-tip').textContent=hasBomb?'Or tap ENTER on the right':'Grab the bomb to use this tunnel';
+      popup.classList.toggle('cooling',cooling||!hasBomb);popup.dataset.pair=tunnel.pair;
       if($('tunnel-prompt').textContent!==prompt)$('tunnel-prompt').textContent=prompt;
       if($('tunnel-route').textContent!==route)$('tunnel-route').textContent=route;
       $('tunnel-countdown').hidden=!cooling;
-      const countdown='Everyone can enter in '+lock.toFixed(1)+'s';
+      const countdown='Route ready in '+lock.toFixed(1)+'s';
       if($('tunnel-countdown').textContent!==countdown)$('tunnel-countdown').textContent=countdown;
     }
   }else{$('touch-pass').disabled=false;$('tunnel-hint').hidden=true;}

@@ -42,44 +42,42 @@ test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions re
     await post('start',{token:clients[0].token});
     await new Promise(resolve=>setTimeout(resolve,3100));
     const initial=(await snap(clients[0].token)).game;
-    assert.equal(initial.passCd,1.5);assert.equal(initial.holderMultiplier,1.2);assert.equal(initial.speed,3.75);assert.equal(initial.cols,21);assert.equal(initial.rows,17);assert.equal(initial.map.pads.length,9);
-    assert.ok(initial.players.every(p=>p.dashCharges===1));
+    assert.equal(initial.passCd,1.5);assert.equal(initial.holderMultiplier,1.2);assert.equal(initial.speed,3.75);assert.equal(initial.cols,21);assert.equal(initial.rows,17);assert.equal(initial.map.pads.length,13);
+    assert.ok(initial.players.every(p=>p.dashCharges===2));
     await Promise.all(clients.map(c=>post('input',{token:c.token,x:0,y:0,dash:true})));
     await new Promise(resolve=>setTimeout(resolve,150));
     const after=(await snap(clients[0].token)).game;
-    assert.ok(after.players.every(p=>p.dashCharges===0),'all three clients spent their own charge');
+    assert.ok(after.players.every(p=>p.dashCharges===1),'all three clients spent one of their two charges');
     const guest=(await snap(clients[1].token)).game;
     assert.deepEqual(guest.players.map(p=>p.dashCharges),after.players.map(p=>p.dashCharges));
-    // Walk the host to the nearest hatch using only the normal room input API.
-    const entrance=initial.map.tunnels[0],exit=initial.map.tunnels.find(t=>t.id===entrance.to);
-    let arrived=false;
-    for(let i=0;i<25;i++){
-      const current=(await snap(clients[0].token)).game.players.find(p=>p.id===clients[0].id);
-      const dx=entrance.x+.5-current.x,dy=entrance.y+.5-current.y,d=Math.hypot(dx,dy);
-      if(d<initial.tunnelRange-.08){arrived=true;break;}
-      await post('input',{token:clients[0].token,x:dx/d,y:dy/d});
-      await new Promise(resolve=>setTimeout(resolve,50));
-    }
-    assert.equal(arrived,true,'host reached the hatch');
-    await post('input',{token:clients[0].token,x:0,y:0,interact:true});
+    // Only the randomly assigned holder may use a hatch. Approach its nearest
+    // entrance through normal client inputs, without mutating server state.
+    const carrier=clients.find(c=>c.id===initial.holder);
+    const nearestHatch=player=>initial.map.tunnels.toSorted((a,b)=>Math.hypot(a.x+.5-player.x,a.y+.5-player.y)-Math.hypot(b.x+.5-player.x,b.y+.5-player.y))[0];
+    const approach=async(client,hatch)=>{
+      for(let i=0;i<45;i++){
+        const current=(await snap(client.token)).game.players.find(p=>p.id===client.id);
+        const dx=hatch.x+.5-current.x,dy=hatch.y+.5-current.y,d=Math.hypot(dx,dy);
+        if(d<initial.tunnelRange-.15){await post('input',{token:client.token,x:0,y:0});return;}
+        await post('input',{token:client.token,x:dx/d,y:dy/d});
+        await new Promise(resolve=>setTimeout(resolve,50));
+      }
+      assert.fail('player did not reach the hatch');
+    };
+    const entrance=nearestHatch(after.players.find(p=>p.id===carrier.id)),exit=initial.map.tunnels.find(t=>t.id===entrance.to);
+    await approach(carrier,entrance);
+    await post('input',{token:carrier.token,x:0,y:0,interact:true});
     await new Promise(resolve=>setTimeout(resolve,100));
-    const warped=(await snap(clients[1].token)).game,traveller=warped.players.find(p=>p.id===clients[0].id);
+    const warped=(await snap(clients[1].token)).game,traveller=warped.players.find(p=>p.id===carrier.id);
     assert.equal(traveller.x,exit.x+.5);assert.equal(traveller.y,exit.y+.5);
-    assert.ok(warped.tunnelLocks[entrance.pair]>warped.time+4.8);assert.equal(traveller.dashCharges,0);
+    assert.ok(warped.tunnelLocks[entrance.pair]>warped.time+4.8);assert.equal(traveller.dashCharges,1);
     assert.equal(warped.tunnelLocks[initial.map.tunnels.find(t=>t.pair!==entrance.pair).pair],0);
-    const ownerView=(await snap(clients[0].token)).game;assert.deepEqual(ownerView.tunnelLocks,warped.tunnelLocks);
+    const ownerView=(await snap(carrier.token)).game;assert.deepEqual(ownerView.tunnelLocks,warped.tunnelLocks);
     assert.equal(warped.bombAt,initial.bombAt,'travelling preserves the live fuse');
-    // A second client approaches the other end while the shared route is locked.
-    const pursuer=clients[1];let reachedExit=false;
-    for(let i=0;i<40;i++){
-      const current=(await snap(pursuer.token)).game.players.find(p=>p.id===pursuer.id);
-      const dx=exit.x+.5-current.x,dy=exit.y+.5-current.y,d=Math.hypot(dx,dy);
-      if(d<initial.tunnelRange-.08){reachedExit=true;break;}
-      await post('input',{token:pursuer.token,x:dx/d,y:dy/d});
-      await new Promise(resolve=>setTimeout(resolve,50));
-    }
-    assert.equal(reachedExit,true);
-    await post('input',{token:pursuer.token,x:0,y:0});
+    // A non-holder cannot use even an available route or start its cooldown.
+    const pursuer=clients.find(c=>c.id!==carrier.id);
+    const deniedHatch=nearestHatch(warped.players.find(p=>p.id===pursuer.id));
+    await approach(pursuer,deniedHatch);
     await new Promise(resolve=>setTimeout(resolve,50));
     const beforeBlocked=(await snap(pursuer.token)).game.players.find(p=>p.id===pursuer.id);
     await post('input',{token:pursuer.token,x:0,y:0,interact:true});
@@ -96,7 +94,7 @@ test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions re
     }
     assert.ok(exploded,'first bomb exploded');
     assert.equal(exploded.players.filter(p=>p.alive).length,2);
-    for(const p of exploded.players)assert.equal(p.dashCharges,p.alive?1:0);
+    for(const p of exploded.players)assert.equal(p.dashCharges,p.alive?2:0);
     assert.ok(exploded.bombAt>exploded.time+19);
   }finally{for(const c of clients)await post('leave',{token:c.token});}
 });

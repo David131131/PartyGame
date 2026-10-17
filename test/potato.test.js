@@ -113,7 +113,7 @@ test('hot potato: boosted holder jump-dashes cannot cross any side of crates or 
       assert.equal(wallAt(g,p.x,p.y),false);
       assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<.1,'remains on the starting side of the obstacle');
     }
-    assert.equal(p.jump,0);assert.equal(p.dashCharges,0);
+    assert.equal(p.jump,0);assert.equal(p.dashCharges,1);
   }
 });
 test('hot potato: hopping can slide along a wall and use the open stairs',()=>{
@@ -169,10 +169,12 @@ test('hot potato: expanded arena has only walkable boost tiles and four paired t
   const g=fixture(8);assert.equal(g.cols,21);assert.equal(g.rows,17);
   for(let x=1;x<g.cols-1;x++)for(const y of [1,g.rows-2])assert.equal(wallAt(g,x+.5,y+.5),false,'new outer ring is open');
   for(let y=1;y<g.rows-1;y++)for(const x of [1,g.cols-2])assert.equal(wallAt(g,x+.5,y+.5),false,'new outer ring is open');
-  assert.equal(g.map.pads.length,9);assert.ok(g.map.pads.every(p=>p.kind==='boost'));
+  assert.equal(g.map.pads.length,13);assert.ok(g.map.pads.every(p=>p.kind==='boost'));
   for(const [x,y] of [[6,5],[14,5],[6,11],[14,11]]){
     assert.ok(g.map.pads.some(p=>p.x===x&&p.y===y),'each corner district has a boost pad');
   }
+  const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
+  for(const [dx,dy] of [[0,0],[0,-1],[0,1],[-1,0],[1,0]])assert.equal(terrainAt(g,cx+dx+.5,cy+dy+.5),'boost','central five-tile cross');
   assert.ok(g.map.effects.every(row=>!row.includes('ice')));assert.equal(g.map.tunnels.length,4);
   for(const t of g.map.tunnels){
     assert.equal(wallAt(g,t.x+.5,t.y+.5),false);
@@ -218,16 +220,21 @@ test('hot potato: jumping over a pad does not activate it; an existing boost sur
   p.x=1.3;p.y=2.5;p.jump=0;p.boostUntil=g.time+1;
   step(g,.05,{p0:{x:1,jump:true}});assert.ok(Math.abs(p.x-1.3-g.speed*g.boostMultiplier*.05)<1e-9);
 });
-test('hot potato: dash is one charge per player, has a fixed duration, and cannot repeat before an explosion',()=>{
+test('hot potato: two separate dash presses spend two charges; holding or a third press cannot dash',()=>{
   const g=fixture(3),p=g.players[0];g.holder='p2';g.bombAt=10;p.x=3.5;p.y=2.5;
-  assert.ok(g.players.every(p=>p.dashCharges===1));
-  for(let i=0;i<6;i++)step(g,.05,{p0:{x:1,dash:i===0}});
-  assert.equal(p.dashCharges,0);assert.equal(p.dashLeft,0);
+  assert.equal(g.dashMax,2);assert.ok(g.players.every(p=>p.dashCharges===2));
+  for(let i=0;i<6;i++)step(g,.05,{p0:{x:1,dash:true}});
+  assert.equal(p.dashCharges,1);assert.equal(p.dashLeft,0);
   const expected=g.speed*(g.dashMultiplier*g.dashDuration+.3-g.dashDuration);
   assert.ok(Math.abs(p.x-3.5-expected)<1e-9);
   const x=p.x;step(g,.05,{p0:{x:1,dash:true}});
-  assert.ok(Math.abs(p.x-x-g.speed*.05)<1e-9);assert.equal(p.dashLeft,0);
-  assert.equal(g.players[1].dashCharges,1,'unused charges belong to each individual');
+  assert.ok(Math.abs(p.x-x-g.speed*.05)<1e-9);assert.equal(p.dashLeft,0);assert.equal(p.dashCharges,1);
+  step(g,.05);const secondStart=p.x;
+  for(let i=0;i<6;i++)step(g,.05,{p0:{x:1,dash:i===0}});
+  assert.ok(Math.abs(p.x-secondStart-expected)<1e-9);assert.equal(p.dashCharges,0);
+  const thirdStart=p.x;step(g,.05,{p0:{x:1,dash:true}});
+  assert.ok(Math.abs(p.x-thirdStart-g.speed*.05)<1e-9);assert.equal(p.dashLeft,0);assert.equal(p.dashCharges,0);
+  assert.equal(g.players[1].dashCharges,2,'unused charges belong to each individual');
 });
 test('hot potato: diagonal dashes and tiny direction inputs do not change dash speed',()=>{
   for(const vector of [{x:1,y:0},{x:1,y:1},{x:.001,y:.001}]){
@@ -241,24 +248,24 @@ test('hot potato: dashes respect walls and cannot skip a one-tile crate',()=>{
   p.x=g.plateau.x0-.1;p.y=g.plateau.y0+.5;
   for(let i=0;i<8;i++)step(g,.05,{p0:{x:1,dash:i===0}});
   assert.ok(p.x<g.plateau.x0);assert.equal(wallAt(g,p.x,p.y),false);
-  assert.equal(p.dashCharges,0);
+  assert.equal(p.dashCharges,1);
 });
-test('hot potato: pass keeps the fuse and spent dash charges, explosion refills living slimes to exactly one',()=>{
+test('hot potato: pass keeps the fuse and spent dash charges, explosion refills living slimes to exactly two',()=>{
   const g=fixture(4);g.holder='p0';g.bombAt=5;
   const [a,b,c,d]=g.players;a.x=3.5;a.y=2.5;b.x=4.5;b.y=2.5;
-  a.dashCharges=0;b.dashCharges=0;c.dashCharges=1;d.alive=false;d.dashCharges=0;
+  a.dashCharges=0;b.dashCharges=0;c.dashCharges=2;d.alive=false;d.dashCharges=0;
   step(g,.05,{p0:{action:true}});assert.equal(g.holder,'p1');assert.equal(g.bombAt,5);
   assert.equal(a.dashCharges,0);assert.equal(b.dashCharges,0);
   g.bombAt=g.time+.05;step(g,.05);
   assert.equal(b.alive,false);assert.equal(b.dashCharges,0);assert.equal(b.dashLeft,0);
-  assert.equal(a.dashCharges,1);assert.equal(c.dashCharges,1,'unused charges never stack to two');assert.equal(d.dashCharges,0);
-  const replay=createGame(g.players);assert.ok(replay.players.every(p=>p.alive&&p.dashCharges===1&&p.dashLeft===0));
+  assert.equal(a.dashCharges,2);assert.equal(c.dashCharges,2,'unused charges never stack above two');assert.equal(d.dashCharges,0);
+  const replay=createGame(g.players);assert.ok(replay.players.every(p=>p.alive&&p.dashCharges===2&&p.dashLeft===0));
 });
 test('hot potato: held or stale dash input cannot automatically spend the fresh charge after an explosion',()=>{
   const g=fixture(3),p=g.players[1];g.holder='p0';g.bombAt=.05;p.dashCharges=0;p.x=9.5;p.y=3.5;
-  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,1);
-  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,1);
-  step(g,.05,{p1:{dash:false}});step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,0);
+  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,2);
+  step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,2);
+  step(g,.05,{p1:{dash:false}});step(g,.05,{p1:{dash:true,x:1}});assert.equal(p.dashCharges,1);
 });
 test('hot potato: dead players cannot move or dash and never regain a charge',()=>{
   const g=fixture(3),p=g.players[0];g.holder='p1';g.bombAt=.05;p.alive=false;p.dashCharges=1;
@@ -285,7 +292,7 @@ test('hot potato: paired tunnels go both ways and have a five-second shared rout
     assert.equal(p.x,exit.x+.5);assert.equal(p.y,exit.y+.5);
     assert.deepEqual(p.lastSafe,{x:p.x,y:p.y});assert.ok(Math.abs(tunnelCooldown(g,entrance)-5)<1e-9);
     assert.equal(tunnelCooldown(g,exit),tunnelCooldown(g,entrance));
-    assert.equal(g.holder,'p0');assert.equal(g.bombAt,15);assert.equal(p.dashCharges,1);
+    assert.equal(g.holder,'p0');assert.equal(g.bombAt,15);assert.equal(p.dashCharges,2);
     step(g,.05);step(g,.05,{p0:{interact:true}});assert.equal(p.x,exit.x+.5);
     step(g,.05);g.time=g.tunnelLocks[entrance.pair]-.1;
     step(g,.05,{p0:{interact:true}});assert.equal(p.x,exit.x+.5);
@@ -294,30 +301,31 @@ test('hot potato: paired tunnels go both ways and have a five-second shared rout
   }
 });
 test('hot potato: using a route blocks every player at both entrances while the other route stays available',()=>{
-  const g=fixture(4),[p,q,r,s]=g.players,[a,b,c,d]=g.map.tunnels;g.holder='p3';g.bombAt=15;
+  const g=fixture(4),[p,q,r,s]=g.players,[a,b,c,d]=g.map.tunnels;g.holder='p0';g.bombAt=15;
   p.x=a.x+.5;p.y=a.y+.5;step(g,.05,{p0:{interact:true}});
   const lock=g.tunnelLocks[a.pair];
   q.x=a.x+.5;q.y=a.y+.5;r.x=b.x+.5;r.y=b.y+.5;
-  step(g,.05,{p1:{interact:true},p2:{interact:true}});
+  g.holder='p1';step(g,.05,{p1:{interact:true}});
+  g.holder='p2';step(g,.05,{p2:{interact:true}});
   assert.equal(q.x,a.x+.5);assert.equal(q.y,a.y+.5);assert.equal(q.teleportedAt,null);
   assert.equal(r.x,b.x+.5);assert.equal(r.y,b.y+.5);assert.equal(r.teleportedAt,null);
   assert.equal(g.tunnelLocks[a.pair],lock,'failed attempts do not extend the cooldown');
   // The original traveller can immediately use a different, available route.
-  p.x=c.x+.5;p.y=c.y+.5;step(g,.05,{p0:{interact:true}});
+  g.holder='p0';p.x=c.x+.5;p.y=c.y+.5;step(g,.05,{p0:{interact:true}});
   assert.equal(p.x,d.x+.5);assert.equal(p.y,d.y+.5);assert.ok(g.tunnelLocks[c.pair]>g.time);
-  step(g,.05);g.time=lock-.05;
+  step(g,.05);g.time=lock-.05;g.holder='p1';
   step(g,.05,{p1:{interact:true}});
   assert.equal(q.x,b.x+.5);assert.equal(q.y,b.y+.5);assert.ok(g.tunnelLocks[a.pair]>lock);
 });
 test('hot potato: simultaneous attempts on one route admit one player and lock both ends atomically',()=>{
-  const g=fixture(3),[p,q]=g.players,[a,b]=g.map.tunnels;g.holder='p2';g.bombAt=15;
+  const g=fixture(3),[p,q]=g.players,[a,b]=g.map.tunnels;g.holder='p0';g.bombAt=15;
   p.x=a.x+.5;p.y=a.y+.5;q.x=b.x+.5;q.y=b.y+.5;
   step(g,.05,{p0:{interact:true},p1:{interact:true}});
   assert.notEqual(p.teleportedAt,null);assert.equal(q.teleportedAt,null);
   assert.equal(tunnelCooldown(g,a),5);assert.equal(tunnelCooldown(g,b),5);
 });
 test('hot potato: holding F cannot auto-return after cooldown; release and a new press are required',()=>{
-  const g=fixture(2),p=g.players[0],[entrance,exit]=g.map.tunnels;g.holder='p1';g.bombAt=15;
+  const g=fixture(2),p=g.players[0],[entrance,exit]=g.map.tunnels;g.holder='p0';g.bombAt=15;
   p.x=entrance.x+.5;p.y=entrance.y+.5;
   for(let i=0;i<110;i++)step(g,.05,{p0:{interact:true}});
   assert.equal(p.x,exit.x+.5);assert.equal(p.y,exit.y+.5);
@@ -326,7 +334,7 @@ test('hot potato: holding F cannot auto-return after cooldown; release and a new
 });
 test('hot potato: remote, airborne and dead players cannot enter a tunnel',()=>{
   for(const state of ['remote','airborne','dead']){
-    const g=fixture(3),p=g.players[0],entrance=g.map.tunnels[0];g.holder='p2';g.bombAt=15;
+    const g=fixture(3),p=g.players[0],entrance=g.map.tunnels[0];g.holder='p0';g.bombAt=15;
     p.x=entrance.x+.5;p.y=entrance.y+.5;
     if(state==='remote')p.x+=g.tunnelRange+.01;
     if(state==='airborne')p.jump=.2;
@@ -334,6 +342,23 @@ test('hot potato: remote, airborne and dead players cannot enter a tunnel',()=>{
     const {x,y}=p;assert.equal(tunnelNear(g,p),null);step(g,.05,{p0:{interact:true}});
     assert.equal(p.x,x);assert.equal(p.y,y);assert.ok(Object.values(g.tunnelLocks).every(t=>t===0));assert.equal(p.teleportedAt,null);
   }
+});
+test('hot potato: tunnel permission follows the bomb and rejected requests do not lock a route',()=>{
+  const g=fixture(3),[p,q]=g.players,[entrance,exit]=g.map.tunnels;g.holder='p0';g.bombAt=5;
+  p.x=q.x=entrance.x+.5;p.y=q.y=entrance.y+.5;
+  const stationary={x:q.x,y:q.y};
+  step(g,.05,{p1:{interact:true}});
+  assert.equal(q.teleportedAt,null);assert.equal(g.tunnelLocks[entrance.pair],0);
+  assert.deepEqual({x:q.x,y:q.y},stationary);
+  step(g,.05,{p0:{action:true},p1:{interact:true}});assert.equal(g.holder,'p1');
+  assert.equal(p.dashCharges,2);assert.equal(q.dashCharges,2,'passing never grants or spends dashes');
+  step(g,.05,{p0:{interact:true},p1:{interact:true}});
+  assert.equal(p.teleportedAt,null,'previous holder loses access immediately');
+  assert.equal(q.teleportedAt,null,'holding F cannot auto-enter after receiving the bomb');
+  assert.equal(g.tunnelLocks[entrance.pair],0);
+  step(g,.05);step(g,.05,{p1:{interact:true}});
+  assert.equal(q.x,exit.x+.5);assert.equal(q.y,exit.y+.5);assert.equal(g.bombAt,5);
+  assert.equal(p.teleportedAt,null);assert.equal(q.dashCharges,2);
 });
 test('hot potato: a tunnel stops an in-flight dash and preserves boost, fuse and explosion timing',()=>{
   const g=fixture(3),p=g.players[0],[entrance,exit]=g.map.tunnels;g.holder='p0';g.bombAt=.1;
@@ -346,9 +371,11 @@ test('hot potato: a tunnel stops an in-flight dash and preserves boost, fuse and
 });
 
 test('hot potato: shared route locks survive an explosion and a different player dying',()=>{
-  const g=fixture(3),p=g.players[0],[a]=g.map.tunnels;g.holder='p1';g.bombAt=.1;
+  const g=fixture(3),p=g.players[0],[a]=g.map.tunnels;g.holder='p0';g.bombAt=.15;
   p.x=a.x+.5;p.y=a.y+.5;step(g,.05,{p0:{interact:true}});
-  const lock=g.tunnelLocks[a.pair];step(g,.05);
+  const lock=g.tunnelLocks[a.pair];assert.ok(lock>g.time);
+  g.players[1].x=p.x;g.players[1].y=p.y;
+  step(g,.05,{p0:{action:true}});assert.equal(g.holder,'p1');step(g,.05);
   assert.equal(g.players[1].alive,false);assert.equal(p.alive,true);assert.equal(g.tunnelLocks[a.pair],lock);
 });
 test('hot potato: holder bonus applies once to both boosts and diagonal dashes',()=>{
