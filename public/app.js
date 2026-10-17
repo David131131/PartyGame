@@ -118,7 +118,7 @@ function showMessage(text){$('message').textContent=text;$('entry-message').text
 async function enterRoom(action){
   if(enteringRoom)return;
   if(action==='create'&&!$('select-skywalker').checked&&!$('select-potato').checked)return showMessage('Pick a game for your room.');
-  if(action==='join'&&!/^[A-F0-9]{6}$/i.test($('room-code').value.trim()))return showMessage('Enter a 6-character room code.');
+  if(action==='join'&&!/^\d{6}$/.test($('room-code').value.trim()))return showMessage('Enter the 6-digit room code.');
   enteringRoom=true;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('host-create').disabled=$('host-back').disabled=$('select-skywalker').disabled=$('select-potato').disabled=true;
   try{
     const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;lastPhase='';

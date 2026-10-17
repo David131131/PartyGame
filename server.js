@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,randomInt} from 'node:crypto';
 import * as sky from './public/engine.js';
 import * as potato from './public/potato.js';
 /* Mini-game registry: each game exposes the same engine interface. */
@@ -28,10 +28,10 @@ const server=http.createServer(async(req,res)=>{
         let r;
         if(url.pathname==='/api/create'){
           if(rooms.size>=100)return json(res,429,{error:'Too many rooms right now. Try again in a moment.'});
-          let code;do{code=randomBytes(3).toString('hex').toUpperCase();}while(rooms.has(code));
+          let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
           const gameId=ENGINES[b.game]?b.game:'skywalker';
           r={code,players:[],host:null,game:null,gamePhase:null,gameId,inputs:{},streams:new Map()};rooms.set(code,r);
-        }else r=rooms.get(String(b.code||'').toUpperCase());
+        }else r=rooms.get(String(b.code||'').trim());
         if(!r)return json(res,404,{error:'Room not found. Double-check the room code.'});
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'A round is in progress. Please wait for the next one.'});
         if(r.players.length>=8)return json(res,409,{error:'Room is full (max 8 players).'});

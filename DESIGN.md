@@ -128,7 +128,9 @@ and mobile use the same engine rules.
 - A global 20-second fuse keeps burning through passes. E / PASS hands it to
   the nearest living slime within 1.6 tiles; both get a 1.5-second exchange lock.
 - Explosion eliminates the holder and immediately deals a new 20-second bomb.
-  Last survivor wins; placement scores accumulate. Duration = (players−1)×20s.
+  Last survivor wins; placement scores accumulate. Estimated duration = (players−1)×20s.
+  The final fuse must finish before the round ends; the estimated duration never
+  declares multiple survivors winners before that explosion.
 - Thirteen gold chevron tiles accelerate movement to 135%: the original five,
   one within each corner district, and four surrounding the central pad to form
   a five-tile cross, clear of spawns and tunnels. The buff lasts two seconds

@@ -64,6 +64,32 @@ test('hot potato: last slime standing wins and party points follow placement',()
   assert.equal(g.players[2].score,7);
   assert.equal(g.players[1].score,4);
 });
+test('hot potato: complete rounds at server and solo tick rates always resolve the final bomb to one survivor',()=>{
+  for(const dt of [1/30,1/60,.05])for(let count=2;count<=8;count++){
+    const g=createGame(Array.from({length:count},(_,i)=>createPlayer('p'+i,'P'+i)));
+    for(let tick=0;tick<20000&&g.phase!=='ended';tick++)step(g,dt);
+    assert.equal(g.phase,'ended');
+    const survivors=g.players.filter(p=>p.alive),eliminated=g.players.filter(p=>!p.alive);
+    assert.equal(survivors.length,1,`${count} players at ${dt}s must not tie before the final fuse`);
+    assert.deepEqual(g.winners,[survivors[0].id]);assert.equal(g.holder,null);
+    assert.equal(eliminated.length,count-1);assert.equal(survivors[0].score,10);
+    assert.ok(eliminated.every(p=>p.eliminatedAt!==null&&p.score<10));
+    assert.equal(new Set(eliminated.map(p=>p.eliminatedAt)).size,count-1,'each bomb eliminates exactly one player');
+    const settled=JSON.stringify(g);step(g,dt);step(g,dt);
+    assert.equal(JSON.stringify(g),settled,'ended rounds never explode or score again');
+  }
+});
+test('hot potato: final fuse runs to completion past the estimated duration, including a last-tick pass',()=>{
+  const g=fixture(2),[a,b]=g.players;g.holder=a.id;
+  g.time=g.duration-.05;g.bombAt=g.duration+.05;
+  a.x=3.5;a.y=2.5;b.x=4.5;b.y=2.5;
+  step(g,.05);
+  assert.equal(g.phase,'playing','estimated total time must not declare both finalists winners');
+  assert.ok(g.players.every(p=>p.alive));assert.deepEqual(g.winners,[]);
+  step(g,.05,{p0:{action:true}});
+  assert.equal(g.phase,'ended');assert.equal(a.alive,true);assert.equal(b.alive,false);
+  assert.deepEqual(g.winners,[a.id]);assert.equal(a.score,10);assert.equal(b.score,5);
+});
 test('hot potato: bomb holder moves at exactly 1.2 times ordinary speed',()=>{
   const g=fixture(2);g.holder='p1';g.bombAt=5;
   assert.equal(g.speed,3.75);

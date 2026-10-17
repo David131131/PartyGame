@@ -26,7 +26,7 @@ test('two clients: room sync, host permissions, game start, movement, replay and
   }finally{if(a)await post('leave',{token:a.token});if(b)await post('leave',{token:b.token});if(c)await post('leave',{token:c.token});}
 });
 
-test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions restore only survivors',{skip:!base,timeout:35000},async()=>{
+test('hot potato: dash and tunnel inputs sync, explosions restore survivors, and the final duel has one winner',{skip:!base,timeout:60000},async()=>{
   const clients=[];
   const post=async(action,data={})=>{const response=await fetch(base+'/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});assert.equal(response.status,200);return response.json();};
   const snap=async token=>{
@@ -96,5 +96,21 @@ test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions re
     assert.equal(exploded.players.filter(p=>p.alive).length,2);
     for(const p of exploded.players)assert.equal(p.dashCharges,p.alive?2:0);
     assert.ok(exploded.bombAt>exploded.time+19);
+    let settled;
+    for(let i=0;i<110;i++){
+      await Promise.all(clients.map(c=>post('input',{token:c.token,x:0,y:0,dash:false})));
+      await new Promise(resolve=>setTimeout(resolve,200));
+      const game=(await snap(clients[0].token)).game;
+      if(game.phase==='ended'){settled=game;break;}
+    }
+    assert.ok(settled,'the final bomb resolves the duel');
+    const survivor=settled.players.filter(p=>p.alive);
+    assert.equal(survivor.length,1);assert.deepEqual(settled.winners,[survivor[0].id]);
+    assert.equal(survivor[0].score,10);assert.equal(settled.holder,null);
+    for(const client of clients){
+      const view=await snap(client.token);
+      assert.deepEqual(view.game.winners,settled.winners,'all clients agree on the sole winner');
+      assert.equal(view.players.find(p=>p.id===survivor[0].id).score,10,'room carries the winner score forward');
+    }
   }finally{for(const c of clients)await post('leave',{token:c.token});}
 });

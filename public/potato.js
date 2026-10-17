@@ -203,5 +203,7 @@ export function step(g,dt,inputs={}){
     assignBomb(g);
   }
   const alive=g.players.filter(p=>p.alive);
-  if(alive.length<=1||g.time>=g.duration){g.phase='ended';g.winners=alive.map(p=>p.id);awardPoints(g);}
+  // duration is an estimate. Tick rounding can put the final fuse just beyond
+  // it, so only the actual survivors decide the result after an explosion.
+  if(alive.length<=1){g.phase='ended';g.winners=alive.map(p=>p.id);awardPoints(g);}
 }
