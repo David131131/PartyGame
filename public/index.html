@@ -23,6 +23,20 @@
 .solo-menu{display:flex;flex-direction:column;gap:8px;background:#fffffff2;border:1px solid #c3dce7;border-radius:14px;padding:10px;box-shadow:0 12px 30px #426e8540}
 .solo-menu[hidden]{display:none}
 .solo-menu .button{min-width:160px;text-align:center}
+/* Touch control scheme picker (phones only) + on-screen WASD pad. */
+.controls-pick{margin-top:12px}
+.controls-pick[hidden]{display:none!important}
+.controls-row{display:flex;gap:8px;margin-top:8px}
+.controls-row .button{flex:1;min-width:0;font-size:11px;padding:8px 6px}
+.controls-row .button.on{background:#e2eef4;border-color:#4c7d94;box-shadow:inset 0 0 0 1px #4c7d94}
+.dpad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px;align-self:end}
+.dpad[hidden]{display:none}
+.dpad button{border:2px solid #315d28;background:#eaf7df;color:#315d28;border-radius:14px;font-size:16px;line-height:1;touch-action:none;user-select:none}
+.dpad button:active{background:#c9e6a8}
+.dpad button[data-dir="up"]{grid-column:2;grid-row:1}
+.dpad button[data-dir="left"]{grid-column:1;grid-row:2}
+.dpad button[data-dir="down"]{grid-column:2;grid-row:2}
+.dpad button[data-dir="right"]{grid-column:3;grid-row:2}
 /* Compact phone layout: preview on the left, compact pickers on the right,
    so the slime stays visible next to its controls on small screens. */
 /* The landscape "stage" locks scrolling globally. Let each setup screen scroll
@@ -76,7 +90,7 @@ body.in-round .play-layout{grid-template-columns:minmax(0,1fr)}
     <div class="entry-progress" aria-label="Setup progress"><span class="current">01 · YOUR SLIME</span><i></i><span>02 · YOUR PARTY</span></div>
     <div class="entry-heading"><div class="eyebrow">A SMALL SLIME. A BIG PERSONALITY.</div><h1>Meet your <span>slime.</span></h1><p>Every party starts with you. What should we call you?</p></div>
     <div class="profile-layout">
-      <section class="slime-studio" aria-labelledby="studio-title"><div class="card-label"><span id="studio-title">YOUR LITTLE PLAYER</span><span class="studio-badge">✦</span></div><div class="slime-preview"><canvas id="slime-preview" width="360" height="260" aria-label="Preview of your slime"></canvas><span id="preview-name">Your slime</span></div><div class="studio-bottom"><h2>Make it yours</h2><p>Pick a color and a hat — your slime wears them in every game.</p><span class="field-label">COLOR</span><div class="color-swatches" id="color-swatches"></div><span class="field-label">HEADWEAR</span><div class="hat-grid" id="hat-grid"></div></div></section>
+      <section class="slime-studio" aria-labelledby="studio-title"><div class="card-label"><span id="studio-title">YOUR LITTLE PLAYER</span><span class="studio-badge">✦</span></div><div class="slime-preview"><canvas id="slime-preview" width="360" height="260" aria-label="Preview of your slime"></canvas><span id="preview-name">Your slime</span></div><div class="studio-bottom"><h2>Make it yours</h2><p>Pick a color and a hat — your slime wears them in every game.</p><span class="field-label">COLOR</span><div class="color-swatches" id="color-swatches"></div><span class="field-label">HEADWEAR</span><div class="hat-grid" id="hat-grid"></div><div class="controls-pick" id="controls-pick" hidden><span class="field-label">TOUCH CONTROLS</span><div class="controls-row"><button id="ctl-joystick" class="button secondary on" type="button">JOYSTICK</button><button id="ctl-dpad" class="button secondary" type="button">WASD PAD</button></div></div></div></section>
       <form id="profile-form" class="profile-form"><div class="eyebrow">NICE TO MEET YOU</div><h2>What's your name?</h2><p class="muted">This is the name your friends will see in the room and above your slime.</p><label class="field-label" for="nickname">PLAYER NAME</label><input id="nickname" maxlength="16" placeholder="e.g. Mochi" autocomplete="nickname" required aria-describedby="name-help profile-error"><div class="name-help"><span id="name-help">1–16 characters. Make it memorable.</span><span id="name-count">0 / 16</span></div><p id="profile-error" class="message" role="alert"></p><button class="button primary" type="submit">NEXT · FIND YOUR PARTY <span>↗</span></button><a class="entry-back" href="/home">← Back to home</a></form>
     </div>
   </main>
@@ -115,7 +129,7 @@ body.in-round .play-layout{grid-template-columns:minmax(0,1fr)}
         <section class="session-card"><div class="card-label"><span>YOUR PARTY</span><span class="little-spark">✦</span></div><h2 id="session-title">Ready to jump in?</h2><p class="muted" id="session-subtitle">Warm up against 3 practice bots first.</p><div id="room-ui" hidden><div class="room-code-box"><span>ROOM CODE</span><b id="room-number"></b><button id="copy" class="text-button" aria-label="Copy room code">COPY</button></div><button id="start" class="button primary">START ROUND <span>↗</span></button><button id="leave" class="text-button">LEAVE ROOM</button></div><div id="practice-ui" hidden><div class="practice-note">Solo practice · 3 AI opponents<br>Use the controls below — keep moving.</div><button id="quit-practice" class="button secondary">END PRACTICE</button></div><p id="message" role="status" class="message"></p></section>
       </aside>
     </div>
-    <div class="touch-controls" aria-label="Touch controls"><div class="joystick-group"><div id="touch-stick" class="joystick" role="group" aria-label="Movement joystick" aria-describedby="joystick-help"><span class="joystick-cross" aria-hidden="true"></span><span class="joystick-thumb" aria-hidden="true"></span></div><span id="joystick-help">DRAG TO MOVE</span></div><div class="touch-actions"><button id="touch-dash" hidden>DASH 1/1</button><button id="touch-pass" hidden>PASS ✦</button><button id="touch-tunnel" hidden>TUNNEL · F</button><button id="touch-jump">JUMP ↗</button></div></div>
+    <div class="touch-controls" aria-label="Touch controls"><div class="joystick-group"><div id="touch-stick" class="joystick" role="group" aria-label="Movement joystick" aria-describedby="joystick-help"><span class="joystick-cross" aria-hidden="true"></span><span class="joystick-thumb" aria-hidden="true"></span></div><span id="joystick-help">DRAG TO MOVE</span></div><div class="dpad" id="dpad" hidden role="group" aria-label="Directional pad"><button type="button" data-dir="up" aria-label="Move up">▲</button><button type="button" data-dir="left" aria-label="Move left">◀</button><button type="button" data-dir="down" aria-label="Move down">▼</button><button type="button" data-dir="right" aria-label="Move right">▶</button></div><div class="touch-actions"><button id="touch-dash" hidden>DASH 1/1</button><button id="touch-pass" hidden>PASS ✦</button><button id="touch-tunnel" hidden>TUNNEL · F</button><button id="touch-jump">JUMP ↗</button></div></div>
   </main>
 </div>
 <script src="/orientation.js"></script>

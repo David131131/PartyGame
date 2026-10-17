@@ -2,7 +2,7 @@
 // Same engine interface as SkyWalker.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
-export const RULES = Object.freeze({cols:19,rows:15,speed:3.4,holderMultiplier:1.2,countdown:3,passRange:1.6,passCd:1.5,jumpDuration:0.48,bombTime:20,boostMultiplier:1.35,boostDuration:2,tunnelCd:5,tunnelRange:.75,dashMultiplier:2.6,dashDuration:.28});
+export const RULES = Object.freeze({cols:21,rows:17,speed:3.75,holderMultiplier:1.2,countdown:3,passRange:1.6,passCd:1.5,jumpDuration:0.48,bombTime:20,boostMultiplier:1.35,boostDuration:2,tunnelCd:5,tunnelRange:.75,dashMultiplier:2.6,dashDuration:.28});
 export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,passLock:0,lastSafe:null,score:0,eliminatedAt:null,dashCharges:1,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null};}
 /* Arena layout: a rocky rim, wooden crates, and a raised stone plateau in the
    middle reached only through four stair tiles. walls[y][x] blocks movement. */
@@ -18,9 +18,9 @@ function buildWalls(cols,rows,pl){
     const stair=(x===cx&&(y===pl.y0||y===pl.y1))||(y===cy&&(x===pl.x0||x===pl.x1));
     if(!stair)w[y][x]=true;
   }
-  // Crates scattered on the lower floor, clear of the spawn tiles.
+  // Keep the original courtyard centered while adding an open outer ring.
   for(const [cx,cy] of [[2,5],[2,7],[14,5],[14,7],[4,2],[5,2],[11,2],[12,2],[4,10],[5,10],[11,10],[12,10],[2,4],[2,8],[14,4],[14,8]]){
-    const x=cx+1,y=cy+1;
+    const x=cx+(cols-17)/2,y=cy+(rows-13)/2;
     if(!w[y][x])w[y][x]=true;
   }
   return w;
@@ -37,20 +37,22 @@ function buildMap(walls,cols,rows,pl){
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
     const terrace=x>=pl.x0&&x<=pl.x1&&y>=pl.y0&&y<=pl.y1;
     if(terrace){heights[y][x]=1;surfaces[y][x]='mosaic';}
-    else if(x===cx||y===cy||x===3||x===cols-4)surfaces[y][x]='paving';
+    else if(x===cx||y===cy||x===cx-6||x===cx+6)surfaces[y][x]='paving';
     if(walls[y][x])obstacles.push({x,y,kind:x===0||y===0||x===cols-1||y===rows-1?'rampart':terrace?'parapet':'crate'});
   }
   for(const stair of stairs)surfaces[stair.y][stair.x]='stairs';
   const effects=Array.from({length:rows},()=>Array(cols).fill('normal')),pads=[];
   const add=(x,y,kind)=>{if(!walls[y][x]&&surfaces[y][x]!=='stairs'){effects[y][x]=kind;pads.push({x,y,kind});}};
-  for(const [x,y] of [[cx,2],[cx,rows-3],[4,cy],[cols-5,cy],[cx,cy]])add(x,y,'boost');
+  for(const [x,y] of [[cx,cy-5],[cx,cy+5],[cx-5,cy],[cx+5,cy],[cx,cy]])add(x,y,'boost');
+  // Extra pads sit within each corner district, clear of spawns and hatches.
+  for(const [x,y] of [[cx-4,cy-3],[cx+4,cy-3],[cx-4,cy+3],[cx+4,cy+3]])add(x,y,'boost');
   const tunnels=[
-    {id:'A1',pair:'A',x:4,y:4,to:'A2'},
-    {id:'A2',pair:'A',x:cols-5,y:rows-5,to:'A1'},
-    {id:'B1',pair:'B',x:cols-5,y:4,to:'B2'},
-    {id:'B2',pair:'B',x:4,y:rows-5,to:'B1'}
+    {id:'A1',pair:'A',x:cx-5,y:cy-3,to:'A2'},
+    {id:'A2',pair:'A',x:cx+5,y:cy+3,to:'A1'},
+    {id:'B1',pair:'B',x:cx+5,y:cy-3,to:'B2'},
+    {id:'B2',pair:'B',x:cx-5,y:cy+3,to:'B1'}
   ];
-  return {theme:'sunset-bazaar',version:4,heights,surfaces,obstacles,stairs,effects,pads,tunnels};
+  return {theme:'sunset-bazaar',version:6,heights,surfaces,obstacles,stairs,effects,pads,tunnels};
 }
 // Visual floor elevation in tile units; controls and collisions stay in XY.
 // Ramps rise continuously, so the slime never pops vertically at a stair edge.
@@ -79,8 +81,8 @@ export function createGame(players){
   const g={...RULES,duration:(n-1)*20,phase:'countdown',time:-RULES.countdown,players:players.map(p=>({...p})),winners:[],holder:null,bombAt:0,walls:buildWalls(RULES.cols,RULES.rows,plateau),plateau};
   g.map=buildMap(g.walls,g.cols,g.rows,g.plateau);
   g.tunnelLocks=Object.fromEntries(g.map.tunnels.map(t=>[t.pair,0]));
-  const c0=3.5,c1x=RULES.cols-3.5,c1y=RULES.rows-3.5,mx=(RULES.cols-1)/2+.5,my=(RULES.rows-1)/2+.5;
-  const starts=[[c0,c0],[c1x,c1y],[c1x,c0],[c0,c1y],[mx,c0],[mx,c1y],[c0,my],[c1x,my]];
+  const mx=cx+.5,my=cy+.5,left=mx-6,right=mx+6,top=my-4,bottom=my+4;
+  const starts=[[left,top],[right,bottom],[right,top],[left,bottom],[mx,top],[mx,bottom],[left,my],[right,my]];
   g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,jump:0,passLock:0,lastSafe:{x:starts[i%8][0],y:starts[i%8][1]},eliminatedAt:null,dashCharges:1,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null});});
   return g;
 }
@@ -152,7 +154,7 @@ export function step(g,dt,inputs={}){
       p.dashCharges=0;p.dashLeft=g.dashDuration;p.dashX=p.moveX;p.dashY=p.moveY;
     }
     p.dx=p.dashLeft>0?p.dashX:dx;p.dy=p.dashLeft>0?p.dashY:dy;if(p.dx)p.face=Math.sign(p.dx);
-    // Space jumps: a hop that clears walls and crates (no cooldown).
+    // Space hops retain their animation; walls and crates stay solid in the air.
     if(input.jump===true&&p.jump<=0)p.jump=g.jumpDuration;
     const airborne=p.jump>0;
     // Small swept steps keep dashes from skipping walls or special floor tiles.
@@ -167,19 +169,15 @@ export function step(g,dt,inputs={}){
       if(boosted&&!onPad)slice=Math.min(slice,p.boostUntil-at);
       const factor=boosted?g.boostMultiplier:1;
       const spd=g.speed*(p.id===g.holder?g.holderMultiplier:1)*factor*(dashing?g.dashMultiplier:1);
-      p.x+=mx*spd*slice;if(!airborne&&wallAt(g,p.x,p.y))p.x-=mx*spd*slice;
-      p.y+=my*spd*slice;if(!airborne&&wallAt(g,p.x,p.y))p.y-=my*spd*slice;
+      p.x+=mx*spd*slice;if(wallAt(g,p.x,p.y))p.x-=mx*spd*slice;
+      p.y+=my*spd*slice;if(wallAt(g,p.x,p.y))p.y-=my*spd*slice;
       if(dashing)p.dashLeft=Math.max(0,p.dashLeft-slice);
       left-=slice;
       if(!airborne&&terrainAt(g,p.x,p.y)==='boost')p.boostUntil=g.time-left+g.boostDuration;
     }
     p.terrain=airborne?'normal':terrainAt(g,p.x,p.y);
     p.jump=Math.max(0,p.jump-dt);
-    if(airborne&&p.jump===0){
-      // Landing: if the hop fell short inside a wall, snap back to the last safe spot.
-      if(wallAt(g,p.x,p.y)&&p.lastSafe){p.x=p.lastSafe.x;p.y=p.lastSafe.y;}
-    }
-    if(!airborne&&!wallAt(g,p.x,p.y))p.lastSafe={x:p.x,y:p.y};
+    if(!wallAt(g,p.x,p.y))p.lastSafe={x:p.x,y:p.y};
     p.x=Math.max(.5,Math.min(g.cols-.5,p.x));p.y=Math.max(.5,Math.min(g.rows-.5,p.y));
   }
   // Pass: the holder hands the bomb to the nearest slime in range. The fuse

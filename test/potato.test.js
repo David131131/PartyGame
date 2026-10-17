@@ -66,6 +66,7 @@ test('hot potato: last slime standing wins and party points follow placement',()
 });
 test('hot potato: bomb holder moves at exactly 1.2 times ordinary speed',()=>{
   const g=fixture(2);g.holder='p1';g.bombAt=5;
+  assert.equal(g.speed,3.75);
   const a=g.players[0],b=g.players[1];a.x=3.5;a.y=3.5;b.x=15.5;b.y=3.5;
   step(g,.05,{p0:{x:1},p1:{x:1}});
   assert.ok(Math.abs((a.x-3.5)*1.2-(b.x-15.5))<1e-9);
@@ -82,13 +83,47 @@ test('hot potato: walls block movement and spawns sit on open tiles',()=>{
   for(let i=0;i<12;i++)step(w,.05,{a:{y:1}});
   assert.ok(p.y<w.plateau.y0,'cannot enter the plateau wall tile');
 });
-test('hot potato: Space jumps and the hop clears obstacles',()=>{
+test('hot potato: hopping stays blocked by parapets without snapping back on landing',()=>{
   const g=fixture(2);g.holder='p1';g.bombAt=g.time+5;
   const p=g.players[0];
-  p.x=g.plateau.x0-.5;p.y=g.plateau.y0+1.5; // jump through the west parapet
-  for(let i=0;i<10;i++)step(g,.05,{p0:{x:1,jump:i===0},p1:{}});
-  assert.ok(p.x>g.plateau.x0+1,'landed inside the plateau');
-  assert.equal(wallAt(g,p.x,p.y),false);
+  p.x=g.plateau.x0-.5;p.y=g.plateau.y0+1.5;
+  p.lastSafe={x:3.5,y:3.5};
+  for(let i=0;i<12;i++){
+    const before={x:p.x,y:p.y};
+    step(g,.05,{p0:{x:1,jump:i===0},p1:{}});
+    if(i===0)assert.ok(p.jump>0,'hop animation still starts');
+    assert.ok(p.x>=before.x&&p.x-before.x<=g.speed*.05+1e-9,'no backwards snap or teleport');
+    assert.equal(p.y,before.y);assert.ok(p.x<g.plateau.x0);
+    assert.equal(wallAt(g,p.x,p.y),false,'never enters a wall, even airborne');
+  }
+  assert.equal(p.jump,0);
+});
+test('hot potato: boosted holder jump-dashes cannot cross any side of crates or the rim',()=>{
+  const cases=[
+    [5.9,4.5,1,0],[8.1,4.5,-1,0],[6.5,3.9,0,1],[6.5,5.1,0,-1],
+    [1.1,2.5,-1,0],[RULES.cols-1.1,2.5,1,0],[2.5,1.1,0,-1],[2.5,RULES.rows-1.1,0,1]
+  ];
+  for(const [x,y,dx,dy] of cases){
+    const g=fixture(2),p=g.players[0];g.holder='p0';g.bombAt=5;
+    p.x=x;p.y=y;p.boostUntil=2;
+    assert.equal(wallAt(g,p.x,p.y),false,'fixture starts outside the obstacle');
+    for(let i=0;i<12;i++){
+      const before={x:p.x,y:p.y};
+      step(g,.05,{p0:{x:dx,y:dy,jump:i===0,dash:i===0}});
+      assert.equal(wallAt(g,p.x,p.y),false);
+      assert.ok(Math.hypot(p.x-before.x,p.y-before.y)<.1,'remains on the starting side of the obstacle');
+    }
+    assert.equal(p.jump,0);assert.equal(p.dashCharges,0);
+  }
+});
+test('hot potato: hopping can slide along a wall and use the open stairs',()=>{
+  const g=fixture(2),p=g.players[0];g.holder='p1';g.bombAt=5;
+  p.x=g.plateau.x0-.05;p.y=g.plateau.y0+.5;
+  for(let i=0;i<6;i++)step(g,.05,{p0:{x:1,y:1,jump:i===0}});
+  assert.ok(p.x<g.plateau.x0);assert.ok(p.y>g.plateau.y0+1);assert.equal(wallAt(g,p.x,p.y),false);
+  p.x=g.cols/2;p.y=g.plateau.y0-.5;p.jump=0;p.boostUntil=0;
+  for(let i=0;i<14;i++)step(g,.05,{p0:{y:1,jump:i===0}});
+  assert.ok(p.y>g.plateau.y0+1,'stair still reaches the terrace');assert.equal(wallAt(g,p.x,p.y),false);
 });
 test('hot potato: players stay inside the arena',()=>{
   const g=fixture(2);g.holder='p0';g.bombAt=g.time+5;
@@ -115,6 +150,7 @@ test('hot potato: all eight spawns and four stairs share a connected walkable co
   }
   for(const p of g.players)assert.ok(seen.has(`${Math.floor(p.x)},${Math.floor(p.y)}`));
   for(const s of g.map.stairs)assert.ok(seen.has(`${s.x},${s.y}`));
+  for(const pad of g.map.pads)assert.ok(seen.has(`${pad.x},${pad.y}`),'every boost pad is reachable without jumping');
   assert.ok(seen.has(`${Math.floor(g.cols/2)},${Math.floor(g.rows/2)}`),'terrace center is reachable without jumping');
 });
 test('hot potato: each stair continuously joins ground and terrace elevations',()=>{
@@ -130,8 +166,13 @@ test('hot potato: each stair continuously joins ground and terrace elevations',(
 });
 
 test('hot potato: expanded arena has only walkable boost tiles and four paired tunnels',()=>{
-  const g=fixture(8);assert.equal(g.cols,19);assert.equal(g.rows,15);
-  assert.ok(g.map.pads.length>0);assert.ok(g.map.pads.every(p=>p.kind==='boost'));
+  const g=fixture(8);assert.equal(g.cols,21);assert.equal(g.rows,17);
+  for(let x=1;x<g.cols-1;x++)for(const y of [1,g.rows-2])assert.equal(wallAt(g,x+.5,y+.5),false,'new outer ring is open');
+  for(let y=1;y<g.rows-1;y++)for(const x of [1,g.cols-2])assert.equal(wallAt(g,x+.5,y+.5),false,'new outer ring is open');
+  assert.equal(g.map.pads.length,9);assert.ok(g.map.pads.every(p=>p.kind==='boost'));
+  for(const [x,y] of [[6,5],[14,5],[6,11],[14,11]]){
+    assert.ok(g.map.pads.some(p=>p.x===x&&p.y===y),'each corner district has a boost pad');
+  }
   assert.ok(g.map.effects.every(row=>!row.includes('ice')));assert.equal(g.map.tunnels.length,4);
   for(const t of g.map.tunnels){
     assert.equal(wallAt(g,t.x+.5,t.y+.5),false);

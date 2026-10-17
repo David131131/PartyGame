@@ -9,6 +9,30 @@ const ENGINES={skywalker:skyEngine,potato:potatoEngine},TITLES={skywalker:'SKYWA
 const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas)};
 let gameId='skywalker';
 const joystick=createJoystick($('touch-stick'));
+/* Touch control scheme: virtual joystick (default) or on-screen WASD pad.
+   The picker lives on the profile screen and only shows on touch devices;
+   desktop keyboard players are unaffected. */
+let touchScheme='joystick';
+try{touchScheme=sessionStorage.getItem('partygame-controls')==='dpad'?'dpad':'joystick';}catch{}
+const isTouchDevice=('ontouchstart' in window)||navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
+function applyTouchScheme(){
+  $('ctl-joystick').classList.toggle('on',touchScheme==='joystick');
+  $('ctl-dpad').classList.toggle('on',touchScheme==='dpad');
+  document.querySelector('.joystick-group').hidden=touchScheme!=='joystick';
+  $('dpad').hidden=touchScheme!=='dpad';
+}
+if(isTouchDevice){$('controls-pick').hidden=false;applyTouchScheme();}
+$('ctl-joystick').onclick=()=>{touchScheme='joystick';try{sessionStorage.setItem('partygame-controls',touchScheme);}catch{}applyTouchScheme();beep(660);};
+$('ctl-dpad').onclick=()=>{touchScheme='dpad';try{sessionStorage.setItem('partygame-controls',touchScheme);}catch{}applyTouchScheme();beep(660);};
+/* On-screen WASD pad: held directions combine like keyboard keys. */
+const dpadKeys=new Set();
+for(const btn of document.querySelectorAll('#dpad button[data-dir]')){
+  const dir=btn.dataset.dir,release=()=>dpadKeys.delete(dir);
+  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.setPointerCapture(e.pointerId);dpadKeys.add(dir);});
+  btn.addEventListener('pointerup',release);
+  btn.addEventListener('pointercancel',release);
+  btn.addEventListener('lostpointercapture',release);
+}
 // Keep touch controls immediately below the arena, before the lobby on narrow screens.
 document.querySelector('.arena-panel').after(document.querySelector('.touch-controls'));
 /* In-game battle BGM: loops quietly while a round is running. */
@@ -135,7 +159,7 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(room.code);s
 $('again').onclick=async()=>{if(mode==='practice')practice();else if(room?.host===room?.id){try{await request('start');$('end-screen').hidden=true;focusArena();}catch(e){showMessage(e.message);}}};
 $('back').onclick=()=>{if(mode==='online')leaveRoom();else resetPreview();};
 $('nickname').oninput=updateProfile;
-function clearInput(){keys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();}
+function clearInput(){keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();}
 window.addEventListener('party-orientation-change',clearInput);
 window.addEventListener('resize',clearInput);
 /* Spectator view: cycle through alive players. */
@@ -162,6 +186,7 @@ function input(){
   const stick=joystick.read();
   // Choose one movement source; never add touch and keyboard velocities.
   if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:passQueued,dash:gameId==='potato'&&dashQueued,interact:gameId==='potato'&&interactQueued};
+  if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:passQueued,dash:gameId==='potato'&&dashQueued,interact:gameId==='potato'&&interactQueued};
   return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:passQueued,dash:gameId==='potato'&&dashQueued,interact:gameId==='potato'&&interactQueued};
 }
 setInterval(async()=>{if(mode!=='online'||!room||sendBusy)return;sendBusy=true;const data=input();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;try{await request('input',data);}catch(e){showMessage(e.message);if(e.message.includes('expired')){connection?.close();connection=null;room=null;resetPreview();showMessage(e.message);}}finally{sendBusy=false;}},50);

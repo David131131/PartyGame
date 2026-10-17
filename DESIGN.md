@@ -119,16 +119,18 @@ with player count too, not just time.
 
 ## 6. Hot Potato — sunset bazaar chase
 
-Implemented demo: 2–8 players in a 19×15 courtyard, with a raised central
-terrace, four stairs, and jumpable walls/crates. Normal movement is 3.4 tiles/s; the current bomb holder moves at 1.2× that
-(4.08 tiles/s). This role multiplier also applies to boosts and dashes. Desktop
+Implemented demo: 2–8 players in a 21×17 courtyard, expanded by one open tile
+on every side with the existing layout centered. It has a raised central
+terrace, four stairs, and solid walls/crates. Normal movement is 3.75 tiles/s; the current bomb holder moves at 1.2× that
+(4.5 tiles/s). This role multiplier also applies to boosts and dashes. Desktop
 and mobile use the same engine rules.
 
 - A global 20-second fuse keeps burning through passes. E / PASS hands it to
   the nearest living slime within 1.6 tiles; both get a 1.5-second exchange lock.
 - Explosion eliminates the holder and immediately deals a new 20-second bomb.
   Last survivor wins; placement scores accumulate. Duration = (players−1)×20s.
-- Gold chevron tiles accelerate movement to 135%. The buff lasts two seconds
+- Nine gold chevron tiles accelerate movement to 135%: the original five plus
+  one within each of the four corner districts, clear of spawns and tunnels. The buff lasts two seconds
   after leaving a pad; staying on or revisiting a pad refreshes its duration
   without stacking speed. Jumping over a pad does not activate it. Existing
   boosts persist through jumps and tunnels. Ice tiles have been removed.
@@ -145,7 +147,9 @@ and mobile use the same engine rules.
   restores a charge; eliminated players have zero and cannot dash.
 - Shift / DASH locks the last movement direction for a 0.28-second burst at
   2.6× movement speed. Active boosts also affect dashes. Dashes collide
-  with walls; Space / JUMP remains the way over obstacles. Held inputs cannot
+  with walls, including during jumps. Space / JUMP keeps its hop animation but
+  cannot cross walls or crates; reach the terrace through its stairs. Landing
+  no longer snaps a player back to an earlier position. Held inputs cannot
   automatically consume a newly restored dash.
 - Phone landscape: left joystick and a right-hand column of DASH / PASS / TUNNEL / JUMP.
   Action controls hide during spectating; the HUD shows the local dash count.

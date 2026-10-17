@@ -42,7 +42,7 @@ test('hot potato: dash and tunnel inputs sync, maps broadcast, and explosions re
     await post('start',{token:clients[0].token});
     await new Promise(resolve=>setTimeout(resolve,3100));
     const initial=(await snap(clients[0].token)).game;
-    assert.equal(initial.passCd,1.5);assert.equal(initial.holderMultiplier,1.2);assert.equal(initial.cols,19);assert.equal(initial.rows,15);assert.ok(initial.map.pads.length>0);
+    assert.equal(initial.passCd,1.5);assert.equal(initial.holderMultiplier,1.2);assert.equal(initial.speed,3.75);assert.equal(initial.cols,21);assert.equal(initial.rows,17);assert.equal(initial.map.pads.length,9);
     assert.ok(initial.players.every(p=>p.dashCharges===1));
     await Promise.all(clients.map(c=>post('input',{token:c.token,x:0,y:0,dash:true})));
     await new Promise(resolve=>setTimeout(resolve,150));
