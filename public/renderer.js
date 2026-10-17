@@ -115,11 +115,16 @@ export function drawTile(c,px,py,size,left,clock,checker,seed){
   let color,light,inside,border;
   if(falling||left<=0.5){color='#dd3b2c';light='#ff9d8a';inside='#c22e20';border='#7c2018';}
   else if(left<=3){color='#f4d13c';light='#ffed9e';inside='#e2bb2c';border='#8a7420';}
-  else{color=checker?'#93bc68':'#82ac60';light=checker?'#c0df8b':'#b2d682';inside=checker?'#a0c776':'#90ba6d';border='#4e754f';}
+  else{color=checker?'#a8d974':'#79b052';light=checker?'#d3efa1':'#a6cf7d';inside=checker?'#b9e489':'#8abf63';border='#3f6b40';}
   if(left>0&&left<.32){const flash=Math.floor(clock*12)%2===0;color=flash?'#ff4a33':'#dd3b2c';light='#ffc4b0';}
   rect(c,px,ty,size-1,size-1,border);
   rect(c,px+1,ty+1,size-3,size-4,color);rect(c,px+2,ty+1,size-5,2,light);rect(c,px+2,ty+3,2,size-8,light);rect(c,px+6,ty+7,size-13,size-16,inside);rect(c,px+6,ty+size-5,size-9,2,'#00000017');
-  if(left>3&&seed<3){rect(c,px+11,ty+14,2,5,'#638e4d');rect(c,px+14,ty+11,2,8,'#638e4d');rect(c,px+25,ty+25,3,2,'#d0e4a0');}
+  if(left>3){
+    // Diagonal seam makes the checker read clearly, tufts keep it grassy.
+    rect(c,px+2,ty+size-4,size-5,2,'#ffffff1c');
+    if(checker)rect(c,px+size-7,ty+6,2,size-14,'#8abf6340');
+    if(seed<3){rect(c,px+11,ty+14,2,5,'#5f9247');rect(c,px+14,ty+11,2,8,'#5f9247');rect(c,px+25,ty+25,3,2,'#d8ecaa');}
+  }
   c.globalAlpha=1;
 }
 export class Renderer{
