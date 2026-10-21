@@ -8,7 +8,7 @@ Sources: founder's original idea, ChatGPT design review, current codebase state 
 A 2–8 player, room-code party game. One party = several short mini-game rounds
 (each ≤ 3 minutes), chosen manually or drawn from a game pool. Friends join from
 any phone or laptop with a room code — no logins, no installs. First launch ships
-three mini-games: **SkyWalker**, **PeekaBoo**, **Hot Potato**.
+three mini-games: **SkyWalker**, **Hot Potato**, **Color Rush**.
 
 ## 2. Locked pillars (v1 scope)
 
@@ -38,8 +38,9 @@ Create room → friends join → setup rounds → ready → rules card → mini-
 - Show estimated total time ("5 rounds · ~10–15 min")
 - Round presets 3 / 5 / 7 / custom (custom limited to 1–10)
 - Settings lock when the party starts; late joiners spectate until the next party
-- Party scoring: survival games score by placement; team games (PeekaBoo) score by side.
-  Exact values tuned through playtesting; keep per-game max scores balanced.
+- Party scoring: survival games score by placement, and every launch game uses the
+  same placement table (1st 10, 2nd 8, …). Exact values tuned through playtesting;
+  keep per-game max scores balanced.
 
 ## 4. SkyWalker — survive the vanishing floor
 
@@ -64,59 +65,7 @@ Create room → friends join → setup rounds → ready → rules card → mini-
 Design notes: difficulty comes from readable danger, never from surprise/no-warning
 decay. Two players → smaller map so they keep meeting.
 
-## 5. PeekaBoo — hide & seek, disguise edition
-
-Hiders disguise as objects in the room (pillow, lamp, plant, toy box…). Seekers hunt
-unnatural placement and movement. 30 s hide phase, then hunt phase.
-
-### Seeker / time table (overrides the original "below 4 / above 4" rule)
-
-| Players | Seekers | Hiders | Hide | Hunt | Total |
-|---:|---:|---:|---:|---:|---:|
-| 2 | 1 | 1 | 30 s | 60 s | 90 s |
-| 3 | 1 | 2 | 30 s | 80 s | 110 s |
-| 4 | 1 | 3 | 30 s | 100 s | 130 s |
-| 5 | 1 | 4 | 30 s | 120 s | 150 s |
-| 6 | 2 | 4 | 30 s | 100 s | 130 s |
-| 7 | 2 | 5 | 30 s | 120 s | 150 s |
-| 8 | 2 | 6 | 30 s | 140 s | 170 s |
-
-Keeps "+20 s per extra player" for the one-seeker range; re-baselines when the
-second seeker appears. Max total 170 s — inside the 3-minute cap. Map size scales
-with player count too, not just time.
-
-### Round flow
-
-1. Sides assigned; seekers see a waiting screen only
-2. Hiders spawn scattered, 30 s to pick a spot and disguise
-3. Seekers enter; hunt begins
-4. All hiders caught → seekers win; timer ends with a hider alive → hiders win
-
-### Check action (no blind clicking)
-
-- Seekers must stand close to an object to check it
-- Correct check = instant catch; wrong check drains energy, slow regen
-- Successful catch refunds some energy
-
-### Hider agency
-
-- Can move while disguised, but a moving "object" looks wrong
-- A few disguise changes per player
-- Last 30 s: surviving hiders emit short directional sounds to break stalemates
-- No full-map reveal ability in v1
-
-### Ghost spectating (kept from original idea)
-
-- Caught players become translucent ghosts: move freely, see all hiders' true
-  identities/positions, no collision, no object triggers, no footprints
-- Living players cannot see ghosts; ghost chat visible only to other ghosts
-
-### Fairness
-
-- 2 players: swap roles if PeekaBoo plays twice in a party
-- Larger groups: prefer players who haven't been seeker yet
-
-## 6. Hot Potato — sunset bazaar chase
+## 5. Hot Potato — sunset bazaar chase
 
 Implemented demo: 2–8 players in a 21×17 courtyard, expanded by one open tile
 on every side with the existing layout centered. It has a raised central
@@ -158,7 +107,7 @@ and mobile use the same engine rules.
   Action controls hide during spectating; the HUD shows the local dash count.
 
 
-## 7. UI / UX direction
+## 6. UI / UX direction
 
 Bright, rounded, toy-like 2D style. One character body per player, distinguished
 by color / hat / face; each mini-game swaps the scene theme.
@@ -171,8 +120,7 @@ by color / hat / face; each mini-game swaps the scene theme.
 - **Rules card** before each mini-game: one-line goal, controls, win condition,
   short animation; full version first time, shortened on repeats
 - **In-game HUD**: center-top timer; top-left game name + round #/total; top-right
-  alive count or team counts; bottom action button + cooldown; name tags above
-  players (hide enemy hider names in PeekaBoo)
+  alive count; bottom action button + cooldown; name tags above players
 - **Mobile orientation**: landscape play. Portrait shows a rotation prompt on the home,
   setup, and game screens. Rotating preserves the current room; live rounds continue.
   All setup pages use a viewport-height horizontal stage: side-by-side profile and
@@ -187,34 +135,33 @@ by color / hat / face; each mini-game swaps the scene theme.
 - **Results**: round result → points animation updating party ranking → final
   podium with "Best escape artist", "Sharpest seeker" style titles (no score effect)
 
-## 8. Current codebase mapping
+## 7. Current codebase mapping
 
 | Layer | Status |
 |---|---|
 | SkyWalker engine (`public/engine.js`) | Done; `createGame(players)` + `step(game,dt,inputs)` interface is the template for future mini-games |
-| Server (`server.js`) | In-memory single-game rooms with SkyWalker/Hot Potato registry, six-digit numeric room codes, SSE state and HTTP input; round scores carry forward. Multi-game scheduler/random order and late-join spectating remain future work |
-| Client (`public/app.js`, renderers) | Profile/customization, room flow, eight-slot game shelf, per-game renderers, practice, landscape-only mobile controls (joystick or D-pad); only one mini-game can be selected per room |
-| Hot Potato (`public/potato.js`, `potatoRenderer.js`) | Playable locally and online; latest rules in §6 |
-| PeekaBoo | Next contributor task; implementation scope, role visibility and verification in `HANDOFF.md` |
+| Server (`server.js`) | In-memory rooms with a SkyWalker/Hot Potato engine registry, shuffled party queue, per-round ready gate, six-digit numeric room codes, SSE state and HTTP input; round scores carry forward |
+| Client (`public/app.js`, renderers) | Profile/customization, room flow, multi-select game shelf, per-game renderers, practice, party scoreboard, podium finale, landscape-only mobile controls (joystick or D-pad) |
+| Hot Potato (`public/potato.js`, `potatoRenderer.js`) | Playable locally and online; latest rules in §5 |
+| Color Rush (`public/colorRush.js`, `colorRushRenderer.js`) | Solo prototype with 2–8 participants; hosted-room support is the next integration step (see §9) |
 | Handshake readiness | UI + server messages in English; `replit.nix` ready; public deployment pending |
 
-## 9. Next development handoff (updated 2026-10-17)
+## 8. Next development handoff (updated 2026-10-21)
 
-The next contributor implements **PeekaBoo**, using §5 as the first-demo design
-baseline and `HANDOFF.md` for the current file map, integration work and acceptance
-checklist. That table uses one seeker for 2–5 players and two for 6–8; it differs
-from the earliest verbal “above four” idea, so do not mix the two rules.
+**PeekaBoo has been dropped** — the role/disguise/line-of-sight prototype was judged
+too expensive for the remaining schedule, so it is no longer part of the launch set.
+A 3D engine rewrite was also spiked and rejected; the project stays 2D pixel art.
 
-PeekaBoo needs per-role server snapshots: waiting seekers cannot receive hidden
-positions, living players cannot receive ghost positions, and object disguises
-must not expose player identities. The current full-state broadcast needs a
-PeekaBoo-specific projection; hiding data only in the renderer is insufficient.
+Next steps, in order:
 
-Team scoring values remain to be tuned. Keep them separate from the existing
-survival placement scoring and document the first-demo values. Multi-round
-selection, random order and the final party podium remain later work.
+1. **Color Rush → hosted rooms**: register the engine in `server.js`, add the host
+   game card, extend the multi-select lineup to three games, reuse the shared
+   placement scoring. The solo prototype rules are in §9.
+2. **New mini-game: Coin Dash** — the plan is in §10; build it only after Color Rush
+   works online.
+3. Party polish: kept as-is (shuffled queue, ready gate, podium finale are done).
 
-## 10. Color Rush — Solo prototype (2026-10-17)
+## 9. Color Rush — Solo prototype (2026-10-17)
 
 Available from the bottom-right SOLO GAMES menu, defaulting to one human and
 three bots; a player-count selector supports 2–8 total participants. Arena sizes
@@ -243,5 +190,37 @@ The final scarce tiles are all central, making the last cell contestable.
 Only this engine reserves a whole occupied cell and checks slime body overlap
 across adjacent cells. There is no pushing or jumping around the reservation.
 Falling/eliminated players stop blocking tiles. Keyboard, joystick and D-pad
-use the same movement speed. This prototype is solo-only; it does not replace
-PeekaBoo's handoff or add a host-room game selection.
+use the same movement speed. This prototype is solo-only; opening it to hosted rooms is the next integration
+step (§8).
+
+## 10. Next mini-game — Coin Dash (planned, not started)
+
+Working title **Coin Dash — 金币冲刺**. A grab-and-bank race that reads in one
+sentence and reuses the existing engine interface, camera, slime art and scoring.
+
+- **Goal**: bank the most coins before the timer ends.
+- **Arena**: 17×13 courtyard for 2–5 players, one extra outer ring per player above
+  five (same scaling rule as SkyWalker). A central vault pedestal fountain, four
+  colored deposit pads in the corners (one per player, in their slime color).
+- **Coins**: the vault spits one coin every 2.5 s (max 6 lying on the floor).
+  Walking over a coin picks it up. Carrying is capped at 5.
+- **Weight**: movement speed 3.4 − 0.25 × carried (never below 2.4) — a fat wallet
+  is slow, so big hauls are risky.
+- **Dash**: Shift / DASH, 0.28 s burst at 2.6× speed, 2 s cooldown. Dashing into a
+  carrier knocks up to two coins loose; those coins fall where they stand and can
+  be picked up by anyone (no banking).
+- **Banking**: touching your own pad instantly banks every coin you carry.
+- **Round**: 90 seconds; placement by coins banked (tie-break: carried coins, then
+  fewest coins dropped). Placement feeds the shared points table (10/8/6…).
+- **Bots**: go for the nearest loose coin while carrying fewer than three, otherwise
+  run home; dash at carriers when close.
+- **Visual**: warm stone courtyard, fountain vault with a coin glow, spinning pixel
+  coins, a small coin-count tag above each carrier, corner pads painted with the
+  player's slime color.
+- **Files**: `public/coin.js` (engine) + `public/coinRenderer.js` (renderer), engine
+  registry entry, host game card, SOLO GAMES entry, `test/coin.test.js`.
+- **Order**: build after Color Rush is playable in hosted rooms (§8).
+
+Bench after Coin Dash: **Push Party** (shrink-arena sumo on a small platform) —
+deferred because collision feel and netcode latency are the hardest parts of the
+codebase to tune.
