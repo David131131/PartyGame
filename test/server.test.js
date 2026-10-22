@@ -37,7 +37,7 @@ test('hot potato: dash and tunnel inputs sync, explosions restore survivors, and
     }finally{ctrl.abort();}
   };
   try{
-    clients.push(await post('create',{name:'Potato host',game:'potato'}));
+    clients.push(await post('create',{name:'Potato host',games:['potato']}));
     for(const name of ['Potato guest','Potato third'])clients.push(await post('join',{name,code:clients[0].code}));
     await post('start',{token:clients[0].token});
     await new Promise(resolve=>setTimeout(resolve,3100));

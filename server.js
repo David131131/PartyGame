@@ -4,8 +4,9 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes,randomInt} from 'node:crypto';
 import * as sky from './public/engine.js';
 import * as potato from './public/potato.js';
+import * as colorRush from './public/colorRush.js';
 /* Mini-game registry: each game exposes the same engine interface. */
-const ENGINES={skywalker:sky,potato};
+const ENGINES={skywalker:sky,potato,colorrush:colorRush};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
