@@ -10,7 +10,7 @@ const ENGINES={skywalker:sky,potato,colorrush:colorRush};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,intros:!!r.intros,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
+function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,intros:!!r.intros,holdLeft:Math.max(0,(r.holdUntil||0)-Date.now()),players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
 function broadcast(r){const data=`data: ${JSON.stringify(snapshot(r))}\n\n`;for(const stream of r.streams.values())if(!stream.destroyed)stream.write(data);}
 function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);delete r.inputs[s.id];r.ready.delete(s.id);if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
 const server=http.createServer(async(req,res)=>{
@@ -55,7 +55,7 @@ const server=http.createServer(async(req,res)=>{
           r.queueIndex++;
           if(!r.queue||r.queueIndex>=r.queue.length){r.partyDone=true;r.ready=new Set();broadcast(r);return json(res,200,{ok:true});}
           r.gameId=r.queue[r.queueIndex];
-          r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.ready=new Set();r.inputs={};
+          r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.ready=new Set();r.inputs={};r.holdUntil=r.intros?Date.now()+5000:0;
         }
         broadcast(r);return json(res,200,{ok:true});
       }
@@ -70,7 +70,7 @@ const server=http.createServer(async(req,res)=>{
         const pool=(r.games.length?r.games:['skywalker']).slice();
         for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
         r.queue=pool;r.queueIndex=0;r.partyDone=false;r.ready=new Set();
-        r.gameId=pool[0];r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.inputs={};broadcast(r);return json(res,200,{ok:true});
+        r.gameId=pool[0];r.game=ENGINES[r.gameId].createGame(r.players);r.gamePhase=r.game.phase;r.inputs={};r.holdUntil=r.intros?Date.now()+5000:0;broadcast(r);return json(res,200,{ok:true});
       }
       return json(res,404,{error:'Not found'});
     }
@@ -88,6 +88,9 @@ const server=http.createServer(async(req,res)=>{
 let tick=0;
 setInterval(()=>{for(const r of rooms.values()){
   if(r.game){
+    // Rooms with intros hold the round for 5 seconds so the bullets can be
+    // read before the countdown starts. Snapshots keep flowing meanwhile.
+    if(r.holdUntil&&Date.now()<r.holdUntil){if(tick%2===0)broadcast(r);continue;}
     const inputs={};for(const [id,input]of Object.entries(r.inputs))if(Date.now()-input.at<350)inputs[id]=input;ENGINES[r.gameId].step(r.game,1/30,inputs);
     // Round just ended: carry the earned points back to the room players so
     // they persist into the next round (and the lobby scoreboard).
