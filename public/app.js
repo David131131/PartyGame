@@ -305,16 +305,17 @@ setInterval(async()=>{if(mode!=='online'||!room||sendBusy)return;sendBusy=true;c
 window.addEventListener('pagehide',()=>{if(room)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({token:room.token})],{type:'application/json'}));});
 /* Short, 3-second game intros. */
 const GAME_INTRO={
-  skywalker:{name:'SKYWALKER',text:'Tiles fall one second after you step on them. Keep moving — the last slime standing wins.'},
-  potato:{name:'HOT POTATO',text:'The bomb burns for 20 seconds. Press E near someone to pass it. Whoever holds it at zero is out.'},
-  colorrush:{name:'COLOR RUSH',text:'Match the called color before the countdown ends. Wrong colors drop away. Survive all 15 rounds.'}
+  skywalker:{name:'SKYWALKER',bullets:['Tiles fall 1 second after you step on them.','Move to the next tile — never stand still.','Last slime standing wins.']},
+  potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Whoever holds it at zero is out.']},
+  colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Wrong colors drop away. Survive 15 rounds.']}
 };
 function showGameIntro(){
   const info=GAME_INTRO[gameId];if(!info)return;
-  $('intro-game').textContent=info.name;$('intro-text').textContent=info.text;
+  $('intro-game').textContent=info.name;
+  $('intro-text').replaceChildren(...info.bullets.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));
   const el=$('game-intro');el.classList.remove('out');el.hidden=false;
   clearTimeout(introTimer);
-  introTimer=setTimeout(()=>{el.classList.add('out');introTimer=setTimeout(()=>{el.hidden=true;},380);},3000);
+  introTimer=setTimeout(()=>{el.classList.add('out');introTimer=setTimeout(()=>{el.hidden=true;},380);},5000);
 }
 function updateUI(g){
   const active=mode==='practice'||(mode==='online'&&game),playing=active&&g.phase==='playing',me=mode==='online'?room.id:'me',self=g.players.find(p=>p.id===me),alive=g.players.filter(p=>p.alive).length;
@@ -349,16 +350,18 @@ function updateUI(g){
     const passLeft=Math.max(0,(self?.passLock||0)-g.time);
     $('touch-pass').textContent=playing&&g.holder===me&&passLeft>0?'PASS '+passLeft.toFixed(1)+'s':'PASS ✦';
     const tunnel=potatoEngine.tunnelNear(g,self),lock=potatoEngine.tunnelCooldown(g,tunnel),hasBomb=Boolean(self?.alive&&g.holder===me);
-    $('touch-tunnel').disabled=!playing||!hasBomb||!tunnel||lock>1e-9;
-    $('touch-tunnel').textContent=!hasBomb?'NEED BOMB':lock>1e-9?'TUNNEL '+lock.toFixed(1)+'s':tunnel?'ENTER → '+tunnel.to:'TUNNEL · F';
-    $('touch-tunnel').title=!hasBomb?'Only the bomb holder can use tunnels':tunnel?(lock>1e-9?'Route '+tunnel.pair+' is locked for everyone':'Travel to '+tunnel.to):'Move close to a tunnel hatch';
-    const popup=$('tunnel-hint'),showTunnel=Boolean(playing&&self?.alive&&tunnel);
+    // Tunnels are strictly a bomb-holder tool: nothing appears for anyone else.
+    $('touch-tunnel').hidden=!hasBomb;
+    $('touch-tunnel').disabled=!playing||!tunnel||lock>1e-9;
+    $('touch-tunnel').textContent=lock>1e-9?'TUNNEL '+lock.toFixed(1)+'s':tunnel?'ENTER → '+tunnel.to:'TUNNEL · F';
+    $('touch-tunnel').title=tunnel?(lock>1e-9?'Route '+tunnel.pair+' is locked for everyone':'Travel to '+tunnel.to):'Move close to a tunnel hatch';
+    const popup=$('tunnel-hint'),showTunnel=Boolean(playing&&hasBomb&&tunnel);
     popup.hidden=!showTunnel;
     if(showTunnel){
-      const cooling=lock>1e-9,prompt=!hasBomb?'Bomb holder only':cooling?'Route '+tunnel.pair+' is cooling down':'Press F to enter tunnel';
-      const route=tunnel.id+' → '+tunnel.to+' · Bomb required · Shared 5s cooldown';
-      $('tunnel-touch-tip').textContent=hasBomb?'Or tap ENTER on the right':'Grab the bomb to use this tunnel';
-      popup.classList.toggle('cooling',cooling||!hasBomb);popup.dataset.pair=tunnel.pair;
+      const cooling=lock>1e-9,prompt=cooling?'Route '+tunnel.pair+' is cooling down':'Press F to enter tunnel';
+      const route=tunnel.id+' → '+tunnel.to+' · Shared 5s cooldown';
+      $('tunnel-touch-tip').textContent='Or tap ENTER on the right';
+      popup.classList.toggle('cooling',cooling);popup.dataset.pair=tunnel.pair;
       if($('tunnel-prompt').textContent!==prompt)$('tunnel-prompt').textContent=prompt;
       if($('tunnel-route').textContent!==route)$('tunnel-route').textContent=route;
       $('tunnel-countdown').hidden=!cooling;
