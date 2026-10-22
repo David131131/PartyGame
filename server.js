@@ -10,7 +10,7 @@ const ENGINES={skywalker:sky,potato,colorrush:colorRush};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
+function snapshot(r){return {code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,intros:!!r.intros,players:r.players.map(({id,name,bot,color,hat,score})=>({id,name,bot,color,hat,score})),game:r.game};}
 function broadcast(r){const data=`data: ${JSON.stringify(snapshot(r))}\n\n`;for(const stream of r.streams.values())if(!stream.destroyed)stream.write(data);}
 function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);delete r.inputs[s.id];r.ready.delete(s.id);if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
 const server=http.createServer(async(req,res)=>{
@@ -32,7 +32,7 @@ const server=http.createServer(async(req,res)=>{
           let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
           const games=Array.isArray(b.games)?b.games.filter(g=>ENGINES[g]):[];
           const gameId=games.length?games[0]:'skywalker';
-          r={code,players:[],host:null,game:null,gamePhase:null,gameId,games,queue:null,queueIndex:0,ready:new Set(),partyDone:false,inputs:{},streams:new Map()};rooms.set(code,r);
+          r={code,players:[],host:null,game:null,gamePhase:null,gameId,games,intros:!!b.intros,queue:null,queueIndex:0,ready:new Set(),partyDone:false,inputs:{},streams:new Map()};rooms.set(code,r);
         }else r=rooms.get(String(b.code||'').trim());
         if(!r)return json(res,404,{error:'Room not found. Double-check the room code.'});
         if(r.game&&r.game.phase!=='ended')return json(res,409,{error:'A round is in progress. Please wait for the next one.'});

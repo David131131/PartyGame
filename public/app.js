@@ -79,16 +79,16 @@ function drawPodium(){
   c.globalAlpha=1;
 }
 let currentScreen='profile',enteringRoom=false;
-let mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0;
+let introTimer=0,mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0;
 // Slime customization: color index (0-7) and accessory id (0 = none, 1-16).
 let myColor=0,myHat=0;
 try{myColor=Number(sessionStorage.getItem('partygame-color'))||0;myHat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
 myColor=Math.max(0,Math.min(7,myColor));if(myHat!==0&&!HATS.includes(myHat))myHat=0;
 const previewPlayers=()=>{
-  const count=gameId==='colorrush'?Math.max(2,Math.min(8,Number($('colorrush-players').value)||4)):4;
+  const count=4;
   return [ENGINES[gameId].createPlayer('me',$('nickname').value||'Player 1',false,myColor,myHat),...['Mochi','Nova','Pixel','Pip','Luna','Boba','Kiwi'].slice(0,count-1).map((n,i)=>ENGINES[gameId].createPlayer('bot'+i,n,true,(myColor+1+i)%8,0))];
 };
-function resetPreview(){stopGameBgm();$('podium-screen').hidden=true;confettiActive=false;confetti.length=0;game=ENGINES[gameId].createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';spectateId=null;lastHolder=0;showScreen('party');$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='Ready to jump in?';$('session-subtitle').textContent='Warm up against 3 practice bots first.';$('mode-label').textContent='CLOUD GARDEN';$('phase-label').textContent='WAITING TO START';$('message').textContent='';}
+function resetPreview(){stopGameBgm();$('podium-screen').hidden=true;confettiActive=false;confetti.length=0;$('game-intro').hidden=true;clearTimeout(introTimer);game=ENGINES[gameId].createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';spectateId=null;lastHolder=0;showScreen('party');$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='Ready to jump in?';$('session-subtitle').textContent='Warm up against 3 practice bots first.';$('mode-label').textContent='CLOUD GARDEN';$('phase-label').textContent='WAITING TO START';$('message').textContent='';}
 resetPreview();
 try{$('nickname').value=sessionStorage.getItem('partygame-name')||'';}catch{}
 const portrait=$('slime-preview').getContext('2d');portrait.imageSmoothingEnabled=false;
@@ -148,6 +148,34 @@ document.addEventListener('click',e=>{
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
 function practice(){showScreen('arena');mode='practice';game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='colorrush'?game.players.length+' players · You + bots · 18 shades · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+/* Solo menu: icon-only buttons, drawn in pixel art. */
+function paintSoloIcon(id, draw){
+  const cv=document.querySelector('#'+id+' canvas');if(!cv)return;
+  const c=cv.getContext('2d');c.imageSmoothingEnabled=false;draw(c);
+}
+paintSoloIcon('solo-skywalker',c=>{
+  for(let y=0;y<3;y++)for(let x=0;x<3;x++){
+    if(x===2&&y===0)continue;
+    c.fillStyle='#3f6b40';c.fillRect(3+x*12,3+y*12,11,11);
+    c.fillStyle=(x+y)%2?'#a8d974':'#79b052';c.fillRect(4+x*12,4+y*12,9,9);
+    c.fillStyle='#d3efa1';c.fillRect(4+x*12,4+y*12,9,2);
+  }
+});
+paintSoloIcon('solo-potato',c=>{
+  c.fillStyle='#20242e';c.beginPath();c.arc(19,24,11,0,Math.PI*2);c.fill();
+  c.fillStyle='#3c4250';c.beginPath();c.arc(15,20,3,0,Math.PI*2);c.fill();
+  c.fillStyle='#6d4a2f';c.fillRect(24,9,3,9);
+  c.fillStyle='#ff8f3c';c.fillRect(22,5,6,5);
+});
+paintSoloIcon('solo-colorrush',c=>{
+  const sw=['#5fd0e6','#e85f8f','#7ea8e8','#8f5fd0'];
+  for(let i=0;i<4;i++){
+    const x=i%2,y=(i/2)|0;
+    c.fillStyle='#241a38';c.fillRect(3+x*18,3+y*18,16,16);
+    c.fillStyle=sw[i];c.fillRect(4+x*18,4+y*18,14,14);
+    c.fillStyle='#ffffff55';c.fillRect(4+x*18,4+y*18,14,2);
+  }
+});
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
@@ -155,14 +183,14 @@ $('solo-toggle').onclick=()=>{$('solo-menu').hidden=!$('solo-menu').hidden;};
 $('quit-practice').onclick=()=>{resetPreview();$('solo-toggle').focus();};
 async function request(action,data={}){const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token:room?.token})});let result;try{result=await res.json();}catch{throw new Error('Could not reach the server.');}if(!res.ok)throw new Error(result.error||'Request failed');return result;}
 function showMessage(text){$('message').textContent=text;$('entry-message').textContent=text;$('host-message').textContent=text;}
-async function enterRoom(action){
+async function enterRoom(action,{intros=false}={}){
   if(enteringRoom)return;
   if(action==='create'&&!PICKABLE.some(id=>$('select-'+id)?.checked))return showMessage('Pick at least one game for your party.');
   if(action==='join'&&!/^\d{6}$/.test($('room-code').value.trim()))return showMessage('Enter the 6-digit room code.');
   enteringRoom=true;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('host-create').disabled=$('host-back').disabled=true;for(const id of PICKABLE)$('select-'+id).disabled=true;
   try{
     const games=PICKABLE.filter(id=>$('select-'+id)?.checked);
-    const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId,games});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;lastPhase='';
+    const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId,games,intros});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;lastPhase='';
     $('practice-ui').hidden=true;$('room-ui').hidden=false;$('end-screen').hidden=true;$('room-number').textContent=room.code;$('session-title').textContent='Party gathering';$('session-subtitle').textContent='Open the game on the same server and enter the room code.';$('mode-label').textContent='ONLINE ROOM · '+TITLES[gameId];showMessage('');
     connection=new EventSource('/events?token='+room.token);
     connection.onmessage=e=>{const data=JSON.parse(e.data);Object.assign(room,data);game=data.game;if(data.gameId)gameId=data.gameId;showMessage('');$('start').disabled=room.host!==room.id||room.players.length<2||(game&&game.phase!=='ended');$('start').textContent=room.host!==room.id?'Waiting for host':game&&game.phase!=='ended'?'Round in progress':room.players.length<2?'Waiting for players':'START ROUND ↗';if(game&&game.phase==='countdown'){$('end-screen').hidden=true;$('podium-screen').hidden=true;confettiActive=false;$('session-title').textContent=gameId==='potato'?'Hot Potato Showdown':'SkyWalker Showdown';}};
@@ -182,7 +210,14 @@ function updateLineup(){
 for(const id of PICKABLE)$('select-'+id).onchange=()=>{updateLineup();$('host-message').textContent='';};
 $('create').onclick=()=>{hostFromRoom=false;$('host-create').textContent='CREATE ROOM ↗';showMessage('');updateLineup();showScreen('host');};
 $('host-back').onclick=()=>{if(hostFromRoom){hostFromRoom=false;$('host-create').textContent='CREATE ROOM ↗';showScreen('arena');}else{showScreen('party');$('create').focus();}};
-$('host-create').onclick=()=>{if(room)hostStart();else enterRoom('create');};
+$('host-create').onclick=()=>{
+  if(room)return hostStart();
+  let remembered=null;try{remembered=sessionStorage.getItem('partygame-intros');}catch{}
+  if(remembered!==null)return enterRoom('create',{intros:remembered==='1'});
+  $('intros-modal').hidden=false;
+};
+$('intros-yes').onclick=()=>{try{sessionStorage.setItem('partygame-intros','1');}catch{}$('intros-modal').hidden=true;enterRoom('create',{intros:true});};
+$('intros-no').onclick=()=>{try{sessionStorage.setItem('partygame-intros','0');}catch{}$('intros-modal').hidden=true;enterRoom('create',{intros:false});};
 const cover=$('skywalker-cover').getContext('2d');cover.imageSmoothingEnabled=false;
 cover.fillStyle='#a8dced';cover.fillRect(0,0,300,160);
 cover.fillStyle='#f8fdff';cover.fillRect(17,32,52,12);cover.fillRect(29,25,28,10);cover.fillRect(235,102,48,12);cover.fillRect(248,95,22,10);
@@ -268,6 +303,19 @@ function input(){
 }
 setInterval(async()=>{if(mode!=='online'||!room||sendBusy)return;sendBusy=true;const data=input();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;try{await request('input',data);}catch(e){showMessage(e.message);if(e.message.includes('expired')){connection?.close();connection=null;room=null;resetPreview();showMessage(e.message);}}finally{sendBusy=false;}},50);
 window.addEventListener('pagehide',()=>{if(room)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({token:room.token})],{type:'application/json'}));});
+/* Short, 3-second game intros. */
+const GAME_INTRO={
+  skywalker:{name:'SKYWALKER',text:'Tiles fall one second after you step on them. Keep moving — the last slime standing wins.'},
+  potato:{name:'HOT POTATO',text:'The bomb burns for 20 seconds. Press E near someone to pass it. Whoever holds it at zero is out.'},
+  colorrush:{name:'COLOR RUSH',text:'Match the called color before the countdown ends. Wrong colors drop away. Survive all 15 rounds.'}
+};
+function showGameIntro(){
+  const info=GAME_INTRO[gameId];if(!info)return;
+  $('intro-game').textContent=info.name;$('intro-text').textContent=info.text;
+  const el=$('game-intro');el.classList.remove('out');el.hidden=false;
+  clearTimeout(introTimer);
+  introTimer=setTimeout(()=>{el.classList.add('out');introTimer=setTimeout(()=>{el.hidden=true;},380);},3000);
+}
 function updateUI(g){
   const active=mode==='practice'||(mode==='online'&&game),playing=active&&g.phase==='playing',me=mode==='online'?room.id:'me',self=g.players.find(p=>p.id===me),alive=g.players.filter(p=>p.alive).length;
   document.body.dataset.round=active?'active':'lobby';
@@ -358,6 +406,10 @@ function updateUI(g){
   const signature=list.map(p=>[p.id,p.name,p.alive,p.bot,p.score]).join('|');
   if($('players').dataset.signature!==signature){$('players').dataset.signature=signature;$('players').replaceChildren(...list.map((p,i)=>{const row=document.createElement('div');row.className='player-row'+(p.alive===false?' dead':'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:i%8]);const avatar=document.createElement('span');avatar.className='avatar';const name=document.createElement('span');name.className='player-name';name.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const tag=document.createElement('small');tag.textContent=p.alive===false?'OUT':p.id===me?'YOU':p.bot?'BOT':'LIVE';const dot=document.createElement('span');dot.className='player-dot';const score=document.createElement('b');score.className='player-score';score.textContent=String(p.score||0);row.append(avatar,name,tag,dot,score);return row;}));}
   if(active&&g.phase!==lastPhase){
+    if(g.phase==='countdown'&&(mode==='practice'||(mode==='online'&&room.intros))){
+      // The intro runs during the 3-2-1 countdown, then clears for play.
+      showGameIntro();
+    }
     if(g.phase==='playing'){focusArena();spectateId=null;if(gameId!=='colorrush')chime();startGameBgm();}
     if(g.phase==='ended'){
       stopGameBgm();
