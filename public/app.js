@@ -306,7 +306,7 @@ window.addEventListener('pagehide',()=>{if(room)navigator.sendBeacon('/api/leave
 /* Short, 3-second game intros. */
 const GAME_INTRO={
   skywalker:{name:'SKYWALKER',bullets:['Tiles fall 1 second after you step on them.','Move to the next tile — never stand still.','Last slime standing wins.']},
-  potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Whoever holds it at zero is out.']},
+  potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Shift dashes twice per bomb — dodge or close in.','Whoever holds it at zero is out.']},
   colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Wrong colors drop away. Survive 15 rounds.']}
 };
 function showGameIntro(){
