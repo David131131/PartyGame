@@ -148,34 +148,6 @@ document.addEventListener('click',e=>{
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
 function practice(){showScreen('arena');mode='practice';practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='colorrush'?game.players.length+' players · You + bots · 18 shades · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
-/* Solo menu: icon-only buttons, drawn in pixel art. */
-function paintSoloIcon(id, draw){
-  const cv=document.querySelector('#'+id+' canvas');if(!cv)return;
-  const c=cv.getContext('2d');c.imageSmoothingEnabled=false;draw(c);
-}
-paintSoloIcon('solo-skywalker',c=>{
-  for(let y=0;y<3;y++)for(let x=0;x<3;x++){
-    if(x===2&&y===0)continue;
-    c.fillStyle='#3f6b40';c.fillRect(3+x*12,3+y*12,11,11);
-    c.fillStyle=(x+y)%2?'#a8d974':'#79b052';c.fillRect(4+x*12,4+y*12,9,9);
-    c.fillStyle='#d3efa1';c.fillRect(4+x*12,4+y*12,9,2);
-  }
-});
-paintSoloIcon('solo-potato',c=>{
-  c.fillStyle='#20242e';c.beginPath();c.arc(19,24,11,0,Math.PI*2);c.fill();
-  c.fillStyle='#3c4250';c.beginPath();c.arc(15,20,3,0,Math.PI*2);c.fill();
-  c.fillStyle='#6d4a2f';c.fillRect(24,9,3,9);
-  c.fillStyle='#ff8f3c';c.fillRect(22,5,6,5);
-});
-paintSoloIcon('solo-colorrush',c=>{
-  const sw=['#5fd0e6','#e85f8f','#7ea8e8','#8f5fd0'];
-  for(let i=0;i<4;i++){
-    const x=i%2,y=(i/2)|0;
-    c.fillStyle='#241a38';c.fillRect(3+x*18,3+y*18,16,16);
-    c.fillStyle=sw[i];c.fillRect(4+x*18,4+y*18,14,14);
-    c.fillStyle='#ffffff55';c.fillRect(4+x*18,4+y*18,14,2);
-  }
-});
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
