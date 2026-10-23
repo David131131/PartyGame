@@ -72,7 +72,7 @@ export class Renderer{
       else{rect(c,x-8.5*slimeScale,base+3*slimeScale,17*slimeScale,3*zoom,'#2e416247');}
       const y=base+(p.fallAt!==null?age*age*260*zoom:0);
       const walk=p.fallAt!==null?-1:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,x,y,color,slimeScale,p.face,walk,false,hatImage(p.hat));
+      sprite(c,x,y,color,slimeScale,p.face,walk,false,hatImage(p.hat),p.skin,clock);
       c.font='bold 10px monospace';
       const label=p.id===me?'YOU':p.name.slice(0,8),width=c.measureText(label).width+16;
       const labelY=y-(p.hat?36:17)*slimeScale-23;

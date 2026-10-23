@@ -132,3 +132,8 @@ h1,h2{font-weight:800}h1,.entry-heading h1{letter-spacing:-1.4px;line-height:1.1
   .identity-strip>span:nth-child(2){font-size:10px}.identity-strip strong{font-size:14px}.practice-entry{padding:8px 12px;font-size:12px}.heading{padding:18px}.heading h1{font-size:34px}.heading p{font-size:13px}
   .demo-tag{font-size:10px;padding:6px 7px}.top-right{gap:7px}.arena-meta #alive{font-size:10px}.arena-footer{font-size:10px;gap:12px}.page-footer{font-size:9px;flex-wrap:wrap;gap:8px}
 }
+
+/* Awarded body paint only: the avatar's pixel face remains on top. */
+.avatar.rainbow{background:linear-gradient(125deg,#ff829b,#ffb775,#ffe47f,#ade37a,#72dfc7,#80c3ff,#b399ff,#ee92d4,#ff829b);background-size:300% 300%;animation:rainbow-flow 5s linear infinite}
+@keyframes rainbow-flow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@media(prefers-reduced-motion:reduce){.avatar.rainbow{animation:none}}

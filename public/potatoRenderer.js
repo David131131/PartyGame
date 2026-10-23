@@ -172,12 +172,12 @@ function drawPlayer(c,g,p,me,pos,ox,oy,s,zoom,clock,effectTime,preview){
     }
   }
   if(p.alive&&p.dashLeft>0){
-    for(let i=3;i>=1;i--){c.save();c.globalAlpha=.12+(3-i)*.06;const distance=i*12*zoom;sprite(c,px-p.dashX*distance,py-p.dashY*distance,color,2*zoom,p.face,0,true,null);c.restore();}
+    for(let i=3;i>=1;i--){c.save();c.globalAlpha=.12+(3-i)*.06;const distance=i*12*zoom;sprite(c,px-p.dashX*distance,py-p.dashY*distance,color,2*zoom,p.face,0,true,null,p.skin,clock);c.restore();}
     rect(c,px-p.dashX*26*zoom-2*zoom,base-p.dashY*26*zoom,5*zoom,2*zoom,'#fff6bd');
   }
   if(p.jump>0)py-=Math.sin(p.jump/g.jumpDuration*Math.PI)*32*zoom;
   const walk=p.jump>0?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-  sprite(c,px,py,p.alive?color:'#9aa3ad',2*zoom,p.face,walk,false,hatImage(p.hat));
+  sprite(c,px,py,p.alive?color:'#9aa3ad',2*zoom,p.face,walk,false,hatImage(p.hat),p.skin,clock);
   c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
   const text=p.id===me?'YOU':p.name.slice(0,12),width=c.measureText(text).width+12*zoom;
   rect(c,px-width/2,py-48*zoom,width,15*zoom,p.id===me?'#efffdfee':'#fff5e6ee');

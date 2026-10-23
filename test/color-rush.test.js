@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlayer,createGame,step,tileIndex,solidAt,blockedByPlayer,PALETTE,RULES,safeCountForRound,countdownBeat} from '../public/colorRush.js';
-const fixture=(n=2)=>{const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));g.phase='playing';g.time=0;g.target=0;return g;};
+const fixture=(n=2)=>{
+  const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));
+  // Tests call the first cue color 0. Relabel its whole plan and board together;
+  // overriding only target could randomly make the next cue the same color.
+  const first=g.roundTargets[0],relabel=color=>color===first?0:color===0?first:color;
+  g.tiles=g.tiles.map(relabel);g.roundTargets=g.roundTargets.map(relabel);
+  g.phase='playing';g.time=0;g.target=0;return g;
+};
 const advance=(g,seconds,inputs={})=>{let remaining=seconds;while(remaining>1e-9){const dt=Math.min(.05,remaining);step(g,dt,inputs);remaining-=dt;}};
 const occupied=g=>g.players.filter(p=>p.alive&&p.fallAt===null).map(p=>tileIndex(g,p.x,p.y));
 
