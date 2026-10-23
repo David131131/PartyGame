@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPlayer,createGame,step,tileIndex,solidAt,blockedByPlayer,PALETTE,RULES,safeCountForRound,countdownBeat} from '../public/colorRush.js';
+import {createPlayer,createGame,step,tileIndex,solidAt,blockedByPlayer,PALETTE,RULES,safeCountForRound,countdownBeat,paletteForRound,paletteTier,batchForRound,needsShuffle,EASY_ROUNDS} from '../public/colorRush.js';
 const fixture=(n=2)=>{
   const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));
   // Tests call the first cue color 0. Relabel its whole plan and board together;
@@ -20,7 +20,9 @@ test('color rush: larger board has distinct 2–8 player starts, 18 shades and v
     const rings=Math.max(0,Math.floor((n-2)/2));
     assert.equal(g.cols,11+2*rings);assert.equal(g.rows,9+2*rings);assert.equal(PALETTE.length,18);
     assert.equal(new Set(PALETTE.map(c=>c.fill)).size,18);
-    for(let color=0;color<PALETTE.length;color++)assert.ok(g.tiles.includes(color),'all shades are present, including similar decoys');
+    const easy=paletteForRound(1);
+    for(const color of easy)assert.ok(g.tiles.includes(color),'all early-tier shades are present, including similar decoys');
+    assert.ok(g.tiles.every(c=>easy.includes(c)),'round one only uses the 12-colour tier');
     assert.ok(g.tiles.every(c=>Number.isInteger(c)&&c>=0&&c<PALETTE.length));
     g.roundTargets.forEach((color,i)=>assert.equal(g.tiles.filter(t=>t===color).length,safeCountForRound(i+1)));
     assert.ok(g.players.every(p=>p.hat===17));
@@ -122,8 +124,9 @@ test('color rush: every round loses one safe tile and round 15 settles to at mos
     assert.equal(g.round,round);assert.equal(g.stage,'cue');
     assert.equal(g.safeCount,16-round);
     assert.equal(g.tiles.filter(c=>c===g.target).length,16-round);
-    assert.equal(g.boardVersion,Math.ceil(round/3));
-    if((round-1)%3===0)layout=[...g.tiles];else assert.deepEqual(g.tiles,layout,'no recoloring within a three-round block');
+    const relayout=[1,4,6,9,12,15];
+    assert.equal(g.boardVersion,relayout.filter(r=>r<=round).length);
+    if(relayout.includes(round))layout=[...g.tiles];else assert.deepEqual(g.tiles,layout,'no recoloring inside a batch');
     const safe=g.tiles.flatMap((color,i)=>color===g.target?[i]:[]);
     const wrong=g.tiles.findIndex(color=>color!==g.target);
     g.players.forEach((p,i)=>{const cell=safe[i]??wrong;p.x=cell%g.cols+.5;p.y=Math.floor(cell/g.cols)+.5;});
@@ -144,7 +147,7 @@ test('color rush: every planned cue has a central safe tile reachable from any c
     const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i)));
     if(start>1){g.phase='playing';g.stage='recover';g.round=start-1;g.time=0;g.stageEndsAt=.01;step(g,.01);}
     const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
-    assert.equal(new Set(g.tiles).size,18);
+    assert.equal(new Set(g.tiles).size,paletteForRound(start).length);
     g.roundTargets.forEach((color,offset)=>{
       const cells=g.tiles.flatMap((c,i)=>c===color?[i]:[]);
       assert.equal(cells.length,safeCountForRound(start+offset));
@@ -211,4 +214,28 @@ test('color rush: the starting party size fixes the arena size even after player
     advance(g,3);for(const p of g.players.slice(2)){p.alive=false;p.eliminatedAt=0;}
     step(g,.05);assert.equal(g.cols,cols);assert.equal(g.rows,rows);assert.equal(g.tiles.length,cols*rows);
   }
+});
+
+test('color rush: 12 shades for the first five rounds, 18 from round six',()=>{
+  for(let r=1;r<=5;r++)assert.equal(paletteForRound(r).length,12,'round '+r+' stays on the easy tier');
+  for(let r=6;r<=15;r++)assert.equal(paletteForRound(r).length,18,'round '+r+' uses the full palette');
+  assert.equal(paletteTier(5),12);assert.equal(paletteTier(6),18);
+  assert.equal(EASY_ROUNDS,5);
+  // Two shades per family early on; the dropped third shades all share i%3===2.
+  const easy=paletteForRound(1);
+  assert.deepEqual(easy,[0,1,3,4,6,7,9,10,12,13,15,16]);
+  // Batches never straddle the boundary.
+  assert.deepEqual(batchForRound(1),{base:1,size:3});
+  assert.deepEqual(batchForRound(4),{base:4,size:2});
+  assert.deepEqual(batchForRound(6),{base:6,size:3});
+  assert.deepEqual(batchForRound(15),{base:15,size:1});
+  // Re-lay rules: cadence rounds and the exhausted batch (round six).
+  assert.equal(needsShuffle(1,1,3),false);assert.equal(needsShuffle(2,1,3),false);
+  assert.equal(needsShuffle(4,1,3),true);assert.equal(needsShuffle(6,4,2),true);
+  assert.equal(needsShuffle(6,6,3),false);assert.equal(needsShuffle(8,6,3),false);
+  // A fresh game only ever paints easy-tier colours on the floor.
+  const g=createGame([createPlayer('p0','A'),createPlayer('p1','B')]);
+  assert.ok(g.tiles.every(c=>paletteForRound(1).includes(c)));
+  assert.ok(g.roundTargets.every(c=>paletteForRound(1).includes(c)));
+  assert.equal(g.batchBase,1);assert.equal(g.roundTargets.length,3);
 });

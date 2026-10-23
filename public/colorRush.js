@@ -17,6 +17,25 @@ export const PALETTE=Object.freeze([
 export const RULES=Object.freeze({baseCols:11,baseRows:9,speed:3.75,countdown:3,cueTime:3,dropTime:.55,recoverTime:1.5,fallTime:.55,shuffleEvery:3,maxRounds:15,duration:75.75,radius:.28});
 // One fewer matching tile per round: 15, 14, ... 2, 1.
 export function safeCountForRound(round){return Math.max(1,RULES.maxRounds-Math.max(1,round)+1);}
+// Early rounds are friendlier: two shades per colour family (12 colours) for the
+// first five rounds, then all three shades per family (18) from round six on.
+export const EASY_ROUNDS=5;
+export const PALETTE_TIERS=Object.freeze({easy:12,full:18});
+export function paletteTier(round){return round>EASY_ROUNDS?PALETTE_TIERS.full:PALETTE_TIERS.easy;}
+// A batch of cues shares one board; it never crosses the 12→18 boundary.
+export function batchForRound(round){
+  const tierEnd=paletteTier(round)===PALETTE_TIERS.full?RULES.maxRounds:EASY_ROUNDS;
+  return {base:round,size:Math.max(1,Math.min(RULES.shuffleEvery,tierEnd-round+1))};
+}
+// The floor is re-laid on the cadence boundary or when the batch runs out
+// (which happens exactly at the 12→18 boundary on round six).
+export function needsShuffle(round,batchBase,targetsLength){
+  return round-batchBase>=targetsLength;
+}
+export function paletteForRound(round){
+  const all=PALETTE.map((_,i)=>i);
+  return paletteTier(round)===PALETTE_TIERS.full?all:all.filter(i=>i%3!==2);
+}
 function shuffled(values){
   const out=[...values];
   for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}
@@ -30,11 +49,17 @@ export function tileIndex(g,x,y){
   return tx<0||ty<0||tx>=g.cols||ty>=g.rows?-1:ty*g.cols+tx;
 }
 function shuffleFloor(g){
-  // Plan three target colors with decreasing counts on ONE unchanged board.
+  // Plan target colors with decreasing counts on ONE unchanged board.
   // Non-target colors also stay present, including similar-looking decoys.
-  const colors=shuffled(PALETTE.map((_,i)=>i));
+  // The batch never crosses the 12→18 colour boundary, so a new tier always
+  // gets a freshly laid floor.
+  const batch=batchForRound(g.round);
+  const palette=paletteForRound(g.round);
+  const batchSize=batch.size;
+  const colors=shuffled(palette);
   if(colors[0]===g.target)[colors[0],colors[1]]=[colors[1],colors[0]];
-  g.roundTargets=colors.slice(0,g.shuffleEvery);
+  g.batchBase=g.round;g.batchSize=batchSize;
+  g.roundTargets=colors.slice(0,batchSize);
   const tiles=Array(g.cols*g.rows).fill(null),free=new Set(tiles.map((_,i)=>i));
   const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
   const center=[...free].filter(i=>Math.abs(i%g.cols-cx)<=1&&Math.abs(Math.floor(i/g.cols)-cy)<=1);
@@ -53,7 +78,7 @@ function shuffleFloor(g){
     const candidates=shuffled([...free].filter(i=>count>3||center.includes(i)));
     for(const i of candidates.slice(0,count-reserved[offset].length)){tiles[i]=color;free.delete(i);}
   }
-  const decoys=colors.slice(g.shuffleEvery),remaining=shuffled([...free]);
+  const decoys=colors.slice(batchSize),remaining=shuffled([...free]);
   remaining.forEach((cell,i)=>{tiles[cell]=decoys[i%decoys.length];});
   g.tiles=tiles;g.boardVersion++;
 }
@@ -81,7 +106,7 @@ export function blockedByPlayer(g,p,x,y){
 function beginCue(g){
   g.stage='cue';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.cueTime;
   g.players.forEach((p,i)=>{if(p.bot)p.botReadyAt=g.time+.65+(i%3)*.3+Math.random()*1.15;});
-  g.target=g.roundTargets[(g.round-1)%g.shuffleEvery];
+  g.target=g.roundTargets[Math.max(0,Math.min(g.roundTargets.length-1,g.round-(g.batchBase||1)))];
   g.safeCount=g.tiles.filter(color=>color===g.target).length;
 }
 // The caller deduplicates this integer per round; preview/recovery never beep.
@@ -169,7 +194,7 @@ export function step(g,dt,inputs={}){
         // survivors pause until the floor and next color return together.
         g.stage='recover';g.stageStartedAt=g.time;g.stageEndsAt=g.time+g.recoverTime;
       }else{
-        g.round++;if((g.round-1)%g.shuffleEvery===0)shuffleFloor(g);beginCue(g);
+        g.round++;if(needsShuffle(g.round,g.batchBase||1,g.roundTargets.length))shuffleFloor(g);beginCue(g);
       }
     }
     const alive=g.players.filter(p=>p.alive),falling=alive.some(p=>p.fallAt!==null);
