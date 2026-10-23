@@ -52,7 +52,7 @@ document.querySelector('.arena-panel').after(document.querySelector('.touch-cont
 /* In-game battle BGM: loops quietly while a round is running. */
 const SFX_GAIN=1.6;   // uniform boost so SFX sit clearly above the music
 /* Each mini-game has its own quiet looping battle BGM. */
-const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a')};
+const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a'),coin:new Audio('/coindash-bgm.m4a')};
 for(const a of Object.values(gameBgm)){a.loop=true;a.volume=.12;}
 function startGameBgm(){const a=gameBgm[gameId];if(!a)return;try{a.currentTime=0;a.play();}catch{}}
 function stopGameBgm(){for(const a of Object.values(gameBgm)){a.pause();a.currentTime=0;}}
