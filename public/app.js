@@ -159,7 +159,7 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='coin'?'You + 3 bots · First to 100 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='coin'?'You + 3 bots · First to 60 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
@@ -311,7 +311,7 @@ const GAME_INTRO={
   skywalker:{name:'SKYWALKER',bullets:['Tiles fall 1 second after you step on them.','Move to the next tile — never stand still.','Last slime standing wins.']},
   potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Shift dashes twice per bomb — dodge or close in.','Whoever holds it at zero is out.']},
   colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Start with 8 colors; two more join each round (18 max).','Wrong colors drop away. Survive 15 rounds.']},
-  coin:{name:'COIN DASH',bullets:['Bank 100 first, or lead when 5 minutes end.','Hold depot 1.5s. Hits spill half and interrupt.','Peripheral airdrops every 30s: hold 3s, hits reset.','Auto cards: x2 bank, 3 wipe hits, 5s leader bind.']}
+  coin:{name:'COIN DASH',bullets:['Bank 60 coins first, or lead when 5 minutes end.','Hold the depot 1.5s. Hits spill half and interrupt.','Peripheral airdrops every 30s: hold 3s, hits reset.','Auto cards: x2 bank, 3 wipe hits, 5s leader bind.']}
 };
 function showGameIntro(){
   const info=GAME_INTRO[gameId];if(!info)return;
@@ -508,7 +508,7 @@ function updateUI(g){
       if(gameId==='coin'&&!final){
         const best=g.players.find(p=>p.id===g.winners[0]);
         $('result-title').textContent=draw?'SHARED FIRST PLACE':win?'YOU BANKED THE MOST!':'THE MINT IS CLOSED!';
-        $('result-detail').textContent=(g.endReason==='target'?'100-coin goal reached! ':'5 minutes are up. ')+(draw?'Tied at '+(best?.banked||0)+' coins':(best?.name||'Winner')+' banked '+(best?.banked||0)+' coins')+' · You banked '+(self?.banked||0)+' in '+Math.floor(g.time)+' seconds.';
+        $('result-detail').textContent=(g.endReason==='target'?'60-coin goal reached! ':'5 minutes are up. ')+(draw?'Tied at '+(best?.banked||0)+' coins':(best?.name||'Winner')+' banked '+(best?.banked||0)+' coins')+' · You banked '+(self?.banked||0)+' in '+Math.floor(g.time)+' seconds.';
       }
       // Party scoreboard between rounds; medals for the top three.
       $('standings').replaceChildren(...sorted.map((p,i)=>{const medal=i<3&&(p.score||0)>0?['gold','silver','bronze'][i]:'';const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'')+(medal?' '+medal:'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar'+(p.skin==='rainbow'?' rainbow':'');if(medal){const m=document.createElement('span');m.className='st-medal';m.textContent=['1ST','2ND','3RD'][i];row.append(m);}const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));

@@ -82,15 +82,15 @@ test('coin cards: bound players cannot walk or dash for all five seconds, then r
     step(g,dt,{p1:{x:1,dash:true}});assert.ok(b.x>x&&b.x-x<=g.speed*dt+1e-9);assert.equal(b.dashLeft,0,'a held dash cannot queue through the bind');
   }
 });
-test('coin finish: carried gold cannot trigger 100, but a completed doubled bank ends early and scores once',()=>{
-  const g=fixture(),p=g.players[0];p.banked=90;p.carried=10;p.doubleBank=true;
+test('coin finish: carried gold cannot trigger 60, but a completed doubled bank ends early and scores once',()=>{
+  const g=fixture(),p=g.players[0];p.banked=55;p.carried=10;p.doubleBank=true;
   step(g,.05);assert.equal(g.phase,'playing');p.x=g.bank.x;p.y=g.bank.y;advance(g,1.5);
-  assert.equal(g.phase,'ended');assert.equal(g.endReason,'target');assert.equal(p.banked,110);assert.ok(g.time<300);assert.deepEqual(g.winners,[p.id]);assert.equal(p.score,10);
+  assert.equal(g.phase,'ended');assert.equal(g.endReason,'target');assert.equal(p.banked,75);assert.ok(g.time<300);assert.deepEqual(g.winners,[p.id]);assert.equal(p.score,10);
   const ended=JSON.stringify(g);step(g,.05);assert.equal(JSON.stringify(g),ended);
 });
 test('coin finish: the earlier deposit wins before a later deposit in the same frame, regardless of roster order',()=>{
-  const g=fixture(),[a,b]=g.players;a.x=b.x=g.bank.x;a.y=b.y=g.bank.y;a.banked=99;a.carried=1;a.bankProgress=1.49;b.banked=95;b.carried=20;b.bankProgress=1.48;
-  g.players.reverse();step(g,.05);assert.equal(g.endReason,'target');assert.deepEqual(g.winners,[a.id]);assert.equal(a.banked,100);assert.equal(b.banked,95);assert.equal(b.carried,20);
+  const g=fixture(),[a,b]=g.players;a.x=b.x=g.bank.x;a.y=b.y=g.bank.y;a.banked=59;a.carried=1;a.bankProgress=1.49;b.banked=55;b.carried=20;b.bankProgress=1.48;
+  g.players.reverse();step(g,.05);assert.equal(g.endReason,'target');assert.deepEqual(g.winners,[a.id]);assert.equal(a.banked,60);assert.equal(b.banked,55);assert.equal(b.carried,20);
 });
 test('coin cards: recreation clears every crate, card, bind and opening while preserving costumes and party score',()=>{
   const g=fixture(),p=g.players[0];claim(g,'double');p.wipeCharges=2;p.frozenUntil=20;p.openProgress=2;p.score=12;p.skin='rainbow';p.hat=17;

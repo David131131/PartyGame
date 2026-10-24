@@ -143,7 +143,7 @@ test('coin: bots navigate obstacle gardens, bank at the shared exchange and cons
       step(g,dt);assert.equal(total(g),g.mintedTotal+g.bonusTotal);uniqueGround(g);
       for(const p of g.players){assert.ok(walkableAt(g,p.x,p.y),'body never enters an obstacle');assert.ok(p.carried>=0&&p.carried<=g.carryCap);}
     }
-    assert.ok(g.time<=300);assert.equal(g.phase,'ended');assert.ok(g.endReason==='time'||g.players.some(p=>p.banked>=100));assert.ok(g.players.every(p=>p.banked>0),'every bot can find an exchange route');assert.ok(g.players.every(p=>p.alive));assert.ok(g.winners.length>0);
+    assert.ok(g.time<=300);assert.equal(g.phase,'ended');assert.ok(g.endReason==='time'||g.players.some(p=>p.banked>=60));assert.ok(g.players.every(p=>p.banked>0),'every bot can find an exchange route');assert.ok(g.players.every(p=>p.alive));assert.ok(g.winners.length>0);
   }
 });
 

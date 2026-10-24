@@ -3,7 +3,7 @@ import {COLORS,POINTS} from './engine.js';
 import {buildMap,walkableAt,moveBody,pathTo,lineClear,coinSites,movementSpeed} from './coinMap.js';
 import {spawnDrops,openDrops} from './coinEvents.js';
 export {COLORS};
-export const RULES=Object.freeze({baseCols:33,baseRows:25,basePlayers:4,countdown:3,duration:300,targetBank:100,
+export const RULES=Object.freeze({baseCols:33,baseRows:25,basePlayers:4,countdown:3,duration:300,targetBank:60,
   initialCoins:160,spawnInterval:5,spawnBurst:6,looseCap:320,carryCap:20,pickupRange:.55,
   speed:3.4,lightPenalty:.04,heavyThreshold:10,heavySpeed:2.3,weightPenalty:.065,minSpeed:1.65,dashDuration:.28,dashMultiplier:2.6,dashCooldown:1.5,hitRange:.7,
   bankRange:1.8,bankDuration:1.5,bankClearance:6.5,radius:.28,dropPickupDelay:.25,burstDuration:.24,flightBase:.55,flightPerTile:.035,
