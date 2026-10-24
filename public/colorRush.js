@@ -17,24 +17,24 @@ export const PALETTE=Object.freeze([
 export const RULES=Object.freeze({baseCols:11,baseRows:9,speed:3.75,countdown:3,cueTime:3,dropTime:.55,recoverTime:1.5,fallTime:.55,shuffleEvery:3,maxRounds:15,duration:75.75,radius:.28});
 // One fewer matching tile per round: 15, 14, ... 2, 1.
 export function safeCountForRound(round){return Math.max(1,RULES.maxRounds-Math.max(1,round)+1);}
-// Early rounds are friendlier: two shades per colour family (12 colours) for the
-// first five rounds, then all three shades per family (18) from round six on.
-export const EASY_ROUNDS=5;
-export const PALETTE_TIERS=Object.freeze({easy:12,full:18});
-export function paletteTier(round){return round>EASY_ROUNDS?PALETTE_TIERS.full:PALETTE_TIERS.easy;}
-// A batch of cues shares one board; it never crosses the 12→18 boundary.
+// Difficulty ramp: eight colours in round one, two more every round, capped at
+// the full eighteen from round six on. Colours join family by family so early
+// rounds only ever show distinct hues, never near-identical shades.
+export const START_COLORS=8;
+export const COLOR_STEP=2;
+export const FULL_COLORS=18;
+export const COLOR_ORDER=Object.freeze([0,3,6,9,12,15,1,4,7,10,13,16,2,5,8,11,14,17]);
+export function paletteSize(round){return Math.min(FULL_COLORS,START_COLORS+COLOR_STEP*(Math.max(1,round)-1));}
+export function paletteForRound(round){return COLOR_ORDER.slice(0,paletteSize(round));}
+// While the palette is still growing, every round gets a fresh floor so a cue
+// can never name a colour that was not painted. Once it is full the usual
+// three-round batches resume.
 export function batchForRound(round){
-  const tierEnd=paletteTier(round)===PALETTE_TIERS.full?RULES.maxRounds:EASY_ROUNDS;
-  return {base:round,size:Math.max(1,Math.min(RULES.shuffleEvery,tierEnd-round+1))};
+  const size=paletteSize(round)<FULL_COLORS?1:Math.max(1,Math.min(RULES.shuffleEvery,RULES.maxRounds-round+1));
+  return {base:round,size};
 }
-// The floor is re-laid on the cadence boundary or when the batch runs out
-// (which happens exactly at the 12→18 boundary on round six).
 export function needsShuffle(round,batchBase,targetsLength){
   return round-batchBase>=targetsLength;
-}
-export function paletteForRound(round){
-  const all=PALETTE.map((_,i)=>i);
-  return paletteTier(round)===PALETTE_TIERS.full?all:all.filter(i=>i%3!==2);
 }
 function shuffled(values){
   const out=[...values];
