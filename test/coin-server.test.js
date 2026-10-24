@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pathTo} from '../public/coinMap.js';
 const base=process.env.DEMO_TEST_URL;
-test('coin online: two clients collect and bank race to 60 with an airdrop, share scores, then ready into another round',{skip:!base,timeout:340000},async()=>{
+test('coin online: two clients collect and bank race to 80 with an airdrop, share scores, then ready into another round',{skip:!base,timeout:340000},async()=>{
   const clients=[];
   const post=async(action,data={})=>{
     const response=await fetch(base+'/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -28,7 +28,7 @@ test('coin online: two clients collect and bank race to 60 with an airdrop, shar
     clients.push(await post('join',{name:'Coin guest',code:clients[0].code,color:1}));
     const [host,guest]=clients;await post('start',{token:host.token});
     const held=await snap(host.token);assert.equal(held.gameId,'coin');assert.equal(held.game.phase,'countdown');assert.ok(held.holdLeft>4500);
-    assert.equal(held.game.duration,300);assert.equal(held.game.targetBank,60);assert.equal(held.game.dropInterval,30);assert.equal(held.game.spawnInterval,5);assert.equal(held.game.bankDuration,1.5);
+    assert.equal(held.game.duration,300);assert.equal(held.game.targetBank,80);assert.equal(held.game.dropInterval,30);assert.equal(held.game.spawnInterval,6.5);assert.equal(held.game.bankDuration,1.5);
     for(const p of held.game.players)assert.equal(held.game.map.surfaces[Math.floor(p.y)][Math.floor(p.x)],'depot');
     await wait(200);assert.equal((await snap(guest.token)).game.time,-3,'intro holds the authoritative countdown');
     let ended,usedDash=false,intercepted=false,interrupted=false,holdingSeen=false,returning=false,warningSeen=false,cardSeen=false,route=[],routeKey=null,coinTarget=null;
@@ -62,10 +62,10 @@ test('coin online: two clients collect and bank race to 60 with an airdrop, shar
       if(dash&&!usedDash){await wait(60);const burst=(await snap(guest.token)).game.players.find(p=>p.id===host.id);assert.ok(burst.dashReadyAt>g.time+1.2);usedDash=true;}
       await wait(100);
     }
-    assert.ok(ended,'five-minute / 60-coin round reaches the server result');assert.ok(warningSeen,'both clients receive the peripheral warning');assert.ok(cardSeen,'a full 3s open automatically activates the single card');assert.ok(usedDash);assert.ok(holdingSeen,'bank progress is authoritative and visible');assert.ok(intercepted);assert.ok(interrupted,'guest dash interrupts the host deposit');
+    assert.ok(ended,'five-minute / 80-coin round reaches the server result');assert.ok(warningSeen,'both clients receive the peripheral warning');assert.ok(cardSeen,'a full 3s open automatically activates the single card');assert.ok(usedDash);assert.ok(holdingSeen,'bank progress is authoritative and visible');assert.ok(intercepted);assert.ok(interrupted,'guest dash interrupts the host deposit');
     const winner=ended.game.players.find(p=>p.id===host.id);assert.ok(winner.banked>0);assert.ok(winner.pickupSerial>0);
     assert.equal(ended.game.discardedCoins+ended.game.coins.length+ended.game.players.reduce((sum,p)=>sum+p.banked+p.carried,0),ended.game.mintedTotal+ended.game.bonusTotal,'all minted gold is carried, banked, on the floor, in flight or deliberately discarded');
-    assert.ok(ended.game.time<=300);assert.equal(ended.game.endReason,'target');assert.ok(winner.banked>=60);assert.equal(ended.partyDone,false);assert.deepEqual(ended.game.winners,[host.id]);
+    assert.ok(ended.game.time<=300);assert.equal(ended.game.endReason,'target');assert.ok(winner.banked>=80);assert.equal(ended.partyDone,false);assert.deepEqual(ended.game.winners,[host.id]);
     assert.equal(winner.score,10);assert.equal(ended.players.find(p=>p.id===host.id).score,10);assert.equal(winner.hat,17);assert.equal(winner.color,4);
     const guestView=await snap(guest.token);assert.deepEqual(guestView.game.players.map(p=>[p.banked,p.score]),ended.game.players.map(p=>[p.banked,p.score]));
     await post('ready',{token:host.token});assert.equal((await snap(guest.token)).game.phase,'ended');

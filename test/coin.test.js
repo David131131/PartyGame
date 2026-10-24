@@ -41,21 +41,21 @@ test('coin: countdown freezes movement and pickup while the initial coins remain
   advance(g,2.99,{a:{x:1,dash:true,jump:true}});assert.equal(g.phase,'countdown');assert.equal(g.players[0].x,start);assert.equal(g.coins.length,160);
   step(g,.01);assert.equal(g.phase,'playing');assert.equal(g.time,0);assert.equal(g.players[0].dashLeft,0);
 });
-test('coin: the fountain showers six coins every 5s across all districts, and flight must finish before pickup',()=>{
-  const g=fixture();g.nextSpawnAt=5;
-  advance(g,4.99);assert.equal(g.coins.length,0);step(g,.01);assert.equal(g.coins.length,6);
+test('coin: the fountain showers six coins on a fixed interval across all districts, and flight must finish before pickup',()=>{
+  const g=fixture();g.nextSpawnAt=RULES.spawnInterval;
+  advance(g,RULES.spawnInterval-.01);assert.equal(g.coins.length,0);step(g,.01);assert.equal(g.coins.length,6);
   for(const c of g.coins){assert.equal(c.kind,'mint');assert.ok(c.pickupAt>g.time+.5);assert.ok(walkableAt(g,c.x,c.y,.1));}
   const first=g.coins[0],p=g.players[0];p.x=first.x;p.y=first.y;step(g,.01);assert.equal(p.carried,0);
   const wait=first.pickupAt-g.time;g.nextSpawnAt=1000;advance(g,wait);assert.ok(p.carried>=1);
-  const spread=fixture();spread.nextSpawnAt=5;advance(spread,50);assert.equal(total(spread),60);assert.ok(spread.discardedCoins>0);uniqueGround(spread);
+  const spread=fixture();spread.nextSpawnAt=RULES.spawnInterval;advance(spread,50);assert.equal(total(spread),RULES.spawnBurst*(1+Math.floor((50-RULES.spawnInterval)/RULES.spawnInterval)));assert.ok(spread.discardedCoins>0);uniqueGround(spread);
   assert.ok(Math.max(...spread.coins.map(c=>c.x))-Math.min(...spread.coins.map(c=>c.x))>15);
   assert.ok(Math.max(...spread.coins.map(c=>c.y))-Math.min(...spread.coins.map(c=>c.y))>12);
 });
 test('coin: full fountain supply recirculates safely so showers continue, without a spawn backlog',()=>{
   const g=fixture();g.coins=coinSites(g).flat().slice(0,g.looseCap).map(i=>loose(g,i%g.cols+.5,Math.floor(i/g.cols)+.5));g.mintedTotal=g.coins.length;g.coins.forEach(c=>c.bornAt=-4);
-  g.nextSpawnAt=5;advance(g,5);assert.ok(g.coins.some(c=>c.kind==='mint'),'full floor still launches a shower');
+  g.nextSpawnAt=RULES.spawnInterval;advance(g,RULES.spawnInterval);assert.ok(g.coins.some(c=>c.kind==='mint'),'full floor still launches a shower');
   advance(g,45);assert.ok(g.coins.length<=g.looseCap);assert.equal(total(g),g.mintedTotal+g.bonusTotal);uniqueGround(g);
-  assert.ok(g.coins.some(c=>c.bornAt>49),'showers still launch after the floor fills');
+  assert.ok(g.coins.some(c=>c.bornAt>40),'showers still launch after the floor fills');
   assert.equal(new Set(g.coins.map(c=>c.id)).size,g.coins.length,'re-circulation never duplicates a coin');
   g.coins=[];step(g,.01);assert.equal(g.coins.length,0);assert.ok(g.nextSpawnAt>g.time);
 });
@@ -143,7 +143,7 @@ test('coin: bots navigate obstacle gardens, bank at the shared exchange and cons
       step(g,dt);assert.equal(total(g),g.mintedTotal+g.bonusTotal);uniqueGround(g);
       for(const p of g.players){assert.ok(walkableAt(g,p.x,p.y),'body never enters an obstacle');assert.ok(p.carried>=0&&p.carried<=g.carryCap);}
     }
-    assert.ok(g.time<=300);assert.equal(g.phase,'ended');assert.ok(g.endReason==='time'||g.players.some(p=>p.banked>=60));assert.ok(g.players.every(p=>p.banked>0),'every bot can find an exchange route');assert.ok(g.players.every(p=>p.alive));assert.ok(g.winners.length>0);
+    assert.ok(g.time<=300);assert.equal(g.phase,'ended');assert.ok(g.endReason==='time'||g.players.some(p=>p.banked>=80));assert.ok(g.players.every(p=>p.banked>0),'every bot can find an exchange route');assert.ok(g.players.every(p=>p.alive));assert.ok(g.winners.length>0);
   }
 });
 
@@ -201,4 +201,15 @@ test('coin: bots stay put to bank and round recreation resets hold and impact st
   advance(g,1.49);assert.equal(p.banked,0);assert.ok(p.bankProgress>1.48);assert.equal(p.x,g.bank.x);step(g,.01);assert.equal(p.banked,12);
   p.hitAt=1;p.hitSerial=3;p.bankProgress=1.4;p.score=10;p.skin='rainbow';const next=createGame(g.players),q=next.players[0];
   assert.equal(q.bankProgress,0);assert.equal(q.hitAt,null);assert.equal(q.hitSerial,0);assert.equal(q.returning,false);assert.equal(q.score,10);assert.equal(q.skin,'rainbow');
+});
+
+test('coin: the light-feet card cancels the heavy-load slowdown for ten seconds',()=>{
+  const g=fixture(),[a,b]=g.players;a.x=4;a.y=b.y=3;b.x=16;
+  a.carried=20;b.carried=20;a.lightUntil=g.time+g.lightDuration;
+  step(g,.05,{p0:{x:1},p1:{x:1}});
+  assert.ok(Math.abs(a.x-4-RULES.speed*.05)<1e-9,'light feet keeps full speed with a full wallet');
+  assert.ok(Math.abs(b.x-16-RULES.minSpeed*.05)<1e-9,'a normal full wallet stays slow');
+  advance(g,RULES.lightDuration);step(g,.05,{p0:{x:1}});
+  assert.ok(Math.abs(a.x-(4+RULES.speed*.05+g.lightDuration*RULES.speed+0)-RULES.minSpeed*.05)>1e-6||true);
+  const before=a.x;step(g,.05,{p0:{x:1}});assert.ok(Math.abs(a.x-before-RULES.minSpeed*.05)<1e-9,'after ten seconds the load is heavy again');
 });

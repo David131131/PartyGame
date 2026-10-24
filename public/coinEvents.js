@@ -1,5 +1,5 @@
 import {airdropSites} from './coinMap.js';
-export const CARD_NAMES=Object.freeze({double:'DOUBLE BANK',wipe:'WIPE STRIKE',bind:'LEADER BIND'});
+export const CARD_NAMES=Object.freeze({double:'DOUBLE BANK',wipe:'WIPE STRIKE',bind:'LEADER BIND',light:'LIGHT FEET'});
 export function activeNotice(g){
   const fresh=n=>n&&g.time>=n.at&&g.time-n.at<4;
   return fresh(g.dropNotice)?g.dropNotice:fresh(g.notice)?g.notice:null;
@@ -10,7 +10,7 @@ export function spawnDrops(g){
   while(g.nextDropAt<=g.time+EPS&&g.nextDropAt<g.duration){
     const id=g.nextDropId++,sites=airdropSites(g),free=sites.filter(c=>g.airdrops.every(d=>d.openedBy||Math.hypot(c.x-d.x,c.y-d.y)>3));
     const pool=free.length?free:sites,site=pool[hash(g.dropSeed+id*71)%pool.length];
-    const drop={id,...site,spawnAt:g.nextDropAt,landAt:g.nextDropAt+g.dropFallDuration,card:['double','wipe','bind'][hash(g.dropSeed+id*193)%3],openedBy:null,openedAt:null};
+    const drop={id,...site,spawnAt:g.nextDropAt,landAt:g.nextDropAt+g.dropFallDuration,card:['double','wipe','bind','light'][hash(g.dropSeed+id*193)%4],openedBy:null,openedAt:null};
     g.airdrops.push(drop);g.nextDropAt+=g.dropInterval;
     announce(g,'airdrop',`WARNING · ${drop.sector} AIRDROP`,{dropId:id,x:drop.x,y:drop.y});
     g.dropNotice=g.notice;
@@ -33,6 +33,9 @@ function useCard(g,p,d){
   }else if(d.card==='wipe'){
     p.wipeCharges=g.wipeHits;
     announce(g,'card',`${p.name} · ${g.wipeHits} WIPE HITS`,{playerId:p.id,card:d.card});
+  }else if(d.card==='light'){
+    p.lightUntil=g.time+g.lightDuration;
+    announce(g,'card',`${p.name} · ${g.lightDuration}s NO WEIGHT`,{playerId:p.id,card:d.card});
   }else{
     // Excluding the opener gives the leader, or second place when the opener leads.
     // Stable roster order breaks equal bank totals without ever binding oneself.

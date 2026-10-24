@@ -17,7 +17,7 @@ test('coin drops: peripheral sites are reachable, exclude the southwest spawn si
 });
 test('coin drops: every 30 seconds one single-card crate falls, with a global warning and no drop at the time limit',()=>{
   const g=fixture();g.nextDropAt=30;advance(g,29.99);assert.equal(g.airdrops.length,0);step(g,.01);
-  const d=g.airdrops[0];assert.equal(d.spawnAt,30);assert.equal(d.landAt,31.2);assert.ok(['double','wipe','bind'].includes(d.card));assert.equal(g.notice.kind,'airdrop');assert.equal(g.notice.dropId,d.id);
+  const d=g.airdrops[0];assert.equal(d.spawnAt,30);assert.equal(d.landAt,31.2);assert.ok(['double','wipe','bind','light'].includes(d.card));assert.equal(g.notice.kind,'airdrop');assert.equal(g.notice.dropId,d.id);
   const p=g.players[0];p.x=d.x;p.y=d.y;advance(g,1.19);assert.equal(p.openProgress,0);step(g,.01);assert.ok(p.openProgress<1e-8);
   advance(g,2.99);assert.equal(d.openedBy,null);step(g,.01);assert.equal(d.openedBy,p.id);assert.equal(p.lastCard,d.card);
   p.x=g.bank.x;p.y=g.bank.y;advance(g,300);assert.equal(g.airdrops.length,9);assert.equal(g.phase,'ended');assert.equal(g.endReason,'time');assert.equal(g.time,300);
@@ -26,7 +26,7 @@ test('coin drops: seeds vary peripheral position and the one random card, with u
   const cards=new Set(),positions=new Set();
   for(let seed=1;seed<=12;seed++){const g=fixture();g.dropSeed=seed;g.nextDropAt=30;advance(g,90);assert.equal(g.airdrops.length,3);
     for(const d of g.airdrops){cards.add(d.card);positions.add(d.x+','+d.y);assert.equal(d.openedBy,null);}}
-  assert.equal(cards.size,3);assert.ok(positions.size>10);
+  assert.equal(cards.size,4);assert.ok(positions.size>10);
 });
 test('coin drops: a simultaneous card opening cannot overwrite the new all-player drop warning',()=>{
   const g=fixture(),p=g.players[0],d=crate(g,'wipe');p.openDropId=d.id;p.openProgress=2.99;g.time=29.99;g.nextDropAt=30;
@@ -82,15 +82,15 @@ test('coin cards: bound players cannot walk or dash for all five seconds, then r
     step(g,dt,{p1:{x:1,dash:true}});assert.ok(b.x>x&&b.x-x<=g.speed*dt+1e-9);assert.equal(b.dashLeft,0,'a held dash cannot queue through the bind');
   }
 });
-test('coin finish: carried gold cannot trigger 60, but a completed doubled bank ends early and scores once',()=>{
-  const g=fixture(),p=g.players[0];p.banked=55;p.carried=10;p.doubleBank=true;
+test('coin finish: carried gold cannot trigger 80, but a completed doubled bank ends early and scores once',()=>{
+  const g=fixture(),p=g.players[0];p.banked=65;p.carried=10;p.doubleBank=true;
   step(g,.05);assert.equal(g.phase,'playing');p.x=g.bank.x;p.y=g.bank.y;advance(g,1.5);
-  assert.equal(g.phase,'ended');assert.equal(g.endReason,'target');assert.equal(p.banked,75);assert.ok(g.time<300);assert.deepEqual(g.winners,[p.id]);assert.equal(p.score,10);
+  assert.equal(g.phase,'ended');assert.equal(g.endReason,'target');assert.equal(p.banked,85);assert.ok(g.time<300);assert.deepEqual(g.winners,[p.id]);assert.equal(p.score,10);
   const ended=JSON.stringify(g);step(g,.05);assert.equal(JSON.stringify(g),ended);
 });
 test('coin finish: the earlier deposit wins before a later deposit in the same frame, regardless of roster order',()=>{
-  const g=fixture(),[a,b]=g.players;a.x=b.x=g.bank.x;a.y=b.y=g.bank.y;a.banked=59;a.carried=1;a.bankProgress=1.49;b.banked=55;b.carried=20;b.bankProgress=1.48;
-  g.players.reverse();step(g,.05);assert.equal(g.endReason,'target');assert.deepEqual(g.winners,[a.id]);assert.equal(a.banked,60);assert.equal(b.banked,55);assert.equal(b.carried,20);
+  const g=fixture(),[a,b]=g.players;a.x=b.x=g.bank.x;a.y=b.y=g.bank.y;a.banked=79;a.carried=1;a.bankProgress=1.49;b.banked=75;b.carried=20;b.bankProgress=1.48;
+  g.players.reverse();step(g,.05);assert.equal(g.endReason,'target');assert.deepEqual(g.winners,[a.id]);assert.equal(a.banked,80);assert.equal(b.banked,75);assert.equal(b.carried,20);
 });
 test('coin cards: recreation clears every crate, card, bind and opening while preserving costumes and party score',()=>{
   const g=fixture(),p=g.players[0];claim(g,'double');p.wipeCharges=2;p.frozenUntil=20;p.openProgress=2;p.score=12;p.skin='rainbow';p.hat=17;

@@ -3,11 +3,11 @@ import {COLORS,POINTS} from './engine.js';
 import {buildMap,walkableAt,moveBody,pathTo,lineClear,coinSites,movementSpeed} from './coinMap.js';
 import {spawnDrops,openDrops} from './coinEvents.js';
 export {COLORS};
-export const RULES=Object.freeze({baseCols:33,baseRows:25,basePlayers:4,countdown:3,duration:300,targetBank:60,
-  initialCoins:160,spawnInterval:5,spawnBurst:6,looseCap:320,carryCap:20,pickupRange:.55,
+export const RULES=Object.freeze({baseCols:33,baseRows:25,basePlayers:4,countdown:3,duration:300,targetBank:80,
+  initialCoins:160,spawnInterval:6.5,spawnBurst:6,looseCap:320,carryCap:20,pickupRange:.55,
   speed:3.4,lightPenalty:.04,heavyThreshold:10,heavySpeed:2.3,weightPenalty:.065,minSpeed:1.65,dashDuration:.28,dashMultiplier:2.6,dashCooldown:1.5,hitRange:.7,
   bankRange:1.8,bankDuration:1.5,bankClearance:6.5,radius:.28,dropPickupDelay:.25,burstDuration:.24,flightBase:.55,flightPerTile:.035,
-  dropInterval:30,dropOpenDuration:3,dropFallDuration:1.2,dropRange:1.15,rootDuration:5,wipeHits:3,
+  dropInterval:30,dropOpenDuration:3,dropFallDuration:1.2,dropRange:1.15,rootDuration:5,wipeHits:3,lightDuration:10,
   botCarryTarget:12,botDashRange:1.8});
 const EPS=1e-9,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const hash=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return (n^(n>>>16))>>>0;};
@@ -15,7 +15,7 @@ export function createPlayer(id,name,bot=false,color=null,hat=0){
   return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,score:0,eliminatedAt:null,
     carried:0,banked:0,dropCount:0,pickupSerial:0,pickupAt:null,dashLeft:0,dashReadyAt:0,dashHeld:false,dashX:1,dashY:0,
     moveX:1,moveY:0,dashHitIds:[],bankedAt:null,bankProgress:0,returning:false,hitAt:null,hitSerial:0,hitLost:0,hitX:0,hitY:0,hitWasBanking:false,hitWasOpening:false,
-    openDropId:null,openProgress:0,doubleBank:false,wipeCharges:0,frozenUntil:0,lastCard:null,cardAt:null,lastDeposit:0,lastMultiplier:1,navPath:[],navTarget:null,navRepathAt:0};
+    openDropId:null,openProgress:0,doubleBank:false,wipeCharges:0,frozenUntil:0,lightUntil:0,lastCard:null,cardAt:null,lastDeposit:0,lastMultiplier:1,navPath:[],navTarget:null,navRepathAt:0};
 }
 export function createGame(players){
   const rings=Math.max(0,Math.ceil((players.length-RULES.basePlayers)/2)),cols=RULES.baseCols+rings*2,rows=RULES.baseRows+rings*2;
@@ -29,7 +29,7 @@ export function createGame(players){
     Object.assign(p,{x,y,alive:true,dx:0,dy:0,face:1,jump:0,eliminatedAt:null,carried:0,banked:0,dropCount:0,pickupSerial:0,pickupAt:null,
       dashLeft:0,dashReadyAt:0,dashHeld:false,dashX:1,dashY:0,moveX:1,moveY:0,dashHitIds:[],bankedAt:null,bankProgress:0,returning:false,
       hitAt:null,hitSerial:0,hitLost:0,hitX:x,hitY:y,hitWasBanking:false,hitWasOpening:false,
-      openDropId:null,openProgress:0,doubleBank:false,wipeCharges:0,frozenUntil:0,lastCard:null,cardAt:null,lastDeposit:0,lastMultiplier:1,
+      openDropId:null,openProgress:0,doubleBank:false,wipeCharges:0,frozenUntil:0,lightUntil:0,lastCard:null,cardAt:null,lastDeposit:0,lastMultiplier:1,
       navPath:[],navTarget:null,navRepathAt:0});
     g.spawns.push({id:p.id,x,y,color:p.color??i%COLORS.length});
   });
@@ -145,7 +145,7 @@ export function step(g,dt,inputs={}){
     if(length>.01&&p.dashLeft<=0){const norm=Math.hypot(dx,dy);p.moveX=dx/norm;p.moveY=dy/norm;if(dx)p.face=Math.sign(dx);}
     if(input.dash&&!p.dashHeld&&p.dashLeft<=EPS&&g.time+EPS>=p.dashReadyAt){p.dashLeft=g.dashDuration;p.dashReadyAt=g.time+g.dashCooldown;p.dashX=p.moveX;p.dashY=p.moveY;p.dashHitIds=[];}
     p.dashHeld=!!input.dash;
-    const dashDt=Math.min(moveDt,p.dashLeft),walkDt=moveDt-dashDt,speed=movementSpeed(g,p.carried),oldX=p.x,oldY=p.y;
+    const dashDt=Math.min(moveDt,p.dashLeft),walkDt=moveDt-dashDt,speed=p.lightUntil>g.time?g.speed:movementSpeed(g,p.carried),oldX=p.x,oldY=p.y;
     if(p.dashLeft>0){dashing.add(p.id);const blocked=moveBody(g,p,speed*p.dashX*g.dashMultiplier*dashDt,speed*p.dashY*g.dashMultiplier*dashDt,true);p.dashLeft=blocked?0:Math.max(0,p.dashLeft-moveDt);}
     if(walkDt>0)moveBody(g,p,speed*dx*walkDt,speed*dy*walkDt);
     p.dx=dt?(p.x-oldX)/(speed*dt):0;p.dy=dt?(p.y-oldY)/(speed*dt):0;

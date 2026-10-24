@@ -163,6 +163,7 @@ function drawPlayer(c,g,p,pos,ox,oy,s,zoom,clock,me,preview){
   if(p.openProgress>0){rect(c,x-23*u,y+18*u,46*u,5*u,'#6b546e');rect(c,x-22*u,y+19*u,44*u*Math.min(1,p.openProgress/g.dropOpenDuration),3*u,'#e7ae75');}
   if(p.doubleBank){rect(c,x-35*u,y-25*u,16*u,12*u,'#735786');text(c,'x2',x-27*u,y-16*u,9*u,'#fff2bf');}
   if(p.wipeCharges>0){rect(c,x+20*u,y-25*u,19*u,12*u,'#a65240');text(c,'!'+p.wipeCharges,x+29*u,y-16*u,8*u,'#fff2bf');}
+  if(p.lightUntil>g.time){rect(c,x+2*u,y-40*u,26*u,12*u,'#4f9ec4');text(c,'LIGHT',x+15*u,y-31*u,8*u,'#eafcff');}
   const frozen=Math.max(0,p.frozenUntil-g.time);
   if(frozen>0){
     for(let i=-3;i<=3;i++){rect(c,x+i*5*u-2*u,y-8*u,5*u,5*u,'#486b88');rect(c,x+i*5*u-u,y-7*u,3*u,2*u,'#d1edf1');}
@@ -234,13 +235,13 @@ export class Renderer{
     text(c,`NEXT AIRDROP ${Math.max(0,g.nextDropAt-Math.max(0,g.time)).toFixed(0)}s  ·  ${g.coins.length} COINS`,495,44,10);minimap(c,g,me);
     const notice=activeNotice(g);
     if(notice){const warning=notice.kind==='airdrop';rect(c,255,66,482,48,warning?'#a05240':'#70547d');rect(c,258,69,476,42,warning?'#ffe6aa':'#f3e4c9');
-      const detail=warning?'ONE CARD · HOLD 3s TO OPEN · HITS RESET':notice.card==='double'?'NEXT COMPLETED BANK EARNS DOUBLE':notice.card==='wipe'?'NEXT 3 HITS DROP ALL CARRIED COINS':'LEADING RIVAL CANNOT MOVE FOR 5s';
+      const detail=warning?'ONE CARD · HOLD 3s TO OPEN · HITS RESET':notice.card==='double'?'NEXT COMPLETED BANK EARNS DOUBLE':notice.card==='wipe'?'NEXT 3 HITS DROP ALL CARRIED COINS':notice.card==='light'?'10s WITHOUT THE HEAVY-LOAD SLOWDOWN':'LEADING RIVAL CANNOT MOVE FOR 5s';
       text(c,notice.text,496,86,13,warning?'#9b4938':'#70547d');text(c,detail,496,103,10,warning?'#976343':'#70547d');}
     if(self){
       const cooldown=Math.max(0,self.dashReadyAt-Math.max(0,g.time)),ready=cooldown<=0;
       rect(c,250,580,460,47,P.ink);rect(c,253,583,454,41,P.cream);text(c,`CARRY ${self.carried}/${g.carryCap}   ·   BANKED ${self.banked}`,480,600,18);
       text(c,`SHIFT ${ready?'DASH READY':cooldown.toFixed(1)+'s'}  ·  ${self.carried>g.heavyThreshold?'HEAVY LOAD · SLOW':'RETURN TO THE DEPOT'}`,480,617,11,self.carried>g.heavyThreshold?'#b05c3e':ready?'#426e47':'#887050');
-      const frozen=Math.max(0,self.frozenUntil-g.time),badges=[self.doubleBank?'NEXT BANK x2':'',self.wipeCharges?'WIPE HITS '+self.wipeCharges:'',frozen>0?'BOUND '+frozen.toFixed(1)+'s':''].filter(Boolean);
+      const frozen=Math.max(0,self.frozenUntil-g.time),light=Math.max(0,self.lightUntil-g.time),badges=[self.doubleBank?'NEXT BANK x2':'',self.wipeCharges?'WIPE HITS '+self.wipeCharges:'',frozen>0?'BOUND '+frozen.toFixed(1)+'s':'',light>0?'LIGHT '+light.toFixed(1)+'s':''].filter(Boolean);
       if(badges.length){rect(c,290,484,380,27,frozen>0?'#486b88':'#70547d');text(c,badges.join(' · '),480,502,12,'#fff4d4');}
       const near=dropNear(g,self);
       if(near){const progress=Math.min(1,self.openProgress/g.dropOpenDuration);rect(c,330,522,300,49,'#70547d');rect(c,333,525,294,43,P.cream);
