@@ -166,32 +166,17 @@ function buildScenery(){
   const board=(x,y,label,sub)=>props.push({kind:'board',x,y,label,sub});
   board(2100,2810,'NITRO STRAIGHT','FOUR WIDE · OPEN IT UP');board(2930,1120,'JELLY HAIRPINS','BRAKE · DRIFT · RELEASE');
   board(1050,1060,'BLOSSOM S','LINK YOUR TURNS');
-  // Grandstands, seats and crowd:
-  // two big stands flanking the start straight, plus one small stand at the
-  // hairpins and slimes leaning on the boards around the park.
-  const standAt=(s,side,distance)=>{
-    const at=pointAt(s),off=TRACK.startWidth/2+distance;
-    const x=at.x-at.ty*off*side,y=at.y+at.tx*off*side;
-    if(nearestRoad(x,y).distance<nearestRoad(x,y).width/2+60)return;
-    props.push({kind:'stand',x,y,seed:props.length,small:false});
-    return {x,y};
-  };
-  standAt(150,-1,170);standAt(150,1,170);standAt(620,1,150);
-  props.push({kind:'stand',x:2310,y:1690,seed:97,small:true});
+  // Party flags beside the common starting grid.
   for(const side of [-1,1]){
     const at=pointAt(90),off=TRACK.startWidth/2+46;
     props.push({kind:'flag',x:at.x-at.ty*off*side,y:at.y+at.tx*off*side});
   }
-  // Lamps down the start straight and near the stands.
+  // Lamps down the start straight.
   for(let s=40;s<1200;s+=180){
     for(const side of [-1,1]){
       const at=pointAt(s),off=TRACK.startWidth/2+34;
       props.push({kind:'lamp',x:at.x-at.ty*off*side,y:at.y+at.tx*off*side});
     }
-  }
-  // Balloon bunches behind the stands.
-  for(const [bx,by] of [[900,2760],[1180,2760],[2240,1660],[2460,1640]]){
-    props.push({kind:'balloon',x:bx,y:by,seed:bx+by});
   }
   // Garden details: mushroom rings, park benches and flower pots.
   for(let i=0;i<34;i++){
@@ -272,66 +257,9 @@ export class Renderer{
       sprite(c,0,-45+bob,COLORS[prop.color],1.8,1,0);
       if((prop.seed||0)%3===0)sprite(c,0,-72+bob,COLORS[prop.color],1.5,1,0,false,hatImage(3));
     }
-    if(prop.kind==='stand'){
-      // Tiered bleacher: striped awning, back wall, planks with back rails and
-      // rows of sitting slimes (some in hats) bobbing to the beat.
-      const rows=prop.small?2:3,seats=prop.small?5:8,clock=this.clock||0,seatW=seats*30;
-      rect(c,-seatW/2-14,-rows*20-30,seatW+28,rows*20+26,'#a88fb4');
-      rect(c,-seatW/2-14,-rows*20-30,seatW+28,7,'#8e7699');
-      for(let i=0;i<10;i++){
-        const ax=-seatW/2-22+i*((seatW+44)/10);
-        rect(c,ax,-rows*20-46,(seatW+44)/10,13,i%2?'#f0b6c6':'#fff4db');
-      }
-      rect(c,-seatW/2-24,-rows*20-54,seatW+48,8,'#7a6887');
-      rect(c,-seatW/2-20,-rows*20-54,6,rows*20+50,'#7a6887');rect(c,seatW/2+14,-rows*20-54,6,rows*20+50,'#7a6887');
-      for(let row=0;row<rows;row++){
-        const lift=row*20+12,y=-lift;
-        rect(c,-seatW/2-8,y-9,seatW+16,10,'#cbb9d4');
-        rect(c,-seatW/2-8,y+1,seatW+16,4,'#8d7a9b');
-        rect(c,-seatW/2-8,y-30,seatW+16,4,'#b09cbb');
-        for(let seat=0;seat<seats;seat++){
-          const sx=-seatW/2+15+seat*30,bob=Math.sin(clock*3.4+row*1.7+seat*.9)*.8;
-          const color=COLORS[(row*3+seat)%8];
-          sprite(c,sx,y-7+bob,color,1.3,1,0);
-          if((row*2+seat)%3===0)sprite(c,sx,y-30+bob,color,1.05,1,0,false,hatImage([1,3,5,9,13][(row+seat)%5]));
-        }
-      }
-    }
-    if(prop.kind==='shroom'){
-      const size=prop.size||1;
-      rect(c,-6*size,-2,12*size,4,'#6f8a5f');
-      rect(c,-5*size,-18*size,10*size,18*size,'#f2e6cf');
-      rect(c,-16*size,-30*size,32*size,15*size,'#d46a76');
-      rect(c,-12*size,-34*size,24*size,7*size,'#e07d88');
-      rect(c,-9*size,-31*size,5*size,4*size,'#fff2e6');rect(c,3*size,-27*size,4*size,3*size,'#fff2e6');
-    }
-    if(prop.kind==='bench'){
-      rect(c,-52,-4,104,6,'#6f8a5f');
-      rect(c,-48,-14,96,8,'#b3805f');rect(c,-48,-24,96,8,'#c99472');rect(c,-48,-34,96,7,'#b3805f');
-      rect(c,-44,-14,6,10,'#8a6a5b');rect(c,38,-14,6,10,'#8a6a5b');
-      rect(c,-44,-26,6,14,'#8a6a5b');rect(c,38,-26,6,14,'#8a6a5b');
-    }
-    if(prop.kind==='pot'){
-      rect(c,-12,-2,24,6,'#c07a5a');rect(c,-10,-14,20,13,'#d98e6b');
-      rect(c,-9,-16,18,4,'#8a6a5b');
-      rect(c,-8,-30,6,15,'#6fa364');rect(c,1,-26,6,12,'#7fb56f');
-      rect(c,-11,-34,7,7,'#f6b8c5');rect(c,4,-30,6,6,'#f2d181');
-    }
     if(prop.kind==='lamp'){
       rect(c,-3,-86,6,86,'#7d6b80');rect(c,-13,-100,26,14,'#f6e6a8');rect(c,-17,-104,34,6,'#8d7a9b');
       rect(c,-9,-96,18,8,'#fff3c9');
-    }
-    if(prop.kind==='balloon'){
-      const palette=['#e89ab7','#f2ce81','#a4d77f','#a8cfd5','#c09bd1'],t=this.clock||0;
-      rect(c,-40,-4,80,6,'#6f8a5f');
-      for(let i=0;i<5;i++){
-        const bx=-34+i*17+Math.sin(t*1.6+i)*2.4,by=-104-Math.sin(t*2.1+i*1.3)*5;
-        rect(c,bx,-2,2,84,'#8a7a8e');
-        rect(c,bx-11,by+4,23,20,palette[i%palette.length]);
-        rect(c,bx-8,by,17,26,palette[i%palette.length]);
-        rect(c,bx-5,by+3,7,8,'#ffffff6b');
-        rect(c,bx-2,by+26,5,5,'#6d5f71');
-      }
     }
     c.restore();
   }

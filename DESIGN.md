@@ -331,10 +331,10 @@ The latest user direction supersedes the original `BRIEFING_COINDASH.md` numbers
   through exactly the same authority path as human players.
 - **Scenery pass (2026-10-24)**: ~330 lawn trees plus sixteen planted groves and a
   blossom avenue along the opening straight; flower beds, shrubs, stones, lily pads
-  and a garden pool painted into the cached ground texture; three tiered grandstands
-  with striped awnings and rows of bobbing slime spectators (some in hats), corner
-  lamp posts, balloon bunches, mushroom rings, park benches and flower pots; slime
-  spectators also gather at boards and the pool. All props are decorative only and
+  and a garden pool painted into the cached ground texture; corner lamp posts,
+  mushroom rings, park benches and flower pots; bobbling slime spectators gather
+  beside the boards and the pool. Grandstands were removed on review (they faced the
+  wrong way), so the start straight stays open. All props are decorative only and
   never affect collision.
 - **Presentation**: textured gardens, raised mosaic plaza, gold showers with
   visible flight arcs, carrier labels, bank feedback, exchange beacon and a
