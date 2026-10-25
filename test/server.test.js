@@ -185,7 +185,10 @@ test('waiting room: sequenced input batches acknowledge simulated frames once an
     const repeated=(await snap(a.token)).lobby.players.find(p=>p.id===a.id);assert.equal(repeated.ackSeq,3);assert.equal(repeated.x,first.x);
     await post('start',{token:a.token});const started=await snap(b.token);
     assert.equal(started.lobby,null);assert.equal(started.game.phase,'countdown');assert.equal(started.gameId,'colorrush');
-    assert.ok(started.game.players.every(p=>p.ackSeq===undefined&&p.score===0),'prediction state never enters a mini-game');
+    assert.ok(started.game.players.every(p=>p.ackSeq===0&&p.score===0),'round prediction starts a new sequence, independent of the lobby');
+    await post('input',{token:a.token,frames});await new Promise(r=>setTimeout(r,60));
+    const clean=await snap(b.token);
+    assert.ok(clean.game.players.every(p=>p.ackSeq===0),'old lobby frames without this round ID cannot enter the mini-game');
   }finally{for(const c of clients)await post('leave',{token:c.token});}
 });
 

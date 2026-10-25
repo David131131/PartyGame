@@ -1,9 +1,10 @@
 import {COLORS,PALETTE,tileIndex} from './colorRush.js';
 import {sky,sprite,hatImage,fallTrail,cameraFor} from './renderer.js';
+import {drawPartyPanel,partyFont} from './partyUI.js';
 // Keep the cue above the scrolling playfield, and controls below it.
 const VIEW={width:960,top:160,height:436,tileSize:68};
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
-const text=(c,value,x,y,size,color,align='center')=>{c.textAlign=align;c.fillStyle=color;c.font=`bold ${size}px monospace`;c.fillText(value,Math.round(x),Math.round(y));};
+const text=(c,value,x,y,size,color,align='center')=>{c.textAlign=align;c.fillStyle=color;c.font=partyFont(size,size>=17);c.fillText(value,Math.round(x),Math.round(y));};
 function tile(c,x,y,s,color,matched,occupied,fade=1){
   const p=PALETTE[color];c.save();c.globalAlpha=fade;
   rect(c,x+2,y+5,s-3,s-2,'#42547544');
@@ -21,7 +22,7 @@ export class Renderer{
   constructor(canvas){this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.endedClock=null;this.lastGame=null;this.lastClock=null;this.camX=this.camY=null;this.followKey=null;}
   draw(g,me,clock,preview=false,online=false,followId=null){
     const c=this.c;
-    if(this.lastGame!==g){this.lastGame=g;this.endedClock=null;this.camX=this.camY=null;this.followKey=null;this.lastClock=null;}
+    if(this.lastGame!==(g.networkRoundKey??g)){this.lastGame=g.networkRoundKey??g;this.endedClock=null;this.camX=this.camY=null;this.followKey=null;this.lastClock=null;}
     const dt=this.lastClock===null?0:Math.min(.1,Math.max(0,clock-this.lastClock));this.lastClock=clock;
     const focus=g.players.find(p=>p.id===followId&&p.alive)||g.players.find(p=>p.id===me&&p.alive)||g.players.find(p=>p.alive);
     const followKey=focus?.id??null;
@@ -73,15 +74,15 @@ export class Renderer{
       const y=base+(p.fallAt!==null?age*age*260*zoom:0);
       const walk=p.fallAt!==null?-1:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
       sprite(c,x,y,color,slimeScale,p.face,walk,false,hatImage(p.hat),p.skin,clock);
-      c.font='bold 10px monospace';
+      c.font=partyFont(10);
       const label=p.id===me?'YOU':p.name.slice(0,8),width=c.measureText(label).width+16;
       const labelY=y-(p.hat?36:17)*slimeScale-23;
-      rect(c,x-width/2,labelY,width,17,p.id===me?'#f2ffdc':'#fffffff0');
+      drawPartyPanel(c,x-width/2-3,labelY-2,width+6,21,'panel',6);
       text(c,label,x,labelY+12,10,p.id===me?'#375b35':'#53617b');c.restore();
     }
     c.restore();
     const target=g.target===null?null:PALETTE[g.target],cue=g.stage==='cue',left=Math.max(0,g.stageEndsAt-g.time);
-    rect(c,280,19,400,116,'#6d6b91');rect(c,283,16,394,113,'#fffdf2');
+    drawPartyPanel(c,278,12,404,121,'panel',14);
     text(c,g.stage==='recover'?'TAKE A BREATHER':'COLOR RUSH',480,37,13,'#737696');
     if(target){
       rect(c,300,49,59,57,target.dark);rect(c,303,52,53,48,target.fill);
@@ -93,9 +94,9 @@ export class Renderer{
     text(c,'ROUND '+String(g.round).padStart(2,'0')+' / '+g.maxRounds+' · '+g.cols+'×'+g.rows,230,147,11,'#56647c','left');
     const roundsLeft=g.shuffleEvery-((g.round-1)%g.shuffleEvery);
     text(c,g.safeCount+' SAFE · SHUFFLE IN '+roundsLeft,780,147,10,'#56647c','right');
-    rect(c,255,607,450,22,'#fffdf1ee');text(c,'MOVE: WASD / ARROWS · ONE SLIME PER TILE',480,622,11,'#53647b');
+    drawPartyPanel(c,250,600,460,33,'panel',9);text(c,'MOVE: WASD / ARROWS · ONE SLIME PER TILE',480,622,11,'#53647b');
     if(g.boardVersion>1&&g.time-g.stageStartedAt<.55&&cue){
-      rect(c,373,555,214,22,'#fffdf2');text(c,'NEW FLOOR COLORS!',480,570,12,'#74619e');
+      drawPartyPanel(c,368,550,224,32,'panel',8);text(c,'NEW FLOOR COLORS!',480,570,12,'#74619e');
     }
   }
 }

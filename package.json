@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "description": "SkyWalker — a pixel-art multiplayer party game demo",
-  "scripts": { "start": "node server.js", "test": "node --test" },
-  "engines": { "node": ">=22" }
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "ws": "^8.22.0"
+  }
 }

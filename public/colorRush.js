@@ -144,28 +144,28 @@ function botInput(g,p){
   const scale=Math.min(1,d/(g.speed*.01));
   return {x:dx/d*scale,y:dy/d*scale};
 }
-function move(g,dt,inputs){
-  for(const p of g.players){
-    if(!p.alive)continue;
-    if(p.fallAt!==null){
-      if(g.time+dt+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt+g.fallTime;}
-      continue;
-    }
-    if(g.stage==='recover'){p.dx=p.dy=0;continue;}
-    if(!solidAt(g,p.x,p.y)){beginFall(g,p);continue;}
-    const input=p.bot?botInput(g,p):(inputs[p.id]||{});
-    let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
-    const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
-    const oldX=p.x,oldY=p.y;
-    const nx=p.x+dx*g.speed*dt;
-    if(!blockedByPlayer(g,p,nx,p.y))p.x=nx;
-    if(!solidAt(g,p.x,p.y)){beginFall(g,p);continue;}
-    const ny=p.y+dy*g.speed*dt;
-    if(!blockedByPlayer(g,p,p.x,ny))p.y=ny;
-    if(!solidAt(g,p.x,p.y)){beginFall(g,p);continue;}
-    p.dx=(p.x-oldX)/dt/g.speed;p.dy=(p.y-oldY)/dt/g.speed;
-    if(p.dx)p.face=Math.sign(p.dx);
+export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
+  if(!p.alive)return;
+  if(p.fallAt!==null){
+    if(!predict&&g.time+dt+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt+g.fallTime;}
+    return;
   }
+  if(g.stage==='recover'){p.dx=p.dy=0;return;}
+  if(!solidAt(g,p.x,p.y)){beginFall(g,p);return;}
+  let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
+  const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}
+  const oldX=p.x,oldY=p.y;
+  const nx=p.x+dx*g.speed*dt;
+  if(!blockedByPlayer(g,p,nx,p.y))p.x=nx;
+  if(!solidAt(g,p.x,p.y)){beginFall(g,p);return;}
+  const ny=p.y+dy*g.speed*dt;
+  if(!blockedByPlayer(g,p,p.x,ny))p.y=ny;
+  if(!solidAt(g,p.x,p.y)){beginFall(g,p);return;}
+  p.dx=(p.x-oldX)/dt/g.speed;p.dy=(p.y-oldY)/dt/g.speed;
+  if(p.dx)p.face=Math.sign(p.dx);
+}
+function move(g,dt,inputs){
+  for(const p of g.players)stepPlayer(g,p,dt,p.bot?botInput(g,p):(inputs[p.id]||{}));
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ended')return;

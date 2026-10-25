@@ -35,6 +35,7 @@ html,body{margin:0;height:100%;background:#101119;overflow:hidden}
 .rules-heading{display:flex;flex-direction:column;align-items:center;gap:14px}.rules-heading img{display:block;width:160px;height:auto;image-rendering:pixelated}.rules-heading span{font-size:16px}
 .rules-card ul{margin:0;padding-left:18px;line-height:1.9;font-size:14px;color:#c9cbe0}
 .rules-card ul b{color:#ad9cf0}
+.rules-card .rules-signoff{margin:16px 0 0;text-align:center;font:800 16px/1.5 PartyBody,system-ui,sans-serif;color:var(--party-ink,#ad9cf0)}
 .rules-card .close{position:absolute;top:12px;right:14px;background:transparent;border:0;color:#9497ab;font-size:20px;cursor:pointer;line-height:1;padding:6px}
 .rules-card .close:hover{color:#c4f67c}
 kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-radius:5px;padding:1px 7px;font:11px 'Space Mono',monospace;color:#c4f67c}
@@ -70,8 +71,9 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
 }
 </style>
 <link rel="stylesheet" href="/landscape.css">
+<link rel="stylesheet" href="/partyUI.css">
 </head>
-<body>
+<body data-ui="party" data-screen="home">
 <img class="home-bg" src="/home-bg.webp" alt="">
 <img class="title" src="/title.webp" alt="Party Game">
 <div class="sparkles" id="sparkles" aria-hidden="true"></div>
@@ -87,11 +89,11 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
     <button class="close" id="modal-close" aria-label="Close">✕</button>
     <h2 class="rules-heading"><img src="/title.webp" alt="Party Game" width="815" height="508"><span>HOW TO PLAY</span></h2>
     <ul>
-      <li><b>2–8 players</b> join a room with a 6-character code. No login, no install.</li>
-      <li>Every mini-game round lasts <b>under 3 minutes</b>.</li>
-      <li><b>SkyWalker</b> — tiles vanish 1 second after you step on them. Fall into a hole and you're out. <b>Last slime standing wins.</b></li>
-      <li>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrow keys, hop with <kbd>SPACE</kbd>. Phones get touch controls.</li>
+      <li>One party, <b>lots of mini-games!</b> Play together and take on a new challenge each round.</li>
+      <li><b>Win mini-games to earn points</b> and climb the party scoreboard.</li>
+      <li>After all rounds, the player with the <b>most total points wins the party!</b></li>
     </ul>
+    <p class="rules-signoff">Good Luck Have Fun!</p>
   </div>
 </div>
 
@@ -144,6 +146,7 @@ $('modal-close').onclick=()=>$('modal').classList.remove('show');
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').classList.remove('show');});
 </script>
+<script type="module">import {preparePartyUI} from "/partyUI.js";preparePartyUI();</script>
 <script src="/orientation.js"></script>
 </body>
 </html>

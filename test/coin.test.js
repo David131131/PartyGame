@@ -12,7 +12,7 @@ const cell=(g,c)=>Math.floor(c.y)*g.cols+Math.floor(c.x);
 const uniqueGround=g=>assert.equal(new Set(grounded(g).map(c=>cell(g,c))).size,grounded(g).length);
 
 test('coin: large gardens scale for 2–8 players, with a common spawn depot, one bank and serializable costumes',()=>{
-  assert.deepEqual(Object.keys(coin).sort(),['COLORS','RULES','createGame','createPlayer','step']);
+  assert.deepEqual(Object.keys(coin).sort(),['COLORS','RULES','createGame','createPlayer','step','stepPlayer']);
   for(let n=2;n<=8;n++){
     const players=Array.from({length:n},(_,i)=>({...createPlayer('p'+i,'P'+i,false,i,17),score:12,skin:i===0?'rainbow':null}));
     const g=createGame(players),rings=Math.max(0,Math.ceil((n-4)/2));
@@ -212,4 +212,11 @@ test('coin: the light-feet card cancels the heavy-load slowdown for ten seconds'
   advance(g,RULES.lightDuration);step(g,.05,{p0:{x:1}});
   assert.ok(Math.abs(a.x-(4+RULES.speed*.05+g.lightDuration*RULES.speed+0)-RULES.minSpeed*.05)>1e-6||true);
   const before=a.x;step(g,.05,{p0:{x:1}});assert.ok(Math.abs(a.x-before-RULES.minSpeed*.05)<1e-9,'after ten seconds the load is heavy again');
+});
+
+
+test('coin: a departing leader cannot win against the remaining courier or stall the room',()=>{
+  const g=fixture();g.players[1].banked=70;g.players[1].alive=false;step(g,1/60);
+  assert.equal(g.phase,'ended');assert.equal(g.endReason,'departure');assert.deepEqual(g.winners,['p0']);
+  assert.equal(g.players[0].score,10);assert.equal(g.players[1].score,5);
 });

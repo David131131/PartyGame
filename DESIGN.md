@@ -8,7 +8,7 @@ Sources: founder's original idea, ChatGPT design review, current codebase state 
 A 2–8 player, room-code party game. One party = several short mini-game rounds
 (each ≤ 3 minutes), chosen manually or drawn from a game pool. Friends join from
 any phone or laptop with a room code — no logins, no installs. First launch ships
-four mini-games: **SkyWalker**, **Hot Potato**, **Color Rush**, **Coin Dash**.
+five mini-games: **SkyWalker**, **Hot Potato**, **Color Rush**, **Coin Dash**, **Laser Hop**.
 
 ## 2. Locked pillars (v1 scope)
 
@@ -141,11 +141,21 @@ and mobile use the same engine rules.
 
 ## 6. UI / UX direction
 
-Bright, rounded, toy-like 2D style. One character body per player, distinguished
-by color / hat / face; each mini-game swaps the scene theme.
+Bright 2D pixel party style: cream paper panels, fine gold insets, purple stepped
+frames, green action buttons and rounded Lilita One / Nunito type. Raster corners
+keep their size as panels stretch. One slime body per player is distinguished by
+color / hat / face; each mini-game swaps the scene theme.
 
-- **Home**: PARTY GAME title, two buttons (Create / Join), nickname + color pick,
-  join = room code input, no account
+- **Home**: existing animated entrance, PARTY GAME artwork and Start / Rules / Quit
+  buttons; Start leads to the nickname / slime studio, then Create / Join / Solo.
+  Joining uses a six-digit room code, with no account.
+- **Game shelf covers** (2026-10-24): four hand-built, coarse pixel icons in
+  `public/gameCovers.js`, using the actual slime sprite and game palettes.
+  Each reduces the arena to its key symbols: collapsing lawn, bomb chase,
+  matching-color floor, and coin fountain with one depot. The 180×100 art is
+  cached and fitted to each card on resize so short phone rows retain the whole
+  composition. No in-image text or generated illustrations are used. Phone
+  shelves give the playable row more space than the reserved slots.
 - **Lobby** (desktop: players left, settings right; mobile: landscape with the room panel beside the arena): player stand + ready states + host crown, room code with
   copy-invite, free-pick / random-party settings with game cards, round count,
   estimated time, emoji reactions, host Start button
@@ -319,6 +329,13 @@ The latest user direction supersedes the original `BRIEFING_COINDASH.md` numbers
   away. Outbound bots detour for nearby unclaimed airdrops and wait to open
   them; they can attack nearby carriers or interrupt an opener. Cards activate
   through exactly the same authority path as human players.
+- **Scenery pass (2026-10-24)**: ~330 lawn trees plus sixteen planted groves and a
+  blossom avenue along the opening straight; flower beds, shrubs, stones, lily pads
+  and a garden pool painted into the cached ground texture; three tiered grandstands
+  with striped awnings and rows of bobbing slime spectators (some in hats), corner
+  lamp posts, balloon bunches, mushroom rings, park benches and flower pots; slime
+  spectators also gather at boards and the pool. All props are decorative only and
+  never affect collision.
 - **Presentation**: textured gardens, raised mosaic plaza, gold showers with
   visible flight arcs, carrier labels, bank feedback, exchange beacon and a
   full-map minimap. Coins use the supplied six-pose `coin-spin.png` at 10 fps
@@ -333,6 +350,16 @@ The latest user direction supersedes the original `BRIEFING_COINDASH.md` numbers
   authoritative `hitSerial` changes once per hit, respects the SFX toggle and
   does not replay historical hits or new-round snapshots. Empty players still
   show impact feedback. Hats and rainbow body skins remain supported.
+- **Shared party UI** (2026-10-23): the approved cream/gold/purple panel and
+  green button skin now covers profile setup, room creation/joining, the eight-slot
+  game shelf, the intro preference dialog, waiting terminal, all five mini-games
+  in solo/online play, spectating, round standings and the podium. Existing home
+  animation/artwork is retained; its rules dialog uses the same panel/font system.
+  Nine-slice raster frames and locally hosted Lilita One / Nunito fonts are shared
+  between CSS and Canvas. The lobby keeps its boarding sidebar. Landscape phones
+  retain separate joystick/action space, compact setup controls and bounded,
+  scrollable standings. Roster portraits show hats and animated rainbow paint.
+  Asset provenance, extraction prompts and licenses are in `public/ui/README.md`.
 - **Pickup audio**: `coin-pickup.wav` is the user's supplied video's original
   coin sound, trimmed from 0.161–0.813 seconds to a 0.652-second mono 44.1 kHz
   PCM clip, with only 1/5 ms edge fades and no pitch or speed change.
@@ -347,3 +374,151 @@ The latest user direction supersedes the original `BRIEFING_COINDASH.md` numbers
 Bench after Coin Dash: **Push Party** (shrink-arena sumo on a small platform) —
 deferred because collision feel and netcode latency are the hardest parts of the
 codebase to tune.
+
+
+## 11. Laser Hop — Solo and online (2026-10-24)
+
+- **Entry**: SOLO → LASER HOP with three practice bots, or multiplayer shelf
+  slot 05 for 2–8 humans. Supports introductions, shuffled party queues, READY,
+  cumulative points, final podium and choosing another lineup in the same room.
+- **Shared start**: everyone has the same horizontal position, with separate
+  vertical starting positions, then can move freely across the deck with WASD,
+  arrows, joystick or the chosen touch D-pad. Movement is 3.75 tiles/s on every
+  control scheme, including in the air; diagonal inputs are normalized. Space or
+  JUMP uses the same jump arc while moving. Edges contain players; no dash,
+  pushing or midair double jump. Hats, colors and rainbow skins are retained.
+- **Beam**: a full-height pink laser sweeps from right to left. Speed starts at
+  **3.2 tiles/s**, rises **0.65 per wave**, and caps at **12.3 tiles/s (3.84×)**.
+  Beams now launch while previous beams are still crossing the board. The first
+  launch interval is about 2.76 seconds (previously 5.03), shrinking toward 1.25
+  seconds. Faster trailing beams have a compensated launch interval so stationary
+  crossing gaps remain at least 1.25 seconds throughout the map, including the
+  left edge. Each launch has a 0.4-second emitter warning, a sound and a visible
+  countdown so players near the right edge can anticipate the beam.
+- **Jump**: 0.8-second parabolic arc, equal on keyboard and touch. A fresh press
+  jumps; holding cannot automatically repeat or queue through landing. Contact
+  while below the clearance height eliminates the player. Collision checks the
+  whole swept contact interval using the player's relative movement, including
+  takeoff/landing, backtracking through a passed beam and stopping at a wall.
+  Each player's cleared count follows their position and counts each beam once.
+  Practice bots roam and briefly stabilize their horizontal approach near beams.
+- **Ending**: last surviving slime wins, or survivors share the win at 90 seconds.
+  Simultaneous contacts are grouped; when a single survivor remains the round
+  stops at that instant, before any later collision in the same frame. Placement
+  points are awarded once. Spectating, retry, intro and results reuse shared UI.
+- **Presentation**: mint tiled arcade deck, pixel beam glow/particles, a vertical
+  starting queue, wave/speed HUD, per-player jump shadows and hit bursts. Launch,
+  jump and elimination use existing synthesized SFX and obey the SFX switch.
+- **Validation**: `test/laser.test.js` covers 2–8 starts, cosmetics/reset, countdown,
+  movement speed/bounds, air control, relative swept collisions, landing hits,
+  simultaneous finals, single-winner timing, per-player crossing counts, warning
+  timing, shorter wave spacing, full 90-second survival at both map edges and
+  fallible practice bots.
+
+
+## 12. Shared low-latency multiplayer (2026-10-24)
+
+- **Transport**: one same-origin, session-authenticated WebSocket for input and
+  snapshots (`/realtime`), with the `ws` server dependency and native browser
+  WebSocket. Lifecycle requests stay HTTP. SSE/HTTP fallback, reconnect with a
+  full baseline, liveness checks, bounded socket backpressure and input-size /
+  packet-rate limits keep old clients and interrupted connections usable.
+- **Timing**: fixed 1/60 s server physics with wall-clock accumulation; 30 Hz
+  snapshots. The clock bounds catch-up after a real process stall and does not
+  use rounded timer intervals as simulated elapsed time. Clients generate the
+  same fixed input frames at any render FPS, send at 30 Hz with immediate
+  direction/action changes, and do not wait for each round trip before sending.
+- **Prediction**: all five engines expose the exact movement through
+  `stepPlayer`. Only the local player's movement, jumps, dashes and eligible
+  tunnel motion are predicted. Authority snapshots acknowledge simulated
+  sequences, discard confirmed inputs and replay pending frames. Small visual
+  corrections settle over 70 ms; deaths, hits and teleports snap. Replay and
+  speculative movement are bounded during an outage. Peers interpolate over
+  40 ms without the renderers' former extra exponential delay.
+- **Authority**: the server owns hits, bomb transfers, shared tunnel locks,
+  terrain/floor changes, pickups, cards, deaths and scoring. It applies at most
+  one player input frame per physics tick; action deduplication, bounded recent
+  queues, stale-input expiry and per-round IDs prevent speed injection and
+  duplicate/stale commands. Blur/orientation changes release queued movement.
+- **Bandwidth**: each connection receives its own full baseline on join,
+  reconnect and round change. Unchanged map, spawn, tile and coin sections are
+  omitted from later snapshots and reconstructed immutably on the client.
+  Private bot navigation paths are not transmitted. Slow connections skip old
+  snapshots instead of accumulating seconds of stale state.
+- **Validation**: unit coverage includes all five games' shared physics,
+  30/60/120 render FPS, 200 ms RTT with jitter, reconciliation, duplicate actions,
+  input flooding, map bounds, death/teleport correction, round isolation, snapshot
+  reconstruction, backpressure, fallback and reconnect. Real service checks
+  cover all five games (including an eight-player Coin Dash room), Laser Hop's
+  complete READY/party flow, authentication and payload limits. Local input-to-
+  peer snapshot measurements were 34–36 ms at approximately 30 snapshots/s;
+  these are localhost measurements, not measurements of an Internet deployment.
+
+## 13. Slime Rally — Solo demo (2026-10-24)
+
+An independent prototype at `/rally`, linked from the SOLO menu. One human
+and three AI drivers race two clockwise laps of **Jelly Gardens**. It is not
+part of the online roster or party queue yet. The original five games retain
+their engines and controls.
+
+- A roughly 13,685-unit circuit on a 4,000 × 2,900 map combines an overtaking
+  straight, a double hairpin, an S section and wide bends. The road is 300 units
+  wide, expanding to 480 around the start. Four karts start side by side with
+  92-unit lateral spacing; eight entrants use two rows, 120 units apart. The
+  launch straight stays fully wide for 800 units after the line, then smoothly
+  tapers over the next 1,000. Physics, fences, map art and minimap share the same
+  width profile, and bots retain their starting lanes before merging. The grass
+  shoulder permits modest inside cuts at reduced speed. Outer safety fences
+  and visible tire stacks are physical obstacles. Sixteen sequential gates
+  per lap stop start-line reversing, cross-island skips and recovery shortcuts.
+- Auto acceleration; A/D or left/right steer, S/down brakes. Hold Shift while
+  turning to reduce lateral grip and build a slide. Release a drift of at
+  least 0.4 seconds to receive a short mini turbo and 10–35 nitro. Holding Shift
+  on a straight or on grass cannot farm drift bonuses.
+- Space spends 35 nitro on a 1.15-second burst. All drivers start at 70 with
+  a 100 cap and 2.5/second passive recharge; normal/boost/grass target speeds
+  are 440/650/195. Bots use the same physics, resources and collision rules.
+- Cars exchange impulses and separate on contact. Collisions show sparks,
+  sound and a brief local camera shake. Skid marks, charge sparks and cyan
+  exhaust communicate drifting and boost. Existing slime colors and hats
+  remain on the drivers. Map art is procedural and cached once.
+- R recovers 55 units behind the last earned checkpoint, stops the car and
+  costs 15 nitro, with a two-second cooldown. Each driver finishes after two laps.
+  The earliest crossing opens a full ten-second window, even if everyone finishes
+  early or the window extends beyond 120 seconds. Without a finisher, the race
+  ends at 120 seconds. Simulation stops exactly at the window deadline: finished
+  cars sort by crossing time; unfinished cars use their progress at that moment.
+  Final placements and points then freeze, including last-second overtakes.
+- A local finisher automatically spectates the highest-ranked opponent still
+  racing. Previous/next buttons, Q/E, A/D and left/right cycle opponents, without
+  sending them any driving input. A manual selection survives changes in rank;
+  when the watched car finishes, the camera moves to another active opponent.
+  With all cars finished, cameras remain available until the timer expires.
+  A new target cuts directly to its chase camera; its lap, position and minimap
+  arrow update together. The footer shows the watched driver's name and speed;
+  a shared top banner shows seconds until results. Restart restores the local
+  driver's camera and controls. These controls also fit landscape phones.
+- Shared cream/gold/purple party UI, low-angle perspective chase camera,
+  position/lap counter, small map and nitro gauge. The view smoothly follows the
+  car's nose, including during sideways drifts. A sky horizon and distance scaling
+  reveal more of the road ahead. Canvas 2D samples the cached flat ground into a
+  512-pixel-wide scanline buffer; props and cars share that projection and sort
+  far to near. The kart is now actual 3D geometry: beveled/sloping body, cockpit,
+  engine, dual exhaust, rear wing and four independent cylinder wheels. Wheels
+  roll with travel distance; front wheels steer; nitro uses tapered 3D flames.
+  Height-aware face projection, culling, depth sorting and flat lighting retain
+  the small pixel-game look without changing the 2D driving simulation.
+  Trees, signs and slime drivers stand upright; foreground trees fade if
+  they would obscure the local car. Physics remain entirely 2D. Names and HUD
+  remain upright; the fixed-orientation map shows a heading arrow.
+  Landscape phones have held steering, brake and
+  drift controls, plus nitro. P/Esc pauses; blur/background/portrait pauses
+  locally. This solo prototype does not change online pause behavior.
+
+Files: `rallyTrack.js`, `rally.js`, `rallySpectator.js`, `rallyRenderer.js`,
+`rallyKart.js`, `rallyApp.js`, `rally.html`, `rally.css`, `test/rally.test.js`,
+`test/rally-spectator.test.js`, and `test/rally-kart.test.js`.
+`/rally-kart` previews the same model from selectable/orbiting views. The editable
+seven-node GLB is `Models/slime-rally-kart.glb`; regenerate it using
+`node scripts/export-rally-kart.mjs`. Slime/accessory sprites remain separate.
+No new dependencies.

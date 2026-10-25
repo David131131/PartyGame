@@ -1,55 +1,94 @@
-# PartyGame — SkyWalker
+# PartyGame
 
-The first pixel-art multiplayer party-game demo. Currently ships **SkyWalker** only.
+A pixel-art party game for 2–8 players: **SkyWalker**, **Hot Potato**,
+**Color Rush**, **Coin Dash** and **Laser Hop**. Each also has SOLO practice
+with three bots. Create a room, select games, choose whether to show introductions,
+then invite friends with the six-digit room code.
 
 ## Run
 
-Requires Node.js 22 or newer. Zero npm dependencies — no install or build step.
+Node.js 22 or newer is required. The only runtime dependency is `ws`; no build
+step is needed. Install dependencies after pulling this update:
 
 ```sh
+npm ci
 npm start
 ```
 
-Open http://localhost:4173. Click **PRACTICE** to play against 3 bots, or open two browser windows, create a room, and join with the 6-character room code.
+Open http://localhost:4173/ (`/home` opens the animated main menu).
+The SOLO menu also includes **Slime Rally · Demo**, a separate racing prototype
+at `/rally` with three bots. It is not registered for multiplayer parties yet.
+The racing kart uses real low-poly 3D geometry; `/rally-kart` opens its interactive
+model preview. The editable vehicle asset is `Models/slime-rally-kart.glb`.
+For friends on the same Wi-Fi, start with `HOST=0.0.0.0 npm start` and share this
+computer's LAN address and port 4173. Everyone must use the same server.
 
-## Controls & rules
+## Controls
 
-- WASD / arrow keys to move; Space to hop (no cooldown — jump again the moment you land). Phones get an on-screen D-pad and jump button.
-- Tiles you step on vanish 1 second later; stepping on them again does not refresh the timer.
-- Fall into a hole or walk off the platform and you're out. Last walker standing wins; simultaneous falls tie.
-- After 45 s the outer ring starts collapsing; the round hard-stops at 120 s, surviving players tie.
-- Multiplayer supports 2–8 players, no bots. The host starts / restarts rounds; hosting passes to the next player when the host leaves.
-- Practice mode and multiplayer share the same rules engine. The server simulates authoritatively, broadcasts state over SSE, and receives input over HTTP.
+WASD / arrows move; Space jumps in SkyWalker, Hot Potato and Laser Hop.
+Shift dashes in Hot Potato and Coin Dash; E passes the bomb, and F enters a
+nearby tunnel when carrying it. Phones use landscape orientation with a joystick
+or the chosen D-pad, plus game-specific action buttons. Input devices share
+the same movement speed and game rules.
 
-## Play on the same Wi-Fi
+- SkyWalker: stepped tiles disappear after one second; survive up to 120 seconds.
+- Hot Potato: pass each 20-second bomb; two dashes refresh after every explosion.
+- Color Rush: reach the called color within three seconds; safe tiles shrink to
+  one by round 15. Player blocking applies only to this game.
+- Coin Dash: collect and return coins to the shared bank. Hold 1.5 seconds to
+  deposit; dash hits interrupt and spill coins. Current target: 80, or lead at
+  five minutes. Peripheral airdrops grant automatically activated cards.
+- Laser Hop: freely move and jump over accelerating, right-to-left laser sweeps.
+  Beams warn before firing, arrive closer together over time, and eliminate
+  grounded players they touch. Last survivor wins; 90-second limit.
+- Slime Rally (SOLO demo): two laps of the expanded Jelly Gardens circuit,
+  four karts side by side on a wide launch straight that gradually narrows,
+  auto acceleration,
+  A/D or left/right steering, hold Shift to drift and release for a mini turbo
+  and nitro refill. Space spends 35% nitro; S/down brakes; R recovers behind
+  the last checkpoint at a 15% nitro cost. Physical kart/tire/fence collisions,
+  slower grass shoulders and 16 sequential gates per lap. After crossing, spectate
+  other drivers with Q/E, left/right or the PREV/NEXT buttons. The first finisher
+  starts a full ten-second countdown; results use finish order followed by the
+  remaining drivers' progress at the deadline. Without a finisher, the race ends
+  at 120 seconds. Landscape phones have steering, drift, nitro and spectator
+  buttons; P/Esc pauses. No new dependencies or generated art assets.
 
-The server binds to localhost by default. To let friends on the same Wi-Fi join:
+Rooms support shuffled game lineups, between-round READY, cumulative placement
+points, a final podium and choosing another lineup in the same room. The
+waiting terminal includes free-roaming parkour and its exclusive rainbow reward.
 
-```sh
-HOST=0.0.0.0 npm start
-```
+## Multiplayer synchronization
 
-Friends open this machine's LAN IP with port `4173` and enter the room code. Everyone must connect to the same server. There is no public deployment yet; a local localhost address cannot be used for the final Handshake submission.
+The server runs fixed physics steps at 60 Hz and sends snapshots at 30 Hz.
+Frequent input uses one authenticated WebSocket connection; lifecycle actions
+remain HTTP. Local movement, jumps and dashes predict through the same movement
+functions as the server, then replay unacknowledged inputs after reconciliation.
+Remote players interpolate over a short buffer. Maps and unchanged tile/coin
+sections are reused instead of retransmitted.
 
-## Deploy (Replit)
+Hits, bomb transfers, floor changes, pickups, cards, deaths, points and winners
+remain server decisions. Sequenced input, fixed server timesteps, bounded queues
+and per-round IDs prevent duplicate actions, client speed changes and stale
+commands leaking into another game. Reconnects receive a fresh full baseline;
+SSE/HTTP compatibility remains available when WebSocket is unavailable.
 
-The game is a single zero-dependency Node server, so it deploys anywhere Node 22+ runs. Recommended path for the Handshake submission:
-
-1. Create a Replit project and upload this folder (or push it from Git).
-2. Add a `replit.nix` with `pkgs.nodejs_22` so Replit runs Node 22.
-3. Set the run command to `npm start` (Replit auto-detects `package.json`).
-4. Open the public `.replit.dev` URL, create a room, and confirm a second device can join with the code. Submit **that** URL to Handshake — never a localhost address.
-
-> Rooms and rounds live in memory, so a host that restarts or sleeps mid-game resets everything. Keep that in mind when picking a host: free tiers that suspend idle projects (Render, Glitch) only sleep when nobody is playing, since the game's traffic keeps them awake.
+For hosting behind a reverse proxy, forward WebSocket upgrades for `/realtime`
+and avoid buffering `/events` responses. Rooms are held in memory and reset
+when the server restarts. A disconnected client has a short reconnect grace
+period; refreshing the page still requires rejoining. No public deployment
+is created by these local changes.
 
 ## Verify
 
 ```sh
 npm test
+# With the local service running, also run real multiplayer checks:
+DEMO_TEST_URL=http://localhost:4173 npm test
 ```
 
-## Demo boundaries
-
-Rooms and rounds are kept in memory only and disappear on restart. Players idle for 15 seconds without a heartbeat are removed; a refresh requires rejoining, and in-progress rounds reject new players. No public matchmaking, accounts, persistence, party scoring, extra mini-games, or production release yet. Sound effects default to off. All pixel art is drawn procedurally on Canvas with no external image assets; the UI font loads from the web when online and falls back to a system font offline.
-
-This project is a local preview, not a finished deployed product.
+The live suite includes all five games, an eight-player Coin Dash room, Laser
+Hop results / READY / reconnects, legacy HTTP/SSE clients, bomb/tunnel behavior,
+rainbow reward carryover and the complete coin bank/airdrop round. Unit tests
+include 200 ms round-trip jitter simulation and frame-rate consistency.
+Detailed design and current handoff notes are in `DESIGN.md` and `HANDOFF.md`.

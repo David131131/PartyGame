@@ -1,4 +1,5 @@
 import {COLORS} from './engine.js';
+import {drawPartyPanel,partyFont} from './partyUI.js';
 const CAM_ZOOM=2;
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 /* Camera target in map pixels: follows the local player while alive, then the
@@ -236,7 +237,7 @@ export class Renderer{
     [...g.players].sort((a,b)=>a.y-b.y).forEach(p=>{
       const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[p.color!=null?p.color:idx%8];
       let pos=this.positions.get(p.id)||{x:p.x,y:p.y};
-      const blend=online?.4:1;
+      const blend=online&&!g.networkView ? .4 : 1;
       pos={x:pos.x+(p.x-pos.x)*blend,y:pos.y+(p.y-pos.y)*blend};
       this.positions.set(p.id,pos);
       const px=ox+pos.x*size,base=oy+pos.y*size;let py=base;
@@ -253,15 +254,15 @@ export class Renderer{
       py-=jumpHeight;
       const walk=p.jump>0||p.fallAt?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
       sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null,p.skin,clock);
-      c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
+      c.globalAlpha=p.alive?1:c.globalAlpha;c.font=partyFont(10*zoom);c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
-      c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48*zoom),width,15*zoom);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
+      drawPartyPanel(c,px-width/2-3*zoom,py-50*zoom,width+6*zoom,19*zoom,'panel',5*zoom);c.fillStyle=p.id===me?'#547b35':'#654073';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
       if(p.id===me){rect(c,px-3*zoom,py-28*zoom,6*zoom,3*zoom,'#d0ff95');rect(c,px-1*zoom,py-25*zoom,2*zoom,2*zoom,'#d0ff95');}c.globalAlpha=1;
     });
-    if(preview){c.textAlign='center';c.fillStyle='#ffffffeb';c.fillRect(330,578,300,28);c.fillStyle='#365d70';c.font='10px monospace';c.fillText('READY WHEN YOU ARE.  MAKE YOUR MOVE.',480,596);}
+    if(preview){c.textAlign='center';drawPartyPanel(c,322,574,316,36,'panel',9);c.fillStyle='#765087';c.font=partyFont(10);c.fillText('READY WHEN YOU ARE.  MAKE YOUR MOVE.',480,596);}
     if(g.time>=45&&g.phase==='playing'){
-      rect(c,350,15,260,27,'#734936');rect(c,352,17,256,23,'#fff0bc');
-      c.fillStyle='#713e28';c.font='bold 11px monospace';c.textAlign='center';c.fillText('⚠ OUTER TILES ARE COLLAPSING',480,32);
+      drawPartyPanel(c,342,11,276,35,'panel',9);
+      c.fillStyle='#713e28';c.font=partyFont(11);c.textAlign='center';c.fillText('⚠ OUTER TILES ARE COLLAPSING',480,32);
     }
   }
 }

@@ -33,6 +33,8 @@ export class WaitingPrediction{
     return consumed;
   }
   batch(){return this.pending.filter(frame=>frame.seq>this.queuedSeq).slice(0,24);}
+  resend(){this.queuedSeq=this.snapshot?.players.find(p=>p.id===this.id)?.ackSeq||0;}
+  release(){this.pending=[];this.queuedSeq=this.seq;this.acc=0;if(this.local)this.local.dx=this.local.dy=0;}
   queued(seq){if(Number.isSafeInteger(seq))this.queuedSeq=Math.max(this.queuedSeq,seq);}
   view(){return this.snapshot&&{...this.snapshot,players:this.snapshot.players.map(p=>p.id===this.id?this.local:p)};}
 }

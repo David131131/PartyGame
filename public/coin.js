@@ -120,36 +120,41 @@ function spill(g,victim,count){
 }
 function finish(g,reason){
   g.endReason=reason;
-  g.phase='ended';const order=[...g.players].sort((a,b)=>b.banked-a.banked),points=POINTS[g.players.length]||POINTS[8];
-  g.winners=order.filter(p=>p.banked===order[0]?.banked).map(p=>p.id);let rank=0;
-  while(rank<order.length){let end=rank+1;while(end<order.length&&order[end].banked===order[rank].banked)end++;
+  g.phase='ended';const order=[...g.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||b.banked-a.banked),points=POINTS[g.players.length]||POINTS[8];
+  g.winners=order.filter(p=>p.alive&&p.banked===order[0]?.banked).map(p=>p.id);let rank=0;
+  while(rank<order.length){let end=rank+1;while(end<order.length&&order[end].alive===order[rank].alive&&order[end].banked===order[rank].banked)end++;
     for(let i=rank;i<end;i++)order[i].score=(order[i].score||0)+(points[rank]??points.at(-1));rank=end;}
+}
+export function stepPlayer(g,p,dt,input={}){
+  const before=g.time-dt;
+  if(!p.alive)return false;
+  const frozenTime=Math.max(0,Math.min(dt,p.frozenUntil-Math.max(0,before))),moveDt=dt-frozenTime;
+  if(frozenTime>0){p.dashLeft=0;p.dashHeld=!!input.dash;}
+  if(moveDt<=EPS){p.dx=p.dy=0;return false;}
+  let dx=Number.isFinite(input.x)?clamp(input.x,-1,1):0,dy=Number.isFinite(input.y)?clamp(input.y,-1,1):0;
+  const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
+  if(length>.01&&p.dashLeft<=0){const norm=Math.hypot(dx,dy);p.moveX=dx/norm;p.moveY=dy/norm;if(dx)p.face=Math.sign(dx);}
+  if(input.dash&&!p.dashHeld&&p.dashLeft<=EPS&&g.time+EPS>=p.dashReadyAt){p.dashLeft=g.dashDuration;p.dashReadyAt=g.time+g.dashCooldown;p.dashX=p.moveX;p.dashY=p.moveY;p.dashHitIds=[];}
+  p.dashHeld=!!input.dash;
+  const dashDt=Math.min(moveDt,p.dashLeft),walkDt=moveDt-dashDt,speed=p.lightUntil>g.time?g.speed:movementSpeed(g,p.carried),oldX=p.x,oldY=p.y;
+  const dashing=p.dashLeft>0;
+  if(dashing){const blocked=moveBody(g,p,speed*p.dashX*g.dashMultiplier*dashDt,speed*p.dashY*g.dashMultiplier*dashDt,true);p.dashLeft=blocked?0:Math.max(0,p.dashLeft-moveDt);}
+  if(walkDt>0)moveBody(g,p,speed*dx*walkDt,speed*dy*walkDt);
+  p.dx=dt?(p.x-oldX)/(speed*dt):0;p.dy=dt?(p.y-oldY)/(speed*dt):0;
+  return dashing;
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ended'||!Number.isFinite(dt))return;dt=clamp(dt,0,.05);if(!dt)return;
   const before=g.time;g.time=Math.min(g.duration,g.time+dt);if(g.time<-EPS)return;
   if(g.time<EPS)g.time=0;g.phase='playing';dt=g.time-Math.max(0,before);
+  if(g.players.filter(p=>p.alive).length<=1){finish(g,'departure');return;}
   while(g.nextSpawnAt<=g.time+EPS){
     shower(g,g.nextSpawnAt);g.nextSpawnAt+=g.spawnInterval;
   }
   settle(g);
   spawnDrops(g);
   const previous=g.players.map(p=>({x:p.x,y:p.y,carried:p.carried})),dashing=new Set();
-  for(const p of g.players){
-    if(!p.alive)continue;const input=p.bot?botInput(g,p):(inputs[p.id]||{});
-    const frozenTime=Math.max(0,Math.min(dt,p.frozenUntil-Math.max(0,before))),moveDt=dt-frozenTime;
-    if(frozenTime>0){p.dashLeft=0;p.dashHeld=!!input.dash;}
-    if(moveDt<=EPS){p.dx=p.dy=0;continue;}
-    let dx=Number.isFinite(input.x)?clamp(input.x,-1,1):0,dy=Number.isFinite(input.y)?clamp(input.y,-1,1):0;
-    const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
-    if(length>.01&&p.dashLeft<=0){const norm=Math.hypot(dx,dy);p.moveX=dx/norm;p.moveY=dy/norm;if(dx)p.face=Math.sign(dx);}
-    if(input.dash&&!p.dashHeld&&p.dashLeft<=EPS&&g.time+EPS>=p.dashReadyAt){p.dashLeft=g.dashDuration;p.dashReadyAt=g.time+g.dashCooldown;p.dashX=p.moveX;p.dashY=p.moveY;p.dashHitIds=[];}
-    p.dashHeld=!!input.dash;
-    const dashDt=Math.min(moveDt,p.dashLeft),walkDt=moveDt-dashDt,speed=p.lightUntil>g.time?g.speed:movementSpeed(g,p.carried),oldX=p.x,oldY=p.y;
-    if(p.dashLeft>0){dashing.add(p.id);const blocked=moveBody(g,p,speed*p.dashX*g.dashMultiplier*dashDt,speed*p.dashY*g.dashMultiplier*dashDt,true);p.dashLeft=blocked?0:Math.max(0,p.dashLeft-moveDt);}
-    if(walkDt>0)moveBody(g,p,speed*dx*walkDt,speed*dy*walkDt);
-    p.dx=dt?(p.x-oldX)/(speed*dt):0;p.dy=dt?(p.y-oldY)/(speed*dt):0;
-  }
+  for(const p of g.players)if(stepPlayer(g,p,dt,p.bot?botInput(g,p):(inputs[p.id]||{})))dashing.add(p.id);
   for(const [i,p]of g.players.entries())if(dashing.has(p.id))for(const [j,q]of g.players.entries()){
     if(q===p||!q.alive||p.dashHitIds.includes(q.id)||contactDistance(p,q,previous[i],previous[j])>g.hitRange||!lineClear(g,p,q))continue;
     p.dashHitIds.push(q.id);const wipe=p.wipeCharges>0,count=wipe?q.carried:Math.ceil(q.carried/2);if(wipe)p.wipeCharges--;

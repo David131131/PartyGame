@@ -1,11 +1,12 @@
 import {COLORS} from './engine.js';
 import {sprite,hatImage} from './renderer.js';
 import {COURSE,WALLS} from './waitingRoom.js';
+import {drawPartyPanel,partyFont} from './partyUI.js';
 const S=30,OX=30,OY=4;
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
-const text=(c,t,x,y,size=12,color='#355451',align='center')=>{c.fillStyle=color;c.font=`bold ${size}px monospace`;c.textAlign=align;c.fillText(t,Math.round(x),Math.round(y));};
+const text=(c,t,x,y,size=12,color='#355451',align='center')=>{c.fillStyle=color;c.font=partyFont(size,size>=14);c.textAlign=align;c.fillText(t,Math.round(x),Math.round(y));};
 function sign(c,t,x,y,w,color='#fff9dc',ink='#355451'){
-  rect(c,x,y+4,w,26,'#476c6940');rect(c,x,y,w,26,'#466b65');rect(c,x+2,y+2,w-4,22,color);text(c,t,x+w/2,y+17,11,ink);
+  drawPartyPanel(c,x,y-2,w,30,'panel',8);text(c,t,x+w/2,y+17,11,ink);
 }
 function post(c,x,y){rect(c,x-4,y-15,8,22,'#537b78');rect(c,x-5,y-20,10,8,'#f6cd79');rect(c,x-7,y+5,14,4,'#355d5b');}
 function bench(c,x,y,w){
@@ -96,7 +97,7 @@ export class Renderer{
       const label=(p.id===host?'♛ ':'')+(p.id===me?'YOU':p.name.slice(0,10)),width=Math.max(35,label.length*6+12);
       rect(c,x-width/2,py-63,width,17,p.id===me?'#f4ffda':'#fffef0');text(c,label,x,py-51,10,'#456950');c.restore();
     }
-    rect(c,216,612,528,23,'#fff9e7');
+    drawPartyPanel(c,210,607,540,31,'panel',8);
     text(c,'PRACTICE LOOP  '+(self?.checkpoint??0)+'/5  ·  LAPS '+(self?.laps??0)+'  ·  '+(g.rainbowWinner?'RAINBOW CLAIMED':'ONE RAINBOW TO WIN'),480,628,11,'#66816a');
   }
 }

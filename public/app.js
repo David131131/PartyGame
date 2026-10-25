@@ -2,22 +2,30 @@ import * as skyEngine from './engine.js';
 import * as potatoEngine from './potato.js';
 import * as colorRushEngine from './colorRush.js';
 import * as coinEngine from './coin.js';
+import * as laserEngine from './laser.js';
 import {COLORS,HATS} from './engine.js';
 import {Renderer as SkyRenderer,sprite,hatImage} from './renderer.js';
 import {Renderer as PotatoRenderer} from './potatoRenderer.js';
 import {Renderer as ColorRushRenderer} from './colorRushRenderer.js';
 import {Renderer as CoinRenderer} from './coinRenderer.js';
+import {Renderer as LaserRenderer} from './laserRenderer.js';
 import {CoinFeedback} from './coinFeedback.js';
 import {CoinPickupSound} from './coinAudio.js';
+import {preparePartyUI,partyFont} from './partyUI.js';
+import {mountGameCovers} from './gameCovers.js';
 import {activeNotice} from './coinEvents.js';
 import {Renderer as WaitingRenderer} from './waitingRoomRenderer.js';
 import {WaitingPrediction} from './waitingPrediction.js';
+import {RoundPrediction} from './roundPrediction.js';
+import {RealtimeConnection} from './realtime.js';
 import {createJoystick} from './joystick.js';
 const $=id=>document.getElementById(id),canvas=$('game');
-const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH'};
-const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas)};
+const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine,laser:laserEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH',laser:'LASER HOP'};
+const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas),laser:new LaserRenderer(canvas)};
 const waitingRenderer=new WaitingRenderer(canvas),playerCard=document.querySelector('.players-card');
-const waitingPrediction=new WaitingPrediction();
+preparePartyUI();
+const waitingPrediction=new WaitingPrediction(),roundPrediction=new RoundPrediction();
+let lastInputSend=0,lastInputSignature='';
 const coinFeedback=new CoinFeedback();
 const coinPickup=new CoinPickupSound();
 let gameId='skywalker';
@@ -59,7 +67,7 @@ function stopGameBgm(){for(const a of Object.values(gameBgm)){a.pause();a.curren
 /* Winner podium: the top three slimes stand on the generated podium with a
    looping confetti burst-and-fall layer. */
 const podiumImg=new Image();podiumImg.src='/podium.webp';
-const PODIUM_SPOTS=[{x:150,y:75},{x:324,y:90},{x:553,y:103}];   // 1st/2nd/3rd step tops
+const PODIUM_SPOTS=[{x:324,y:94},{x:156,y:156},{x:488,y:214}];   // Gold center, silver left, bronze right in the supplied artwork
 const confetti=[];let lastTop3=[],confettiActive=false,lastBurstAt=0;
 function confettiBurst(){
   const cx=90+Math.random()*460,cy=24+Math.random()*46;
@@ -76,12 +84,11 @@ function drawPodium(clock){
   lastTop3.forEach((p,i)=>{
     const spot=PODIUM_SPOTS[i],sc=2.6;
     sprite(c,spot.x,spot.y-4*sc,COLORS[p.color!=null?p.color:0],sc,1,0,false,hatImage(p.hat),p.skin,clock);
-    const label=p.name.slice(0,10)+' · '+(p.score||0);
-    c.font='bold 12px monospace';c.textAlign='center';
-    c.fillStyle='#ffffffee';c.fillRect(spot.x-56,spot.y-48,112,16);
-    c.fillStyle='#315d28';c.fillText(label,spot.x,spot.y-36);
-    c.fillStyle=['#f6d55c','#d7dde3','#e3b98c'][i];c.fillRect(spot.x-17,spot.y-70,34,16);
-    c.fillStyle=['#6b4d00','#44505c','#7a4a1e'][i];c.font='bold 10px monospace';c.fillText(['1ST','2ND','3RD'][i],spot.x,spot.y-58);
+    const label=['1ST','2ND','3RD'][i]+' · '+p.name.slice(0,9)+' · '+(p.score||0);
+    c.font=partyFont(11);c.textAlign='center';
+    // Keep nameplates below the feet, leaving hats clear above each step.
+    c.fillStyle='#fff9ebee';c.fillRect(spot.x-65,spot.y+8,130,18);
+    c.fillStyle='#684077';c.fillText(label,spot.x,spot.y+21);
   });
   for(const p of confetti){
     c.globalAlpha=Math.max(0,p.life);c.fillStyle=p.color;
@@ -90,7 +97,7 @@ function drawPodium(clock){
   c.globalAlpha=1;
 }
 let currentScreen='profile',enteringRoom=false;
-let introTimer=0,practiceHoldUntil=0,mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0;
+let introTimer=0,practiceHoldUntil=0,mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0,lastLaserWave=0;
 // Slime customization: color index (0-7) and accessory id (0 = none, 1-16).
 let myColor=0,myHat=0;
 try{myColor=Number(sessionStorage.getItem('partygame-color'))||0;myHat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
@@ -99,7 +106,7 @@ const previewPlayers=()=>{
   const count=4;
   return [ENGINES[gameId].createPlayer('me',$('nickname').value||'Player 1',false,myColor,myHat),...['Mochi','Nova','Pixel','Pip','Luna','Boba','Kiwi'].slice(0,count-1).map((n,i)=>ENGINES[gameId].createPlayer('bot'+i,n,true,(myColor+1+i)%8,0))];
 };
-function resetPreview(){waitingPrediction.reset();setWaitingLayout(false);stopGameBgm();$('podium-screen').hidden=true;confettiActive=false;confetti.length=0;$('game-intro').hidden=true;clearTimeout(introTimer);game=ENGINES[gameId].createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';spectateId=null;lastHolder=0;showScreen('party');$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='Ready to jump in?';$('session-subtitle').textContent='Warm up against 3 practice bots first.';$('mode-label').textContent='CLOUD GARDEN';$('phase-label').textContent='WAITING TO START';$('message').textContent='';}
+function resetPreview(){roundPrediction.reset();waitingPrediction.reset();setWaitingLayout(false);stopGameBgm();$('podium-screen').hidden=true;confettiActive=false;confetti.length=0;$('game-intro').hidden=true;clearTimeout(introTimer);game=ENGINES[gameId].createGame(previewPlayers());game.phase='preview';game.time=0;mode='preview';lastPhase='';spectateId=null;lastHolder=0;showScreen('party');$('practice-ui').hidden=true;$('room-ui').hidden=true;$('end-screen').hidden=true;$('session-title').textContent='Ready to jump in?';$('session-subtitle').textContent='Warm up against 3 practice bots first.';$('mode-label').textContent='CLOUD GARDEN';$('phase-label').textContent='WAITING TO START';$('message').textContent='';}
 resetPreview();
 try{$('nickname').value=sessionStorage.getItem('partygame-name')||'';}catch{}
 const portrait=$('slime-preview').getContext('2d');portrait.imageSmoothingEnabled=false;
@@ -135,7 +142,7 @@ buildHatGrid();drawSlimePreview();
 function updateProfile(){const name=$('nickname').value;$('preview-name').textContent=name.trim()||'Your slime';$('name-count').textContent=name.length+' / 16';$('profile-error').textContent='';}
 function showScreen(screen){
   if(screen!=='arena')coinPickup.stop();
-  currentScreen=screen;document.body.dataset.screen=screen;clearInput();
+  currentScreen=screen;document.body.dataset.screen=screen;document.body.dataset.ui='party';clearInput();
   $('welcome-screen').hidden=screen!=='profile';$('party-screen').hidden=screen!=='party';$('arena-screen').hidden=screen!=='arena';$('host-screen').hidden=screen!=='host';
   if(screen==='party'){$('party-name').textContent=$('nickname').value;$('entry-message').textContent='';}
   const heading=$(screen==='profile'?'welcome-screen':screen==='party'?'party-screen':screen==='host'?'host-screen':'arena-screen').querySelector('h1');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}window.scrollTo(0,0);
@@ -159,11 +166,13 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';if(gameId==='coin')preparePartyUI();practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='laser'?'Laser Hop warm-up':gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='laser'?'You + 3 bots · WASD / stick: move · Space / tap: jump · Faster, closer lasers':gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
 $('solo-coin').onclick=()=>{gameId='coin';$('solo-menu').hidden=true;practice();};
+$('solo-laser').onclick=()=>{gameId='laser';$('solo-menu').hidden=true;practice();};
+$('solo-rally').onclick=()=>{if(!enteringRoom)location.assign('/rally');};
 $('solo-toggle').onclick=()=>{$('solo-menu').hidden=!$('solo-menu').hidden;};
 $('quit-practice').onclick=()=>{resetPreview();$('solo-toggle').focus();};
 async function request(action,data={}){const res=await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,token:room?.token})});let result;try{result=await res.json();}catch{throw new Error('Could not reach the server.');}if(!res.ok)throw new Error(result.error||'Request failed');return result;}
@@ -172,20 +181,32 @@ async function enterRoom(action,{intros=false}={}){
   if(enteringRoom)return;
   if(action==='create'&&!PICKABLE.some(id=>$('select-'+id)?.checked))return showMessage('Pick at least one game for your party.');
   if(action==='join'&&!/^\d{6}$/.test($('room-code').value.trim()))return showMessage('Enter the 6-digit room code.');
-  enteringRoom=true;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('host-create').disabled=$('host-back').disabled=true;for(const id of PICKABLE)$('select-'+id).disabled=true;
+  enteringRoom=true;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('solo-laser').disabled=$('host-create').disabled=$('host-back').disabled=true;for(const id of PICKABLE)$('select-'+id).disabled=true;
   try{
     const games=PICKABLE.filter(id=>$('select-'+id)?.checked);
     const result=await request(action,{name:$('nickname').value,code:$('room-code').value.trim(),color:myColor,hat:myHat,game:gameId,games,intros});room=result;gameId=room.gameId;showScreen('arena');mode='online';game=null;waitingPrediction.receive(room.lobby,room.id);lastPhase='';setWaitingLayout(true);
     $('practice-ui').hidden=true;$('room-ui').hidden=false;$('end-screen').hidden=true;$('room-number').textContent=room.code;$('session-title').textContent='Party gathering';$('session-subtitle').textContent='Open the game on the same server and enter the room code.';$('mode-label').textContent='ONLINE ROOM · '+TITLES[gameId];showMessage('');
-    connection=new EventSource('/events?token='+room.token);
-    connection.onmessage=e=>{const data=JSON.parse(e.data);Object.assign(room,data);game=data.game;if(data.gameId)gameId=data.gameId;showMessage('');if(!game&&data.lobby){waitingPrediction.receive(data.lobby,room.id);updateWaitingUI(waitingPrediction.view());}else waitingPrediction.reset();if(game&&game.phase==='countdown'){$('end-screen').hidden=true;$('podium-screen').hidden=true;confettiActive=false;$('session-title').textContent=gameId==='coin'?'Coin Dash Showdown':gameId==='potato'?'Hot Potato Showdown':'SkyWalker Showdown';}};
-    connection.onerror=()=>showMessage('Connection lost — reconnecting…');focusArena();
-  }catch(e){showMessage(e.message);}finally{enteringRoom=false;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('host-back').disabled=false;for(const id of PICKABLE)$('select-'+id).disabled=false;updateLineup();}
+    const connectedRoom=room;
+    connection=new RealtimeConnection(room.token,{
+      onSnapshot:data=>{
+        if(room!==connectedRoom)return;
+        if(room.roundId!==data.roundId){clearInput();roundPrediction.reset();waitingPrediction.reset();lastInputSend=0;}
+        Object.assign(room,data);game=data.game;if(data.gameId)gameId=data.gameId;showMessage('');
+        if(!game&&data.lobby){waitingPrediction.receive(data.lobby,room.id);roundPrediction.reset();updateWaitingUI(waitingPrediction.view());}
+        else if(game){waitingPrediction.reset();roundPrediction.receive(game,room.id,gameId,room.roundId,performance.now());}
+        if(game&&game.phase==='countdown'){$('end-screen').hidden=true;$('podium-screen').hidden=true;confettiActive=false;$('session-title').textContent=TITLES[gameId]+' Showdown';}
+      },
+      onQueued:data=>{if(room===connectedRoom&&!game&&room.roundId===data.roundId)waitingPrediction.queued(data.queuedSeq);},
+      onStatus:status=>{if(room===connectedRoom)showMessage(status==='reconnecting'?'Connection interrupted — reconnecting…':'');},
+      onExpired:()=>{if(room===connectedRoom){connection?.close();connection=null;room=null;resetPreview();showMessage('This room is no longer available. Create or join another room.');}},
+      onReconnect:()=>{if(room===connectedRoom){waitingPrediction.resend();roundPrediction.resend();lastInputSend=0;}}
+    });focusArena();
+  }catch(e){showMessage(e.message);}finally{enteringRoom=false;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('solo-laser').disabled=$('host-back').disabled=false;for(const id of PICKABLE)$('select-'+id).disabled=false;updateLineup();}
 }
-const PICKABLE=['skywalker','potato','colorrush','coin'];
+const PICKABLE=['skywalker','potato','colorrush','coin','laser'];
 function updateLineup(){
   const sel=Object.fromEntries(PICKABLE.map(id=>[id,!!$('select-'+id)?.checked]));
-  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash'};
+  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash',laser:'Laser Hop'};
   const picked=PICKABLE.filter(id=>sel[id]);
   if(picked.length)gameId=picked[0];
   $('lineup-title').textContent=picked.length?picked.map(id=>names[id]).join(' + '):'Choose your games';
@@ -202,33 +223,8 @@ $('host-create').onclick=()=>{
 };
 $('intros-yes').onclick=()=>{$('intros-modal').hidden=true;enterRoom('create',{intros:true});};
 $('intros-no').onclick=()=>{$('intros-modal').hidden=true;enterRoom('create',{intros:false});};
-const cover=$('skywalker-cover').getContext('2d');cover.imageSmoothingEnabled=false;
-cover.fillStyle='#a8dced';cover.fillRect(0,0,300,160);
-cover.fillStyle='#f8fdff';cover.fillRect(17,32,52,12);cover.fillRect(29,25,28,10);cover.fillRect(235,102,48,12);cover.fillRect(248,95,22,10);
-for(let y=0;y<3;y++)for(let x=0;x<5;x++){if(x===4&&y===0)continue;cover.fillStyle='#628c53';cover.fillRect(60+x*35,50+y*30,33,28);cover.fillStyle=(x+y)%2?'#96bd6e':'#afd187';cover.fillRect(62+x*35,52+y*30,29,24);cover.fillStyle='#d6e9b3';cover.fillRect(62+x*35,52+y*30,29,2);}
-sprite(cover,144,85,COLORS[0],3,1,-1);sprite(cover,207,111,COLORS[1],2,-1);
-const pcover=$('potato-cover').getContext('2d');pcover.imageSmoothingEnabled=false;
-pcover.fillStyle='#f6ecc8';pcover.fillRect(0,0,300,160);
-pcover.fillStyle='#ffe9a8';pcover.fillRect(17,26,52,12);pcover.fillRect(238,98,44,11);
-for(let y=0;y<3;y++)for(let x=0;x<5;x++){pcover.fillStyle='#c9a06a';pcover.fillRect(60+x*35,50+y*30,33,28);pcover.fillStyle=(x+y)%2?'#e8c58d':'#f2d6a4';pcover.fillRect(62+x*35,52+y*30,29,24);pcover.fillStyle='#fbf0d5';pcover.fillRect(62+x*35,52+y*30,29,2);}
-sprite(pcover,133,86,COLORS[2],3,-1);sprite(pcover,205,108,COLORS[4],2,1);
-pcover.fillStyle='#20242e';pcover.fillRect(141,57,13,12);pcover.fillRect(144,50,7,9);pcover.fillRect(146,42,3,9);pcover.fillStyle='#ff8f3c';pcover.fillRect(145,38,5,5);
-const crcover=$('colorrush-cover').getContext('2d');crcover.imageSmoothingEnabled=false;
-crcover.fillStyle='#f3ecff';crcover.fillRect(0,0,300,160);
-crcover.fillStyle='#ffffff';crcover.fillRect(56,22,188,26);
-crcover.fillStyle='#7a5fd0';crcover.font='bold 15px monospace';crcover.textAlign='center';crcover.fillText('MATCH THE COLOR',150,40);
-const CR_SWATCHES=['#5fd0e6','#e85f8f','#7ea8e8','#8f5fd0','#e8a05f','#c9d05f','#d05f9f','#5fd08f'];
-for(let y=0;y<3;y++)for(let x=0;x<6;x++){
-  const c=CR_SWATCHES[(y*6+x)%CR_SWATCHES.length];
-  crcover.fillStyle='#241a38';crcover.fillRect(58+x*32,56+y*32,28,28);
-  crcover.fillStyle=c;crcover.fillRect(60+x*32,58+y*32,24,24);
-  crcover.fillStyle='#ffffff55';crcover.fillRect(60+x*32,58+y*32,24,2);
-}
-sprite(crcover,118,96,COLORS[0],2.4,1,-1);sprite(crcover,196,110,COLORS[3],2,-1);
-const coinCover=$('coin-cover'),coinCoverContext=coinCover.getContext('2d');
-const coinCoverGame=coinEngine.createGame(Array.from({length:4},(_,i)=>coinEngine.createPlayer('cover'+i,'Runner '+(i+1),false,i)));
-coinCoverGame.time=0;
-coinCoverContext.save();coinCoverContext.scale(300/960,160/640);new CoinRenderer(coinCover).draw(coinCoverGame,null,0,true);coinCoverContext.restore();
+mountGameCovers([['skywalker','skywalker-cover'],['potato','potato-cover'],['colorrush','colorrush-cover'],['coin','coin-cover'],['laser','laser-cover']]);
+$('coin-cover').closest('.game-slot').querySelector('.slot-status').textContent='FIRST TO '+coinEngine.RULES.targetBank+' · 2–8 PLAYERS · 5 MIN MAX';
 $('join-form').onsubmit=e=>{e.preventDefault();enterRoom('join');};
 $('start').onclick=async()=>{try{await request('start');focusArena();}catch(e){showMessage(e.message);}};
 async function leaveRoom(){connection?.close();connection=null;try{await request('leave');}catch{}room=null;resetPreview();}
@@ -259,7 +255,13 @@ async function hostStart(){
 }
 $('back').onclick=()=>{if(mode==='online')leaveRoom();else resetPreview();};
 $('nickname').oninput=updateProfile;
-function clearInput(){keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();}
+function clearInput(){
+  keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();
+  if(mode==='online'&&room){
+    roundPrediction.release();waitingPrediction.release();connection?.release(room.roundId);
+    if(connection&&connection.socket?.readyState!==1)request('input',{type:'release',roundId:room.roundId}).catch(()=>{});
+  }
+}
 window.addEventListener('party-orientation-change',clearInput);
 window.addEventListener('resize',clearInput);
 /* Spectator view: cycle through alive players. */
@@ -290,27 +292,26 @@ function input(){
   if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
   return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
 }
-setInterval(async()=>{
-  if(mode!=='online'||!room||sendBusy)return;
-  const sendingRoom=room,lobby=!game;
-  const data=lobby?{frames:waitingPrediction.batch()}:input();
-  if(!lobby){jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;}
-  sendBusy=true;
-  try{
-    const result=await request('input',data);
-    if(room===sendingRoom&&!game)waitingPrediction.queued(result.queuedSeq);
-  }catch(e){
-    if(room!==sendingRoom)return;
-    showMessage(e.message);
-    if(e.message.includes('expired')){connection?.close();connection=null;room=null;resetPreview();showMessage(e.message);}
-  }finally{sendBusy=false;}
-},50);
+function sendOnlineInput(now,urgent=false){
+  if(mode!=='online'||!room||(!urgent&&now-lastInputSend<1000/30))return;
+  const lobby=!game,frames=lobby?waitingPrediction.batch():roundPrediction.batch();if(!frames.length)return;
+  const data={roundId:room.roundId,frames},seq=frames.at(-1).seq;
+  const mark=()=>{if(lobby)waitingPrediction.queued(seq);else roundPrediction.sent(seq);};
+  if(connection?.sendInput(data)){lastInputSend=now;mark();return;}
+  if(connection?.socket?.readyState===1||sendBusy)return;
+  const sendingRoom=room,roundId=room.roundId;sendBusy=true;lastInputSend=now;
+  request('input',data).then(result=>{
+    if(room===sendingRoom&&room.roundId===roundId&&!result.ignored)mark();
+  }).catch(e=>{if(room===sendingRoom){showMessage(e.message);if(e.message.includes('expired')){connection?.close();connection=null;room=null;resetPreview();}}})
+    .finally(()=>{sendBusy=false;});
+}
 window.addEventListener('pagehide',()=>{if(room)navigator.sendBeacon('/api/leave',new Blob([JSON.stringify({token:room.token})],{type:'application/json'}));});
 /* Short, 3-second game intros. */
 const GAME_INTRO={
   skywalker:{name:'SKYWALKER',bullets:['Tiles fall 1 second after you step on them.','Move to the next tile — never stand still.','Last slime standing wins.']},
   potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Shift dashes twice per bomb — dodge or close in.','Whoever holds it at zero is out.']},
   colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Start with 8 colors; two more join each round (18 max).','Wrong colors drop away. Survive 15 rounds.']},
+  laser:{name:'LASER HOP',bullets:['Everyone starts in one vertical line.','Move freely with WASD / arrows or the joystick.','Space or JUMP: leap over the pink lasers.','Every wave is faster. Last slime standing wins.']},
   coin:{name:'COIN DASH',bullets:['Bank 80 coins first, or lead when 5 minutes end.','Hold the depot 1.5s. Hits spill half and interrupt.','Peripheral airdrops every 30s: hold 3s, hits reset.','Cards: x2 bank, 3 wipe hits, 5s bind, 10s light feet.']}
 };
 function showGameIntro(){
@@ -338,6 +339,7 @@ function setWaitingLayout(waiting){
 function updateWaitingUI(g){
   setWaitingLayout(true);
   const self=g.players.find(p=>p.id===room.id),isHost=room.host===room.id;
+  document.body.dataset.ui='party';
   document.body.dataset.round='waiting';document.body.dataset.phase='waiting';document.body.dataset.game='waiting';document.body.dataset.self='alive';
   document.body.classList.remove('in-round');
   document.title='PartyGame · Waiting Room';
@@ -367,8 +369,26 @@ function updatePlayers(g,me,waiting=false){
   const coinRound=!waiting&&gameId==='coin',value=p=>coinRound?(p.banked||0):(p.score||0);
   const list=g.players.slice().sort((a,b)=>value(b)-value(a));$('player-count').textContent=String(list.length).padStart(2,'0');
   $('players-label').textContent=waiting?'CHECKED IN':coinRound?'BANKED COINS':'SCOREBOARD';
-  const signature=(waiting?'waiting:'+room.host:coinRound?'coin':'game')+list.map(p=>[p.id,p.name,p.alive,p.bot,p.score,p.banked,p.skin]).join('|');
-  if($('players').dataset.signature!==signature){$('players').dataset.signature=signature;$('players').replaceChildren(...list.map((p,i)=>{const row=document.createElement('div');row.className='player-row'+(p.alive===false?' dead':'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:i%8]);const avatar=document.createElement('span');avatar.className='avatar'+(p.skin==='rainbow'?' rainbow':'');const name=document.createElement('span');name.className='player-name';name.textContent=(i===0&&value(p)>0?'♛ ':'')+p.name;const tag=document.createElement('small');tag.textContent=waiting?(p.id===room.host?'HOST':p.id===me?'YOU':'HERE'):p.alive===false?'OUT':p.id===me?'YOU':p.bot?'BOT':'LIVE';const dot=document.createElement('span');dot.className='player-dot';const score=document.createElement('b');score.className='player-score';score.textContent=String(value(p));row.append(avatar,name,tag,dot,score);return row;}));}
+  const signature=(waiting?'waiting:'+room.host:coinRound?'coin':'game')+list.map(p=>[p.id,p.name,p.alive,p.bot,p.score,p.banked,p.skin,p.color,p.hat]).join('|');
+  if($('players').dataset.signature!==signature){
+    $('players').dataset.signature=signature;
+    $('players').replaceChildren(...list.map((p,i)=>{
+      const row=document.createElement('div');row.className='player-row'+(p.alive===false?' dead':'')+(p.id===me?' is-you':'');row.style.setProperty('--c',COLORS[p.color??i%8]);
+      const avatar=document.createElement('span');avatar.className='avatar'+(p.skin==='rainbow'?' rainbow':'');
+      const face=document.createElement('canvas');face.width=face.height=64;face.setAttribute('aria-hidden','true');face.dataset.player=p.id;avatar.appendChild(face);
+      const name=document.createElement('span');name.className='player-name';name.textContent=(i===0&&value(p)>0?'♛ ':'')+p.name;
+      const tag=document.createElement('small');tag.textContent=waiting?(p.id===room.host?'HOST':p.id===me?'YOU':'HERE'):p.alive===false?'OUT':p.id===me?'YOU':p.bot?'BOT':'LIVE';
+      const dot=document.createElement('span');dot.className='player-dot';
+      const score=document.createElement('b');score.className='player-score';score.textContent=String(value(p));
+      row.append(avatar,name,tag,dot,score);return row;
+    }));
+  }
+  // Repaint at the UI cadence so arriving hats and flowing rainbow paint stay visible.
+  for(const face of $('players').querySelectorAll('canvas[data-player]')){
+    const p=list.find(p=>p.id===face.dataset.player);if(!p)continue;
+    const ctx=face.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,64,64);
+    sprite(ctx,32,49,COLORS[p.color??list.indexOf(p)%8],2,1,0,false,hatImage(p.hat),p.skin,performance.now()/1000);
+  }
 }
 function updateUI(g){
   if(mode==='online'&&!game){updateWaitingUI(g);return;}
@@ -377,6 +397,7 @@ function updateUI(g){
   document.body.dataset.round=active?'active':'lobby';
   document.body.dataset.phase=g.phase;
   document.body.dataset.game=gameId;
+  document.body.dataset.ui='party';
   document.querySelector('.arena-panel').setAttribute('aria-label',TITLES[gameId]+' arena');
   document.body.dataset.self=self?.alive?'alive':'dead';
   if(!playing||!self?.alive)joystick.reset();
@@ -392,6 +413,8 @@ function updateUI(g){
   // Hot Potato: blip when the bomb changes hands (alarm if it lands on you).
   if(gameId==='potato'&&playing&&g.holder&&g.holder!==lastHolder){sfx(g.holder===me?700:520,g.holder===me?420:300,.1,g.holder===me?.05:.03);}
   lastHolder=g.holder||0;
+  if(gameId==='laser'&&playing&&g.wave!==lastLaserWave&&g.wave>0)sfx(1100,480,.15,.035,'triangle');
+  lastLaserWave=gameId==='laser'?g.wave:0;
   if(gameId==='coin'&&active&&sound&&audio)coinPickup.preload(audio).catch(()=>{});
   if(gameId==='coin'&&active)coinFeedback.update(g,me,(local,lost)=>{
     sfx(180,55,.12,local?.07:.035,'square');
@@ -401,10 +424,11 @@ function updateUI(g){
     else sfx(780,1500,.23,.045,'triangle');
   },count=>{if(!sound)return;try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();coinPickup.play(audio,.75*SFX_GAIN,count);}catch{}});else coinFeedback.reset();
   $('touch-jump').hidden=gameId==='colorrush'||gameId==='coin';
-  $('touch-jump').textContent=self?.cooldown>0?self.cooldown.toFixed(1)+'s':'JUMP ↗';
+  $('touch-jump').disabled=gameId==='laser'&&(!playing||!self?.alive||self.jump>0);
+  $('touch-jump').textContent=gameId==='laser'&&self?.jump>0?'AIRBORNE':self?.cooldown>0?self.cooldown.toFixed(1)+'s':'JUMP ↗';
   $('touch-pass').hidden=$('touch-tunnel').hidden=gameId!=='potato';
   $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin';
-  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin';
+  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser';
   if(gameId==='potato'){
     const ready=Boolean(playing&&self?.alive&&self.dashCharges>0&&self.dashLeft<=0),charges=self?.alive?(self.dashCharges||0):0,maxDash=g.dashMax;
     $('touch-dash').disabled=!ready;$('touch-dash').textContent=self?.alive?'DASH '+charges+'/'+maxDash:'DASH —';
@@ -444,7 +468,11 @@ function updateUI(g){
   const remaining=Math.max(0,Math.ceil(g.duration-Math.max(0,g.time)));$('timer').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0');$('alive').textContent=gameId==='coin'?g.players.length+' COURIERS':String(alive).padStart(2,'0')+' / '+g.players.length+' ALIVE';
   document.querySelector('.arena-coordinate').textContent=gameId==='coin'?'SECTOR 04 / THE GOLDEN MINT':'SECTOR 01 / CLOUD GARDEN';
   $('phase-label').textContent=active?(gameId==='colorrush'&&playing?'ROUND '+g.round+'/'+g.maxRounds+' · '+g.stage.toUpperCase():{countdown:'GET READY',playing:'IN PLAY',ended:'ROUND OVER'}[g.phase]):'WAITING TO START';
-  if(gameId==='colorrush'){
+  if(gameId==='laser'){
+    $('dash-status').textContent='WAVE '+Math.max(1,g.wave)+' · '+(g.speed/g.startSpeed).toFixed(2)+'×';
+    $('dash-status').classList.toggle('ready',Boolean(playing&&self?.alive&&self.jump<=0));
+    canvas.setAttribute('aria-label','Laser Hop arena — wave '+Math.max(1,g.wave)+' — speed '+(g.speed/g.startSpeed).toFixed(2)+' times — '+alive+' alive — cleared '+(self?.cleared||0)+' beams — '+(self?.alive?(self.jump>0?'airborne':'ready to jump'):'eliminated, spectating')+' — position '+self?.x.toFixed(1)+', '+self?.y.toFixed(1)+' — shared starting column; move freely with WASD, arrows or joystick; Space or JUMP to jump; pink lasers sweep from right to left');
+  }else if(gameId==='colorrush'){
     $('dash-status').textContent='R'+g.round+'/'+g.maxRounds+' · SAFE '+g.safeCount;
     $('dash-status').classList.toggle('ready',Boolean(playing&&g.stage==='cue'));
     const target=g.target===null?'Get ready':colorRushEngine.PALETTE[g.target].name;
@@ -470,6 +498,7 @@ function updateUI(g){
   if(self&&!self.alive&&wasSelfAlive){sfx(520,80,.45,.05,'sawtooth');}
   wasSelfAlive=self?self.alive:true;
   const spectatingNow=playing&&self&&!self.alive;
+  $('spectating').firstElementChild.textContent=gameId==='laser'?'LASER HIT · SPECTATING':'YOU FELL · SPECTATING';
   $('spectating').hidden=!spectatingNow;
   if(spectatingNow){
     const aliveList=g.players.filter(p=>p.alive);
@@ -505,10 +534,14 @@ function updateUI(g){
       $('round-info').textContent=final?'FINAL STANDINGS':isParty?`ROUND ${Math.min(room.queueIndex+1,room.queue.length)} / ${room.queue.length}${room.queueIndex+1<room.queue.length?' · NEXT: '+TITLES[room.queue[room.queueIndex+1]]:''}`:'ROUND COMPLETE';
       $('result-title').textContent=final?'PARTY COMPLETE!':draw?'DRAW':win?(gameId==='potato'?'YOU OUTLIVED THE BOMB!':gameId==='colorrush'?'YOU CLAIMED THE LAST TILE!':'YOU ARE THE LAST WALKER!'):'SO CLOSE — GO AGAIN';
       $('result-detail').textContent=final?('Champion: '+leader.name+' · '+(leader.score||0)+' pts'):draw?(gameId==='potato'?'The bomb took everyone — one more round to decide.':gameId==='colorrush'?(g.winners.length?'Time is up — shared survival. Play again!':'Everyone missed the color — try another round.'):'No one owns the sky — one more round to decide.'):'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+' · Survived '+Math.max(0,Math.floor(g.time))+' seconds';
+      if(gameId==='laser'&&!final){
+        $('result-title').textContent=draw?(g.winners.length?'SHARED SURVIVAL':'THE LASER GOT EVERYONE!'):win?'YOU OUTJUMPED THEM ALL!':'ONE JUMP TOO LATE!';
+        $('result-detail').textContent=(g.endReason==='time'?'90 seconds complete. ':draw?'Try a different jump timing. ':'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+'. ')+'You cleared '+(self?.cleared||0)+' '+(self?.cleared===1?'wave':'waves')+' · Final speed '+(g.speed/g.startSpeed).toFixed(2)+'×';
+      }
       if(gameId==='coin'&&!final){
         const best=g.players.find(p=>p.id===g.winners[0]);
         $('result-title').textContent=draw?'SHARED FIRST PLACE':win?'YOU BANKED THE MOST!':'THE MINT IS CLOSED!';
-        $('result-detail').textContent=(g.endReason==='target'?'80-coin goal reached! ':'5 minutes are up. ')+(draw?'Tied at '+(best?.banked||0)+' coins':(best?.name||'Winner')+' banked '+(best?.banked||0)+' coins')+' · You banked '+(self?.banked||0)+' in '+Math.floor(g.time)+' seconds.';
+        $('result-detail').textContent=(g.endReason==='departure'?'Last courier remaining. ':g.endReason==='target'?g.targetBank+'-coin goal reached! ':'5 minutes are up. ')+(draw?'Tied at '+(best?.banked||0)+' coins':(best?.name||'Winner')+' banked '+(best?.banked||0)+' coins')+' · You banked '+(self?.banked||0)+' in '+Math.floor(g.time)+' seconds.';
       }
       // Party scoreboard between rounds; medals for the top three.
       $('standings').replaceChildren(...sorted.map((p,i)=>{const medal=i<3&&(p.score||0)>0?['gold','silver','bronze'][i]:'';const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'')+(medal?' '+medal:'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar'+(p.skin==='rainbow'?' rainbow':'');if(medal){const m=document.createElement('span');m.className='st-medal';m.textContent=['1ST','2ND','3RD'][i];row.append(m);}const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));
@@ -535,13 +568,22 @@ let uiClock=0;
 function frame(now){
   const dt=Math.min((now-last)/1000,.1);last=now;
   if(mode==='practice'&&performance.now()>=practiceHoldUntil){acc+=dt;while(acc>=1/60){const i=input();ENGINES[gameId].step(game,1/60,{me:i});if(game.phase==='playing'){jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;}acc-=1/60;}}
-  if(mode==='online'&&!game&&room?.lobby){
-    const wasInAir=waitingPrediction.local?.jump>0;
-    if(waitingPrediction.advance(dt,input()))jumpQueued=false;
-    if(!wasInAir&&waitingPrediction.local?.jump>0)sfx(300,760,.16,.055);
+  if(mode==='online'&&room){
+    const controls=input(),signature=controls.x+','+controls.y,urgent=signature!==lastInputSignature||controls.jump||controls.action||controls.dash||controls.interact;
+    if(!game&&room.lobby){
+      const wasInAir=waitingPrediction.local?.jump>0;
+      if(waitingPrediction.advance(dt,controls))jumpQueued=false;
+      if(!wasInAir&&waitingPrediction.local?.jump>0)sfx(300,760,.16,.055);
+    }else if(game){
+      const wasInAir=roundPrediction.local?.jump>0;
+      if(roundPrediction.advance(dt,controls)){jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;}
+      if(!wasInAir&&roundPrediction.local?.jump>0){sfx(300,760,.16,.055);wasJumping=true;}
+    }
+    sendOnlineInput(now,urgent);lastInputSignature=signature;
   }
-  const display=game||waitingPrediction.view()||room?.lobby;
+  const display=mode==='online'&&game?roundPrediction.view(now)||game:game||waitingPrediction.view()||room?.lobby;
   if(display&&currentScreen==='arena'){
+    renderers.coin.partyUI=true;
     if(mode==='online'&&!game)waitingRenderer.draw(display,room.id,now/1000,room.host);
     else renderers[gameId].draw(display,mode==='online'?room.id:'me',now/1000,mode==='preview',mode==='online',spectateId);
   }
