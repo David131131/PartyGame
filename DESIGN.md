@@ -329,6 +329,11 @@ The latest user direction supersedes the original `BRIEFING_COINDASH.md` numbers
   away. Outbound bots detour for nearby unclaimed airdrops and wait to open
   them; they can attack nearby carriers or interrupt an opener. Cards activate
   through exactly the same authority path as human players.
+- **Arena polish (2026-10-25)**: the shared arena paints its own NITRO gauge and
+  drift-charge bar, a 3-2-1/GO countdown and hides the survival HUD; SHIFT stays
+  held for drifting (keyboard and the DRIFT touch button), the BRAKE touch button
+  maps to `action`, and the canvas backing store is restored to 960×640 when the
+  party advances to another game (rally sizes it to its widescreen view).
 - **Scenery pass (2026-10-24)**: ~330 lawn trees plus sixteen planted groves and a
   blossom avenue along the opening straight; flower beds, shrubs, stones, lily pads
   and a garden pool painted into the cached ground texture; corner lamp posts,

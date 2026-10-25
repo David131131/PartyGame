@@ -141,7 +141,7 @@ export function step(g,dt,inputs={}){
       if(p.finishTime!==null)return;
       if(p.bot){drive(g,p,slice,botInput(g,p,i));return;}
       const raw=inputs[p.id]||{};
-      drive(g,p,slice,{steer:raw.steer??raw.x??0,brake:raw.brake??(Number(raw.y)<0),drift:raw.drift??raw.dash===true,nitro:raw.nitro??raw.jump===true,recover:raw.recover===true});
+      drive(g,p,slice,{steer:raw.steer??raw.x??0,brake:raw.brake??(Number(raw.y)<0||raw.action===true),drift:raw.drift??raw.dash===true,nitro:raw.nitro??raw.jump===true,recover:raw.recover===true});
     });
     resolveCollisions(g);
     for(const p of g.players)if(p.finishTime===null){p.speed=Math.hypot(p.vx,p.vy);progress(g,p,from,slice);}

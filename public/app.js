@@ -99,7 +99,7 @@ function drawPodium(clock){
   c.globalAlpha=1;
 }
 let currentScreen='profile',enteringRoom=false;
-let introTimer=0,practiceHoldUntil=0,mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0,lastLaserWave=0;
+let introTimer=0,practiceHoldUntil=0,brakeHeld=false,driftHeld=false,mode='preview',game,room=null,connection=null,keys=new Set(),last=performance.now(),acc=0,sendBusy=false,jumpQueued=false,passQueued=false,dashQueued=false,interactQueued=false,lastPhase='',lastAlive=4,sound=true,audio,spectateId=null,wasJumping=false,lastStepAt=0,stepParity=0,lastCount=0,lastColorBeat='',wasSelfAlive=true,lastHolder=0,lastLaserWave=0;
 // Slime customization: color index (0-7) and accessory id (0 = none, 1-16).
 let myColor=0,myHat=0;
 try{myColor=Number(sessionStorage.getItem('partygame-color'))||0;myHat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
@@ -280,19 +280,24 @@ const playKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','A
 window.addEventListener('keydown',e=>{if(document.body.classList.contains('portrait-blocked')||currentScreen!=='arena'||e.target instanceof HTMLInputElement||e.target instanceof HTMLButtonElement)return;
   const me=mode==='online'?room?.id:'me',self=game?.players.find(p=>p.id===me);
   if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&game&&self&&!self.alive&&game.phase==='playing'){e.preventDefault();spectateCycle(e.code==='ArrowLeft'?-1:1);return;}
-  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if(e.code==='KeyF'&&!e.repeat)interactQueued=true;}});
+  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if(e.code==='KeyF'&&!e.repeat)interactQueued=true;}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 $('touch-jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpQueued=true;});
-$('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();passQueued=true;});
-$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled)dashQueued=true;});
+const holdEnd=(el,flag)=>{const off=()=>{flag(false);};el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);};
+$('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();passQueued=true;brakeHeld=true;});
+$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled){dashQueued=true;driftHeld=true;}});
+holdEnd($('touch-pass'),v=>{brakeHeld=v;});
+holdEnd($('touch-dash'),v=>{driftHeld=v;});
 $('touch-tunnel').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled)interactQueued=true;});
 function input(){
   const stick=joystick.read();
   // Choose one movement source; never add touch and keyboard velocities.
-  const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally';
-  if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
-  if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
-  return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
+  const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally',rally=gameId==='rally';
+  const dashFrame=rally?(keys.has('ShiftLeft')||keys.has('ShiftRight')||driftHeld||dashQueued):(canDash&&dashQueued);
+  const actionFrame=rally?(brakeHeld||passQueued):passQueued;
+  if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
+  if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
+  return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
 }
 function sendOnlineInput(now,urgent=false){
   if(mode!=='online'||!room||(!urgent&&now-lastInputSend<1000/30))return;
@@ -397,6 +402,8 @@ function updateUI(g){
   if(mode==='online'&&!game){updateWaitingUI(g);return;}
   setWaitingLayout(false);
   const active=mode==='practice'||(mode==='online'&&game),playing=active&&g.phase==='playing',me=mode==='online'?room.id:'me',self=g.players.find(p=>p.id===me),alive=g.players.filter(p=>p.alive).length;
+  const modeText=TITLES[gameId]+(mode==='online'?' · ONLINE':' · SOLO');
+  if(active&&$('mode-label').textContent!==modeText)$('mode-label').textContent=modeText;
   document.body.dataset.round=active?'active':'lobby';
   document.body.dataset.phase=g.phase;
   document.body.dataset.game=gameId;
@@ -604,7 +611,12 @@ function frame(now){
   if(display&&currentScreen==='arena'){
     renderers.coin.partyUI=true;
     if(mode==='online'&&!game)waitingRenderer.draw(display,room.id,now/1000,room.host);
-    else renderers[gameId].draw(display,mode==='online'?room.id:'me',now/1000,mode==='preview',mode==='online',spectateId);
+    else{
+      // Slime Rally sizes the backing store to its widescreen view; every other
+      // renderer draws in the fixed 960x640 space, so restore it when switching.
+      if(gameId!=='rally'&&(canvas.width!==960||canvas.height!==640)){canvas.width=960;canvas.height=640;}
+      renderers[gameId].draw(display,mode==='online'?room.id:'me',now/1000,mode==='preview',mode==='online',spectateId);
+    }
   }
   // Confetti: bursts every ~1.6s, particles explode outward then drift down.
   if(confettiActive){

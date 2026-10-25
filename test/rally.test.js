@@ -233,3 +233,20 @@ test('Rally accepts online party frames and leaves its start gate once asked',()
   assert.ok(b.speed>RULES.grassSpeed,'a drift frame still accelerates');
   assert.ok(Math.abs(c.speed-a.speed)>1,'native steer field still works alongside party frames');
 });
+
+test('Rally maps the touch BRAKE button (action) and treats held frames as drift',()=>{
+  const drive=(g,ticks,frame)=>{for(let i=0;i<ticks;i++)step(g,1/30,{a:frame});};
+  // Drift: hold a dash frame while turning at speed.
+  const driftGame=createGame([createPlayer('a','A'),createPlayer('b','B')]);
+  start(driftGame);drive(driftGame,100,{x:0});
+  const a=driftGame.players[0];let drifted=false;
+  for(let i=0;i<25;i++){drive(driftGame,1,{x:-.6,dash:true});if(a.drifting)drifted=true;}
+  assert.ok(drifted,'held dash keeps the drift state');
+  // Brake: straight-line speed must fall quickly when action=true arrives.
+  const brakeGame=createGame([createPlayer('a','A'),createPlayer('b','B')]);
+  start(brakeGame);drive(brakeGame,100,{x:0});
+  const b=brakeGame.players[0];drive(brakeGame,45,{x:0});
+  const peak=b.speed;
+  drive(brakeGame,25,{x:0,action:true});
+  assert.ok(b.speed<peak*.75,'action=true brakes the kart ('+peak.toFixed(0)+' -> '+b.speed.toFixed(0)+')');
+});

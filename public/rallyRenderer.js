@@ -375,6 +375,28 @@ export class Renderer{
       drawPartyPanel(c,16,128,150,128,'panel',11);
       list.forEach((p,i)=>{rect(c,29,146+i*27,8,8,COLORS[p.color??i]);text(c,(i+1)+'. '+(p.id===me?'YOU':p.name.slice(0,9)),46,155+i*27,15,p.id===self.id?'#536e38':'#8a718c','left');});
     }
+    // Shared-arena extras: the solo page owns DOM nitro/countdown widgets, the
+    // party canvas does not, so paint both here.
+    const arena=typeof previewOrFollow!=='string';
+    if(arena){
+      if(g.phase!=='ready'){
+        const barW=Math.round(Math.min(230,w*.22)),barH=14,bx=24,by=h-70,boost=self.boostLeft>0,charge=Math.min(1,(self.driftCharge||0)/.4);
+        drawPartyPanel(c,bx-10,by-30,barW+22,54,'panel',8);
+        rect(c,bx+2,by-16,12,20,'#8fd3ef');rect(c,bx+4,by-20,8,5,'#6bb6d8');rect(c,bx+5,by-12,6,10,'#eafbff');
+        text(c,'NITRO',bx+21,by-8,13,'#5c4769','left');
+        rect(c,bx+21,by+1,barW,barH,'#ded0bd');rect(c,bx+22,by+2,Math.round((barW-2)*Math.max(0,Math.min(1,self.nitro/100))),barH-2,boost?'#79c8e8':'#b48ed6');
+        if(self.drifting){
+          rect(c,bx+21,by+17,barW,6,'#ded0bd');rect(c,bx+22,by+18,Math.round((barW-2)*charge),4,'#f2c46b');
+          text(c,'DRIFT',bx+21+barW,by+13,12,'#a97b2f','right');
+        }
+      }
+      if(g.phase==='countdown'){
+        const value=String(Math.max(1,Math.ceil(-g.time)));
+        c.font=partyFont(110,true);c.textAlign='center';c.lineWidth=9;c.strokeStyle='#fff4d5';c.strokeText(value,w/2,h*.45);c.fillStyle='#74478c';c.fillText(value,w/2,h*.45);
+      }else if(g.phase==='playing'&&g.time<.7){
+        c.font=partyFont(110,true);c.textAlign='center';c.lineWidth=9;c.strokeStyle='#fff4d5';c.strokeText('GO!',w/2,h*.45);c.fillStyle='#74478c';c.fillText('GO!',w/2,h*.45);
+      }
+    }
     const near=nearestRoad(self.x,self.y),wrong=self.speed>100&&Math.abs(angleDelta(self.angle,Math.atan2(near.ty,near.tx)))>2.1;
     const notice=self.finishTime!==null?'ALL CARS FINISHED · RESULTS SOON':wrong?'WRONG WAY · TURN AROUND':self.offroad?'GRASS SLOWS YOU DOWN':self.boostLeft>0?'NITRO!':self.drifting?(self.driftCharge>=.4?'RELEASE SHIFT FOR MINI TURBO':'HOLD YOUR DRIFT'):g.time-self.driftAwardAt<1.2?'DRIFT BONUS +'+Math.round(self.driftAward)+' NITRO':null;
     if(notice&&g.phase==='playing'){
