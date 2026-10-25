@@ -456,10 +456,14 @@ codebase to tune.
 
 ## 13. Slime Rally — Solo demo (2026-10-24)
 
-An independent prototype at `/rally`, linked from the SOLO menu. One human
-and three AI drivers race two clockwise laps of **Jelly Gardens**. It is not
-part of the online roster or party queue yet. The original five games retain
-their engines and controls.
+An independent prototype at `/rally`, linked from the SOLO menu, plus a full
+online mode in the party rooms (game id `rally`): two clockwise laps of **Jelly
+Gardens** with 2–8 drivers. Solo runs one human and three AI drivers on the
+dedicated page; online uses the shared arena canvas, room queue, ready gate,
+spectator camera and party scoring (shared 10/8/6/… place points). The engine
+exposes `needsStart()`/`start()` so the party server releases the race after the
+five-second intro hold, and its `step()` accepts both native frames
+(`steer/brake/drift/nitro`) and party frames (`x/y/jump/dash`).
 
 - A roughly 13,685-unit circuit on a 4,000 × 2,900 map combines an overtaking
   straight, a double hairpin, an S section and wide bends. The road is 300 units
@@ -498,6 +502,10 @@ their engines and controls.
   arrow update together. The footer shows the watched driver's name and speed;
   a shared top banner shows seconds until results. Restart restores the local
   driver's camera and controls. These controls also fit landscape phones.
+- A START RACE button is followed by three pixel start lights and a 3/2/1/GO panel.
+  A SPACE keycap explains nitro at the start; after GO it moves above the road
+  and disappears on the first boost or after six seconds. Pause hides the cue,
+  and restart resets it. The same compact layout fits landscape phones.
 - Shared cream/gold/purple party UI, low-angle perspective chase camera,
   position/lap counter, small map and nitro gauge. The view smoothly follows the
   car's nose, including during sideways drifts. A sky horizon and distance scaling

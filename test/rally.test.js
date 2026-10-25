@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,TRACK,RULES} from '../public/rally.js';
+import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,needsStart,TRACK,RULES} from '../public/rally.js';
 import {pointAt,nearestRoad,arcDelta,roadWidthAt} from '../public/rallyTrack.js';
+import {POINTS} from '../public/engine.js';
 import {followCamera,perspectiveView,projectPoint} from '../public/rallyRenderer.js';
 const race=(count=1)=>{const g=createGame(Array.from({length:count},(_,i)=>createPlayer('p'+i,'Racer '+i,false,i)));g.phase='playing';g.time=0;return g;};
 function place(p,s,lane=0,speed=0){const at=pointAt(s);Object.assign(p,{x:at.x-at.ty*lane,y:at.y+at.tx*lane,angle:at.angle,roadS:at.s,progress:s,speed,vx:at.tx*speed,vy:at.ty*speed});}
@@ -113,7 +114,7 @@ test('Four- and eight-kart packs complete both laps through every gate in finish
     assert.equal(g.phase,'ended');assert.equal(g.endReason,'finish');assert.ok(g.time<90);
     const list=standings(g);assert.deepEqual(g.winners,[list[0].id]);
     for(const p of list){assert.equal(p.checkpoint,32);assert.ok(p.finishTime>45&&p.finishTime<90);assert.ok(Number.isFinite(p.nitro));assert.ok(p.bestLap>20);}
-    assert.deepEqual(list.map(p=>p.score),[10,7,5,3,2,1,0,0].slice(0,count));
+    assert.deepEqual(list.map(p=>p.score),POINTS[count]);
     const snapshot=JSON.stringify(g);step(g,.1);assert.equal(JSON.stringify(g),snapshot);
   }
 });
@@ -154,7 +155,7 @@ test('Settlement takes the final order exactly at the deadline, including a last
   assert.ok(fast.x-startX<34,'no movement can happen beyond the remaining 0.05 seconds');
   assert.deepEqual(standings(g).map(p=>p.id),['p0','p3','p1','p2']);
   assert.deepEqual(standings(g).map(p=>p.place),[1,2,3,4]);
-  assert.deepEqual(standings(g).map(p=>p.score),[10,7,5,3]);
+  assert.deepEqual(standings(g).map(p=>p.score),POINTS[4]);
   const snapshot=JSON.stringify(g);step(g,.1);assert.equal(JSON.stringify(g),snapshot);
 });
 test('A leader crossing near the time limit still grants the full finish window',()=>{
@@ -214,4 +215,21 @@ test('Low rally camera clips objects behind the camera instead of drawing invert
   assert.equal(projectPoint(view,view.x-300,view.y),null);
   assert.equal(projectPoint(view,view.x+view.near,view.y),null);
   assert.ok(Number.isFinite(projectPoint(view,view.x+view.near+1,view.y).scale));
+});
+
+test('Rally accepts online party frames and leaves its start gate once asked',()=>{
+  const g=createGame([createPlayer('a','A'),createPlayer('b','B'),createPlayer('c','C')]);
+  assert.equal(g.phase,'ready');assert.equal(needsStart(g),true);
+  start(g);assert.equal(g.phase,'countdown');assert.equal(needsStart(g),false);
+  // countdown must run through the shared tick loop before driving counts
+  for(let i=0;i<100;i++)step(g,1/30,{});
+  assert.equal(g.phase,'playing');
+  const a=g.players[0],b=g.players[1],c=g.players[2];
+  const frames={a:{x:1,jump:true},b:{x:-0.7,y:0,dash:true},c:{steer:-1,brake:false,drift:false,nitro:false}};
+  for(let i=0;i<30;i++)step(g,1/30,frames);
+  assert.ok(a.speed>RULES.speed*.8,'x=1 steers and auto-accelerates');
+  assert.ok(a.nitro<70,'jump maps to nitro');
+  assert.ok(b.drifting||b.driftCharge>0,'dash maps to drift');
+  assert.ok(b.speed>RULES.grassSpeed,'a drift frame still accelerates');
+  assert.ok(Math.abs(c.speed-a.speed)>1,'native steer field still works alongside party frames');
 });

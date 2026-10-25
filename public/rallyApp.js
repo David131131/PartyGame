@@ -10,7 +10,7 @@ try{name=sessionStorage.getItem('partygame-name')||name;color=Number(sessionStor
 color=Math.max(0,Math.min(7,color));if(!HATS.includes(hat))hat=0;
 const roster=()=>[createPlayer('me',name,false,color,hat),...['Mochi','Nova','Pixel'].map((n,i)=>createPlayer('bot'+i,n,true,(color+i+1)%8))];
 let game=createGame(roster()),paused=false,sound=true,audio,last=performance.now(),acc=0,uiClock=0,lastCount=0,lastHit=0,wasBoost=false,lastAward=-1;
-let watching=false,spectatorId=null;
+let watching=false,spectatorId=null,launchBoostUsed=false;
 const keys=new Set(),touch=new Map();
 const format=t=>{t=Math.max(0,t);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');};
 function clear(){keys.clear();touch.clear();for(const b of document.querySelectorAll('.held'))b.classList.remove('held');}
@@ -19,7 +19,7 @@ function tone(from,to,duration=.1,gain=.035,type='triangle'){
   try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+duration);v.gain.setValueAtTime(gain,t);v.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+duration+.02);}catch{}
 }
 function focus(){canvas.focus({preventScroll:true});}
-function begin(){game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;wasBoost=false;lastAward=-1;watching=false;spectatorId=null;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
+function begin(){game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;wasBoost=false;lastAward=-1;watching=false;spectatorId=null;launchBoostUsed=false;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
 function syncSpectator(){
   const view=spectatorView(game,'me',spectatorId);
   if(view.active!==watching){watching=view.active;clear();if(watching){tone(750,1300,.2,.04);focus();}}
@@ -80,6 +80,18 @@ function results(){
 }
 function update(){
   const p=game.players[0],playing=game.phase==='playing',list=standings(game),place=list.findIndex(p=>p.id==='me')+1,view=syncSpectator(),target=view.target;
+  if(playing&&p.boostLeft>0)launchBoostUsed=true;
+  const counting=game.phase==='countdown',go=playing&&game.time<.8;
+  const launchHint=counting||playing&&game.time<6&&!launchBoostUsed&&game.firstFinishAt===null&&!view.active;
+  $('start-cue').hidden=paused||!counting&&!go&&!launchHint;
+  $('start-cue').classList.toggle('is-hint-only',!counting&&!go);
+  $('start-signal').hidden=!counting&&!go;$('launch-hint').hidden=!launchHint;
+  const count=counting?Math.max(1,Math.ceil(-game.time)):0,label=counting?'GET READY':"LET’S RACE!",value=counting?String(count):'GO!';
+  if($('start-number').textContent!==value)$('start-number').textContent=value;
+  if($('start-label').textContent!==label)$('start-label').textContent=label;
+  $('start-signal').classList.toggle('is-go',go);
+  document.querySelectorAll('.start-lights i').forEach((light,index)=>{light.dataset.active=String(go||index<4-count);});
+  $('launch-instruction').textContent=counting?'BOOST WHEN IT SAYS GO!':'PRESS TO BOOST!';
   $('spectator-controls').hidden=!view.active;document.querySelector('.rally-bottom').classList.toggle('is-spectating',view.active);
   if($('spectator-name').textContent!==target.name)$('spectator-name').textContent=target.name;
   $('spectator-status').textContent=target.finishTime!==null?'FINISHED · '+format(target.finishTime):'POS '+(list.indexOf(target)+1)+' / '+game.players.length+' · LAP '+target.lap+' / '+game.laps+' · '+Math.round(target.speed*.24)+' KM/H';

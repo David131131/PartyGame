@@ -15,6 +15,14 @@
     <section class="rally-stage" aria-label="Slime Rally race">
       <canvas id="rally" width="1280" height="720" tabindex="0" aria-label="Jelly Gardens race circuit"></canvas>
       <div id="finish-window" class="finish-window panel" role="timer" aria-label="Time until race results" hidden><span>CHECKERED FLAG</span><strong id="finish-countdown">10.0s</strong><span>TO RESULTS</span></div>
+      <div id="start-cue" class="start-cue" hidden>
+        <section id="start-signal" class="start-signal panel" role="status" aria-live="polite" aria-atomic="true">
+          <span id="start-label">GET READY</span>
+          <div class="start-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <strong id="start-number">3</strong>
+        </section>
+        <div id="launch-hint" class="launch-hint panel"><kbd>SPACE</kbd><span id="launch-instruction">BOOST WHEN IT SAYS GO!</span></div>
+      </div>
       <div id="race-overlay" class="rally-overlay">
         <section class="rally-card panel" aria-labelledby="card-title">
           <span class="rally-eyebrow" id="card-eyebrow">A LITTLE JELLY. A LOT OF HORSEPOWER.</span>
@@ -22,9 +30,9 @@
           <p id="card-description">Two laps through Jelly Gardens.<br>Three rivals. One checkered flag.</p>
           <div id="race-guide" class="race-guide"><div><b>A / D · ← / →</b><span>Steer · auto accelerate</span></div><div><b>HOLD SHIFT</b><span>Drift · release for a mini turbo</span></div><div><b>SPACE</b><span>Nitro boost · refill by drifting</span></div><div><b>S / ↓ · R</b><span>Brake · recover to last checkpoint</span></div></div>
           <ol id="results" class="rally-results" hidden></ol>
-          <button id="race-action" class="rally-button primary">START YOUR ENGINES ↗</button>
+          <button id="race-action" class="rally-button primary">START RACE · 3 2 1 ↗</button>
           <button id="restart" class="rally-link" hidden>RESTART RACE</button>
-          <span id="card-note" class="rally-note">Bump, slide and find your racing line.</span>
+          <span id="card-note" class="rally-note">3, 2, 1… Press SPACE for a nitro boost!</span>
         </section>
       </div>
     </section>

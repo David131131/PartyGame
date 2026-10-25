@@ -317,7 +317,10 @@ export class Renderer{
     }
     c.restore();
   }
-  draw(g,me,clock,following=me){
+  draw(g,me,clock,previewOrFollow=me,online=false,followId=null){
+    // Solo passes a spectator id as the fourth argument; the party arena passes
+    // (preview, online, followId), so both call styles stay supported.
+    const following=followId||(typeof previewOrFollow==='string'?previewOrFollow:me);
     const c=this.c,box=this.canvas.getBoundingClientRect(),w=1280,h=Math.max(300,Math.round(w*box.height/Math.max(1,box.width)));
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
     c.imageSmoothingEnabled=false;this.scenery??=buildScenery();
@@ -376,10 +379,6 @@ export class Renderer{
     const notice=self.finishTime!==null?'ALL CARS FINISHED · RESULTS SOON':wrong?'WRONG WAY · TURN AROUND':self.offroad?'GRASS SLOWS YOU DOWN':self.boostLeft>0?'NITRO!':self.drifting?(self.driftCharge>=.4?'RELEASE SHIFT FOR MINI TURBO':'HOLD YOUR DRIFT'):g.time-self.driftAwardAt<1.2?'DRIFT BONUS +'+Math.round(self.driftAward)+' NITRO':null;
     if(notice&&g.phase==='playing'){
       const width=notice.length*9+35;drawPartyPanel(c,w/2-width/2,h-48,width,33,'panel',8);text(c,notice,w/2,h-26,16,self.boostLeft>0?'#6c60ad':'#805e83');
-    }
-    if(g.phase==='countdown'||g.phase==='playing'&&g.time<.7){
-      const value=g.phase==='countdown'?String(Math.max(1,Math.ceil(-g.time))):'GO!';
-      c.font=partyFont(110,true);c.textAlign='center';c.lineWidth=9;c.strokeStyle='#fff4d5';c.strokeText(value,w/2,h/2+32);c.fillStyle='#74478c';c.fillText(value,w/2,h/2+32);
     }
   }
 }

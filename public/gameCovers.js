@@ -9,7 +9,8 @@ const THEMES={
   potato:{bg:'#efd3b2',fleck:'#f7dfbd'},
   colorrush:{bg:'#d8d1ed',fleck:'#e6dff3'},
   coin:{bg:'#c5dfcb',fleck:'#d9ead5'},
-  laser:{bg:'#d5e8ce',fleck:'#e8f3df'}
+  laser:{bg:'#d5e8ce',fleck:'#e8f3df'},
+  rally:{bg:'#bfe0ec',fleck:'#d8eef4'}
 };
 const cache=new Map();
 const r=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -122,7 +123,26 @@ function laserhop(c){
   shadow(c,56,85,18);sprite(c,56,78,COLORS[1],1,1,1);
   glint(c,121,24,'#fff0b5');r(c,109,61,3,3,'#ffd77b');r(c,131,76,2,3,'#ffd77b');
 }
-const SCENES={skywalker,potato,colorrush,coin:coindash,laser:laserhop};
+function rally(c){
+  // Jelly Gardens straight: grass, a wide road with a checkered line, a kart
+  // with its slime driver and a couple of roadside trees.
+  r(c,0,66,180,34,'#9ec77f');
+  r(c,0,78,180,3,'#8ab56e');
+  r(c,20,96,36,10,'#c9a17a');r(c,24,96,14,10,'#5d4a63');
+  r(c,34,74,190,40,'#c9b8a3');r(c,34,80,190,4,'#e5d6bd');
+  for(let col=0;col<10;col++)r(c,92+col*8,86,8,6,col%2?'#5d4a63':'#fff6da');
+  for(let col=0;col<10;col++)r(c,92+col*8,92,8,6,col%2?'#fff6da':'#5d4a63');
+  // kart body in slime purple with a driver
+  r(c,52,58,52,22,'#6d4b7c');r(c,58,62,40,14,'#8f679e');r(c,62,66,30,8,'#b98cc8');
+  r(c,52,74,10,10,'#3f3546');r(c,92,74,10,10,'#3f3546');r(c,55,77,4,4,'#c9c0cf');r(c,95,77,4,4,'#c9c0cf');
+  r(c,86,50,16,10,'#8a6a58');r(c,88,52,12,6,'#e2c6a2');
+  shadow(c,78,84,34);sprite(c,78,44,COLORS[0],1.7,1,-1);
+  // trees + a flag on the right
+  r(c,150,60,6,22,'#8a6a58');r(c,138,36,30,26,'#5f8f5b');r(c,142,30,20,22,'#7fb56f');r(c,146,34,10,8,'#b6d992');
+  r(c,128,50,2,34,'#8a7a8e');r(c,128,50,20,12,'#f2b8c8');r(c,130,52,16,4,'#fff3da');
+  glint(c,60,30,'#fff2b1');
+}
+const SCENES={skywalker,potato,colorrush,coin:coindash,laser:laserhop,rally};
 function iconFor(id){
   if(cache.has(id))return cache.get(id);
   const image=document.createElement('canvas');image.width=W;image.height=H;

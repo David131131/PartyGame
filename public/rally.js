@@ -1,4 +1,4 @@
-import {createPlayer as basePlayer,COLORS} from './engine.js';
+import {createPlayer as basePlayer,COLORS,POINTS} from './engine.js';
 import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot} from './rallyTrack.js';
 export {TRACK,COLORS};
 export const RULES=Object.freeze({laps:2,duration:120,countdown:3,speed:440,acceleration:245,
@@ -24,6 +24,8 @@ export function standings(g){return [...g.players].sort((a,b)=>{
 });}
 export function finishRemaining(g){return g.firstFinishAt===null?null:Math.max(0,g.firstFinishAt+g.finishGrace-g.time);}
 export function start(g){if(g.phase==='ready')g.phase='countdown';}
+// Party rooms call this after the intro hold; solo calls start() from its button.
+export function needsStart(g){return g.phase==='ready';}
 function impact(g,p,strength){if(strength>45&&g.time-p.hitAt>.32){p.hitAt=g.time;p.hitSerial++;p.hitStrength=Math.min(1,strength/400);}}
 function wall(g,p,nx,ny,depth){
   p.x+=nx*depth;p.y+=ny*depth;
@@ -122,7 +124,7 @@ function progress(g,p,from,dt){
 }
 function finish(g,reason){
   g.phase='ended';g.endReason=reason;const ranked=standings(g);g.winners=[ranked[0].id];
-  ranked.forEach((p,i)=>{p.place=i+1;p.score=[10,7,5,3,2,1,0,0][i]??0;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;});
+  ranked.forEach((p,i)=>{p.place=i+1;p.score=(POINTS[g.players.length]||POINTS[8])[i]??0;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;});
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ready'||g.phase==='ended')return;
@@ -135,7 +137,12 @@ export function step(g,dt,inputs={}){
     const slice=Math.min(left,1/120,deadline-g.time);left-=slice;
     if(g.phase==='countdown'){g.time+=slice;if(g.time>=0){g.time=0;g.phase='playing';}continue;}
     const from=g.time;g.time+=slice;
-    g.players.forEach((p,i)=>{if(p.finishTime===null)drive(g,p,slice,p.bot?botInput(g,p,i):inputs[p.id]||{});});
+    g.players.forEach((p,i)=>{
+      if(p.finishTime!==null)return;
+      if(p.bot){drive(g,p,slice,botInput(g,p,i));return;}
+      const raw=inputs[p.id]||{};
+      drive(g,p,slice,{steer:raw.steer??raw.x??0,brake:raw.brake??(Number(raw.y)<0),drift:raw.drift??raw.dash===true,nitro:raw.nitro??raw.jump===true,recover:raw.recover===true});
+    });
     resolveCollisions(g);
     for(const p of g.players)if(p.finishTime===null){p.speed=Math.hypot(p.vx,p.vy);progress(g,p,from,slice);}
     const endAt=g.firstFinishAt===null?g.duration:g.firstFinishAt+g.finishGrace;

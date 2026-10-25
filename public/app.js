@@ -3,12 +3,14 @@ import * as potatoEngine from './potato.js';
 import * as colorRushEngine from './colorRush.js';
 import * as coinEngine from './coin.js';
 import * as laserEngine from './laser.js';
+import * as rallyEngine from './rally.js';
 import {COLORS,HATS} from './engine.js';
 import {Renderer as SkyRenderer,sprite,hatImage} from './renderer.js';
 import {Renderer as PotatoRenderer} from './potatoRenderer.js';
 import {Renderer as ColorRushRenderer} from './colorRushRenderer.js';
 import {Renderer as CoinRenderer} from './coinRenderer.js';
 import {Renderer as LaserRenderer} from './laserRenderer.js';
+import {Renderer as RallyRenderer} from './rallyRenderer.js';
 import {CoinFeedback} from './coinFeedback.js';
 import {CoinPickupSound} from './coinAudio.js';
 import {preparePartyUI,partyFont} from './partyUI.js';
@@ -20,8 +22,8 @@ import {RoundPrediction} from './roundPrediction.js';
 import {RealtimeConnection} from './realtime.js';
 import {createJoystick} from './joystick.js';
 const $=id=>document.getElementById(id),canvas=$('game');
-const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine,laser:laserEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH',laser:'LASER HOP'};
-const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas),laser:new LaserRenderer(canvas)};
+const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine,laser:laserEngine,rally:rallyEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH',laser:'LASER HOP',rally:'SLIME RALLY'};
+const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas),laser:new LaserRenderer(canvas),rally:new RallyRenderer(canvas)};
 const waitingRenderer=new WaitingRenderer(canvas),playerCard=document.querySelector('.players-card');
 preparePartyUI();
 const waitingPrediction=new WaitingPrediction(),roundPrediction=new RoundPrediction();
@@ -166,7 +168,7 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';if(gameId==='coin')preparePartyUI();practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='laser'?'Laser Hop warm-up':gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='laser'?'You + 3 bots · WASD / stick: move · Space / tap: jump · Faster, closer lasers':gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';if(gameId==='coin')preparePartyUI();practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='laser'?'Laser Hop warm-up':gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='rally'?'You + 3 bots · A/D steer · Shift drift · Space nitro · Two laps':gameId==='laser'?'You + 3 bots · WASD / stick: move · Space / tap: jump · Faster, closer lasers':gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
@@ -203,10 +205,10 @@ async function enterRoom(action,{intros=false}={}){
     });focusArena();
   }catch(e){showMessage(e.message);}finally{enteringRoom=false;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('solo-laser').disabled=$('host-back').disabled=false;for(const id of PICKABLE)$('select-'+id).disabled=false;updateLineup();}
 }
-const PICKABLE=['skywalker','potato','colorrush','coin','laser'];
+const PICKABLE=['skywalker','potato','colorrush','coin','laser','rally'];
 function updateLineup(){
   const sel=Object.fromEntries(PICKABLE.map(id=>[id,!!$('select-'+id)?.checked]));
-  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash',laser:'Laser Hop'};
+  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash',laser:'Laser Hop',rally:'Slime Rally'};
   const picked=PICKABLE.filter(id=>sel[id]);
   if(picked.length)gameId=picked[0];
   $('lineup-title').textContent=picked.length?picked.map(id=>names[id]).join(' + '):'Choose your games';
@@ -223,7 +225,7 @@ $('host-create').onclick=()=>{
 };
 $('intros-yes').onclick=()=>{$('intros-modal').hidden=true;enterRoom('create',{intros:true});};
 $('intros-no').onclick=()=>{$('intros-modal').hidden=true;enterRoom('create',{intros:false});};
-mountGameCovers([['skywalker','skywalker-cover'],['potato','potato-cover'],['colorrush','colorrush-cover'],['coin','coin-cover'],['laser','laser-cover']]);
+mountGameCovers([['skywalker','skywalker-cover'],['potato','potato-cover'],['colorrush','colorrush-cover'],['coin','coin-cover'],['laser','laser-cover'],['rally','rally-cover']]);
 $('coin-cover').closest('.game-slot').querySelector('.slot-status').textContent='FIRST TO '+coinEngine.RULES.targetBank+' · 2–8 PLAYERS · 5 MIN MAX';
 $('join-form').onsubmit=e=>{e.preventDefault();enterRoom('join');};
 $('start').onclick=async()=>{try{await request('start');focusArena();}catch(e){showMessage(e.message);}};
@@ -287,7 +289,7 @@ $('touch-tunnel').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.cu
 function input(){
   const stick=joystick.read();
   // Choose one movement source; never add touch and keyboard velocities.
-  const canDash=gameId==='potato'||gameId==='coin';
+  const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally';
   if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
   if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
   return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:passQueued,dash:canDash&&dashQueued,interact:gameId==='potato'&&interactQueued};
@@ -312,6 +314,7 @@ const GAME_INTRO={
   potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Shift dashes twice per bomb — dodge or close in.','Whoever holds it at zero is out.']},
   colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Start with 8 colors; two more join each round (18 max).','Wrong colors drop away. Survive 15 rounds.']},
   laser:{name:'LASER HOP',bullets:['Everyone starts in one vertical line.','Move freely with WASD / arrows or the joystick.','Space or JUMP: leap over the pink lasers.','Every wave is faster. Last slime standing wins.']},
+  rally:{name:'SLIME RALLY',bullets:['Auto accelerate; A / D or the stick steers.','Hold SHIFT to drift, release for a mini turbo.','SPACE spends nitro for a speed burst.','Two laps of Jelly Gardens — first across wins.']},
   coin:{name:'COIN DASH',bullets:['Bank 80 coins first, or lead when 5 minutes end.','Hold the depot 1.5s. Hits spill half and interrupt.','Peripheral airdrops every 30s: hold 3s, hits reset.','Cards: x2 bank, 3 wipe hits, 5s bind, 10s light feet.']}
 };
 function showGameIntro(){
@@ -425,10 +428,20 @@ function updateUI(g){
   },count=>{if(!sound)return;try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();coinPickup.play(audio,.75*SFX_GAIN,count);}catch{}});else coinFeedback.reset();
   $('touch-jump').hidden=gameId==='colorrush'||gameId==='coin';
   $('touch-jump').disabled=gameId==='laser'&&(!playing||!self?.alive||self.jump>0);
-  $('touch-jump').textContent=gameId==='laser'&&self?.jump>0?'AIRBORNE':self?.cooldown>0?self.cooldown.toFixed(1)+'s':'JUMP ↗';
-  $('touch-pass').hidden=$('touch-tunnel').hidden=gameId!=='potato';
-  $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin';
-  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser';
+  $('touch-jump').textContent=gameId==='laser'&&self?.jump>0?'AIRBORNE':self?.cooldown>0?self.cooldown.toFixed(1)+'s':gameId==='rally'?'NITRO ↗':'JUMP ↗';
+  $('touch-pass').hidden=gameId!=='potato'&&gameId!=='rally';
+  $('touch-tunnel').hidden=gameId!=='potato';
+  $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin'&&gameId!=='rally';
+  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser'&&gameId!=='rally';
+  if(gameId==='rally'){
+    const nitro=Math.round(self?.nitro||0),ready=Boolean(playing&&self?.alive&&nitro>=35&&self.boostLeft<=0&&!self.offroad);
+    $('touch-pass').disabled=!playing;$('touch-pass').textContent='BRAKE ✦';
+    $('touch-dash').disabled=!playing;$('touch-dash').textContent='DRIFT ↗';
+    $('touch-jump').disabled=!ready;$('touch-jump').textContent=nitro>=35?'NITRO '+nitro:'NITRO '+nitro;
+    const status='SHIFT · DRIFT · SPACE · NITRO';
+    if($('dash-status').textContent!==status)$('dash-status').textContent=status;
+    $('dash-status').classList.toggle('ready',ready);
+  }
   if(gameId==='potato'){
     const ready=Boolean(playing&&self?.alive&&self.dashCharges>0&&self.dashLeft<=0),charges=self?.alive?(self.dashCharges||0):0,maxDash=g.dashMax;
     $('touch-dash').disabled=!ready;$('touch-dash').textContent=self?.alive?'DASH '+charges+'/'+maxDash:'DASH —';
@@ -537,6 +550,12 @@ function updateUI(g){
       if(gameId==='laser'&&!final){
         $('result-title').textContent=draw?(g.winners.length?'SHARED SURVIVAL':'THE LASER GOT EVERYONE!'):win?'YOU OUTJUMPED THEM ALL!':'ONE JUMP TOO LATE!';
         $('result-detail').textContent=(g.endReason==='time'?'90 seconds complete. ':draw?'Try a different jump timing. ':'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'')+'. ')+'You cleared '+(self?.cleared||0)+' '+(self?.cleared===1?'wave':'waves')+' · Final speed '+(g.speed/g.startSpeed).toFixed(2)+'×';
+      }
+      if(gameId==='rally'&&!final){
+        const best=game.players.find(p=>p.id===game.winners[0]);
+        const place=game.players.filter(p=>p.place&&self?.place&&p.place<self.place).length+1;
+        $('result-title').textContent=win?'YOU TOOK THE CHECKERED FLAG!':'RACE COMPLETE!';
+        $('result-detail').textContent='P'+place+' of '+game.players.length+' · '+game.players.find(p=>p.id===me)?.lap+' of '+game.laps+' laps · Winner: '+(best?.name||'—')+(game.endReason==='time'?' · Time limit reached.':'');
       }
       if(gameId==='coin'&&!final){
         const best=g.players.find(p=>p.id===g.winners[0]);
