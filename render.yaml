@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: partygame
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+    # Rooms live in server memory, so keep exactly one instance.
+    numInstances: 1

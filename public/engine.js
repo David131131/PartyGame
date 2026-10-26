@@ -61,6 +61,28 @@ function botInput(g,p){
   const dx=p.target[0]-p.x,dy=p.target[1]-p.y,d=Math.hypot(dx,dy);
   return {x:d?dx/d:0,y:d?dy/d:0,jump:false};
 }
+export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
+  if(!p.alive)return;
+  // Falling: no control; death is declared when the fall ends.
+  if(p.fallAt){if(!predict&&g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=g.time;}return;}
+  let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
+  const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
+  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+  if(p.jump<=0){const s=steppedTile(g,p);if(!predict&&s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;}
+  // No cooldown: any grounded press jumps again right away.
+  if(input.jump&&p.jump<=0){p.jump=g.jumpDuration;}
+  p.dx=dx;p.dy=dy;if(dx)p.face=Math.sign(dx);
+  const speed=g.speed;
+  // Axis-split grounded movement: resolve X then Y so diagonal steps can't
+  // clip a hole corner; supported() forgives steps that barely cross an edge.
+  p.x+=dx*speed*dt;
+  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+  p.y+=dy*speed*dt;p.jump=Math.max(0,p.jump-dt);
+  if(p.jump<=0){
+    if(!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+    const s=steppedTile(g,p);if(!predict&&s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;
+  }
+}
 export function step(g,dt,inputs={}){
   if(g.phase==='ended')return;
   dt=Math.min(Math.max(dt,0),.05);g.time+=dt;
@@ -70,29 +92,7 @@ export function step(g,dt,inputs={}){
   if(g.time>=45){const ring=Math.min(5,Math.floor((g.time-45)/12));for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
     if(Math.min(x,y,g.cols-1-x,g.rows-1-y)<=ring){const i=y*g.cols+x;g.tiles[i]=Math.min(g.tiles[i]??Infinity,48+Math.min(x,y,g.cols-1-x,g.rows-1-y)*12);}
   }}
-  for(const p of g.players){
-    if(!p.alive)continue;
-    // Falling: no control; death is declared when the fall ends.
-    if(p.fallAt){if(g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=g.time;}continue;}
-    const input=p.bot?botInput(g,p):(inputs[p.id]||{});
-    let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
-    const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
-    if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
-    if(p.jump<=0){const s=steppedTile(g,p);if(s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;}
-    // No cooldown: any grounded press jumps again right away.
-    if(input.jump&&p.jump<=0){p.jump=g.jumpDuration;}
-    p.dx=dx;p.dy=dy;if(dx)p.face=Math.sign(dx);
-    const speed=g.speed;
-    // Axis-split grounded movement: resolve X then Y so diagonal steps can't
-    // clip a hole corner; supported() forgives steps that barely cross an edge.
-    p.x+=dx*speed*dt;
-    if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
-    p.y+=dy*speed*dt;p.jump=Math.max(0,p.jump-dt);
-    if(p.jump<=0){
-      if(!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;continue;}
-      const s=steppedTile(g,p);if(s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;
-    }
-  }
+  for(const p of g.players)stepPlayer(g,p,dt,p.bot?botInput(g,p):(inputs[p.id]||{}));
   const alive=g.players.filter(p=>p.alive);
   if(alive.length<=1||g.time>=g.duration){g.phase='ended';g.winners=alive.map(p=>p.id);awardPoints(g);}
 }

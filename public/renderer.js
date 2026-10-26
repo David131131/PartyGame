@@ -1,4 +1,5 @@
 import {COLORS} from './engine.js';
+import {drawPartyPanel,partyFont} from './partyUI.js';
 const CAM_ZOOM=2;
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 /* Camera target in map pixels: follows the local player while alive, then the
@@ -63,7 +64,20 @@ export function fallTrail(c,x,base,age,color,zoom=1){
 const HAT_DY={17:4};
 const hatImages=new Map();
 export function hatImage(id){if(!id)return null;if(!hatImages.has(id)){const img=new Image();img.src='/accessories/hat'+String(id).padStart(2,'0')+'.webp';img.dy=HAT_DY[id]||0;hatImages.set(id,img);}return hatImages.get(id);}
-export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
+const RAINBOW=['#ff829b','#ffb775','#ffe47f','#ade37a','#72dfc7','#80c3ff','#b399ff','#ee92d4'];
+// Offset a complete spectrum through the body. Only the jelly fill uses this
+// paint; outlines, face, highlights, opacity and headwear stay untouched.
+function rainbowFill(c,clock){
+  const paint=c.createLinearGradient(-10,-17,10,5),phase=((clock*1.25)%RAINBOW.length+RAINBOW.length)%RAINBOW.length;
+  const sample=t=>{
+    const i=Math.floor(t),mix=t-i,a=RAINBOW[i%RAINBOW.length].slice(1).match(/../g),b=RAINBOW[(i+1)%RAINBOW.length].slice(1).match(/../g);
+    return '#'+a.map((v,j)=>Math.round(parseInt(v,16)*(1-mix)+parseInt(b[j],16)*mix).toString(16).padStart(2,'0')).join('');
+  };
+  paint.addColorStop(0,sample(phase));
+  for(let i=Math.floor(phase)+1;i<phase+RAINBOW.length;i++)paint.addColorStop((i-phase)/RAINBOW.length,RAINBOW[i%RAINBOW.length]);
+  paint.addColorStop(1,sample(phase));return paint;
+}
+export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null,skin=null,clock=0){
   c.save();
   c.translate(Math.round(x),Math.round(y));
   c.scale(scale,scale);
@@ -77,9 +91,10 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   rect(c,-half+3,top,half*2-6,height,outline);
   rect(c,-half+1,top+1,half*2-2,height-2,outline);
   rect(c,-half,top+3,half*2,height-6,outline);
-  rect(c,-half+3,top+1,half*2-6,height-2,color);
-  rect(c,-half+2,top+2,half*2-4,height-4,color);
-  rect(c,-half+1,top+4,half*2-2,height-8,color);
+  const fill=skin==='rainbow'?rainbowFill(c,clock):color;
+  rect(c,-half+3,top+1,half*2-6,height-2,fill);
+  rect(c,-half+2,top+2,half*2-4,height-4,fill);
+  rect(c,-half+1,top+4,half*2-2,height-8,fill);
   // Translucent jelly: deep side, soft belly, curved glossy cap.
   rect(c,-half+2,top+5,3,height-10,'#203c382e');
   rect(c,-half+3,bottom-4,half*2-6,2,'#203c382e');
@@ -108,19 +123,78 @@ export function sprite(c,x,y,color,scale=3,face=1,walk=0,ghost=false,hat=null){
   }
   c.restore();
 }
-/* One island tile: green → yellow (warning) → red (final second) → falls away. */
-export function drawTile(c,px,py,size,left,clock,checker,seed){
-  const falling=left<=0,drop=falling?left*left*210:0;const ty=py+drop;
-  c.globalAlpha=falling?Math.max(0,1+left/.45):1;
-  let color,light,inside,border;
-  if(falling||left<=0.5){color='#dd3b2c';light='#ff9d8a';inside='#c22e20';border='#7c2018';}
-  else if(left<=3){color='#f4d13c';light='#ffed9e';inside='#e2bb2c';border='#8a7420';}
-  else{color=checker?'#93bc68':'#82ac60';light=checker?'#c0df8b':'#b2d682';inside=checker?'#a0c776':'#90ba6d';border='#4e754f';}
-  if(left>0&&left<.32){const flash=Math.floor(clock*12)%2===0;color=flash?'#ff4a33':'#dd3b2c';light='#ffc4b0';}
-  rect(c,px,ty,size-1,size-1,border);
-  rect(c,px+1,ty+1,size-3,size-4,color);rect(c,px+2,ty+1,size-5,2,light);rect(c,px+2,ty+3,2,size-8,light);rect(c,px+6,ty+7,size-13,size-16,inside);rect(c,px+6,ty+size-5,size-9,2,'#00000017');
-  if(left>3&&seed<3){rect(c,px+11,ty+14,2,5,'#638e4d');rect(c,px+14,ty+11,2,8,'#638e4d');rect(c,px+25,ty+25,3,2,'#d0e4a0');}
-  c.globalAlpha=1;
+// Surface, sunlit edge, shade, outline. Warning tiles have no grass detail.
+const TILE_COLORS=[
+  ['#6c9d43','#a5c76d','#547d35','#3e642b'],
+  ['#76a84b','#afd279','#608b3c','#456f30'],
+  ['#f4ce50','#fff0a2','#d8ab38','#947132'],
+  ['#eb6852','#ffb78a','#cd493c','#873d35']
+];
+const TILE_PALETTES=TILE_COLORS.map(p=>p.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))));
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+function tilePalette(checker,progress){
+  if(progress===0)return TILE_COLORS[checker?1:0];
+  if(progress===1)return TILE_COLORS[3];
+  const start=progress<.32?TILE_PALETTES[checker?1:0]:TILE_PALETTES[2];
+  const end=TILE_PALETTES[progress<.32?2:3];
+  const mix=smooth(progress<.32?progress/.32:(progress-.32)/.68);
+  return start.map((rgb,i)=>'#'+rgb.map((v,j)=>Math.round(v+(end[i][j]-v)*mix).toString(16).padStart(2,'0')).join(''));
+}
+const GRASS_SHADES=[
+  ['#527d35','#608c3b','#6b9842','#76a64a','#84b253','#94bf60'],
+  ['#5b873b','#699643','#75a34b','#81b153','#8fbd5d','#9eca6b']
+];
+const grassMaterials=new Map();
+function grassMaterial(checker,seed){
+  // Original 16×16 turf, inspired by voxel grass tops rather than grass decals.
+  // Cache a small set of variants so dense pixels cost one image draw per tile.
+  const key=(seed>>>0)%16+(checker?16:0);
+  if(grassMaterials.has(key))return grassMaterials.get(key);
+  let noise=Math.imul(key+1,73856093)>>>0;
+  const random=()=>{noise=(Math.imul(noise,1664525)+1013904223)>>>0;return noise/4294967296;};
+  const pockets=Array.from({length:16},random),shades=GRASS_SHADES[checker?1:0];
+  const pixels=Array.from({length:256},(_,i)=>{
+    const pocket=pockets[(i%16>>2)+4*(Math.floor(i/16)>>2)];
+    return shades[Math.floor((random()*.7+pocket*.3)*shades.length)];
+  });
+  const canvas=typeof OffscreenCanvas==='function'?new OffscreenCanvas(16,16):typeof document!=='undefined'?document.createElement('canvas'):null;
+  if(canvas){
+    canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');
+    pixels.forEach((color,i)=>rect(ctx,i%16,Math.floor(i/16),1,1,color));
+  }
+  const material={pixels,canvas};grassMaterials.set(key,material);return material;
+}
+function grassFace(c,px,py,w,h,material){
+  if(material.canvas){
+    c.imageSmoothingEnabled=false;c.drawImage(material.canvas,Math.round(px),Math.round(py),w,h);return;
+  }
+  // The same material also renders without DOM/OffscreenCanvas, e.g. in tests.
+  material.pixels.forEach((color,i)=>{
+    const col=i%16,row=Math.floor(i/16),x=Math.round(px+col*w/16),y=Math.round(py+row*h/16);
+    rect(c,x,y,Math.round(px+(col+1)*w/16)-x,Math.round(py+(row+1)*h/16)-y,color);
+  });
+}
+/* SkyWalker only: green turf becomes clean gold/coral warning blocks.
+   Expiry remains authoritative; the short fall/fade is purely visual. */
+export function drawTile(c,px,py,size,left,_clock,checker,seed,warningDuration=1){
+  if(left<=-.45)return;
+  const progress=clamp(1-left/warningDuration,0,1),falling=left<=0;
+  const ty=py+(falling?left*left*210:0),u=size/38;
+  const [surface,light,shade,border]=tilePalette(checker,progress);
+  const block=(x,y,w,h,color)=>rect(c,px+x*u,ty+y*u,w*u,h*u,color);
+  c.save();
+  c.globalAlpha*=falling?Math.max(0,1+left/.45):1;
+  // A thin green rim gives depth without bringing back a dirt underside.
+  block(0,0,37,37,border);
+  const paint=c.createLinearGradient(0,ty,0,ty+size);
+  paint.addColorStop(0,surface);paint.addColorStop(.55,surface);paint.addColorStop(1,shade);
+  block(1,1,35,34,paint);
+  // Strip the turf as soon as the warning begins, including during its color
+  // transition: yellow, orange, red and falling blocks are always grass-free.
+  if(progress===0)grassFace(c,px+u,ty+u,35*u,34*u,grassMaterial(checker,seed));
+  block(2,1,32,1,light);block(1,2,1,28,light);
+  block(2,34,33,1,shade);block(35,3,1,31,shade);
+  c.restore();
 }
 export class Renderer{
   constructor(canvas){this.canvas=canvas;this.c=canvas.getContext('2d');this.c.imageSmoothingEnabled=false;this.positions=new Map();this.previousPhase='';this.endedClock=0;this.lastClock=0;this.camX=null;this.camY=null;}
@@ -151,12 +225,19 @@ export class Renderer{
     for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){
       const i=y*g.cols+x,expiry=g.tiles[i],left=expiry===null?Infinity:expiry-effectTime;
       if(left<=-.45)continue;
-      drawTile(c,ox+x*size,oy+y*size,size,left,clock,(x+y)%2===0,(x*31+y*47)%11);
+      const tileX=ox+x*size,tileY=oy+y*size+(left<=0?left*left*210:0);
+      if(tileX+size<0||tileX>960||tileY+size<0||tileY>640)continue;
+      // Outer-ring expiry is scheduled with a three-second warning; steps use
+      // the existing one-second fuse. Neither timeline changes the engine.
+      const ring=Math.min(x,y,g.cols-1-x,g.rows-1-y);
+      const warningDuration=ring<=5&&expiry===48+ring*12?3:g.collapse;
+      const seed=(Math.imul(x+1,73856093)^Math.imul(y+1,19349663))>>>0;
+      drawTile(c,tileX,oy+y*size,size,left,clock,(x+y)%2===0,seed,warningDuration);
     }
     [...g.players].sort((a,b)=>a.y-b.y).forEach(p=>{
       const idx=g.players.findIndex(q=>q.id===p.id),color=COLORS[p.color!=null?p.color:idx%8];
       let pos=this.positions.get(p.id)||{x:p.x,y:p.y};
-      const blend=online?.4:1;
+      const blend=online&&!g.networkView ? .4 : 1;
       pos={x:pos.x+(p.x-pos.x)*blend,y:pos.y+(p.y-pos.y)*blend};
       this.positions.set(p.id,pos);
       const px=ox+pos.x*size,base=oy+pos.y*size;let py=base;
@@ -172,16 +253,16 @@ export class Renderer{
       if(p.alive&&!p.fallAt){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
       py-=jumpHeight;
       const walk=p.jump>0||p.fallAt?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null);
-      c.globalAlpha=p.alive?1:c.globalAlpha;c.font=`bold ${10*zoom}px monospace`;c.textAlign='center';
+      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null,p.skin,clock);
+      c.globalAlpha=p.alive?1:c.globalAlpha;c.font=partyFont(10*zoom);c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
-      c.fillStyle=p.id===me?'#efffdfee':'#ffffffee';c.fillRect(Math.round(px-width/2),Math.round(py-48*zoom),width,15*zoom);c.fillStyle=p.id===me?'#315d28':'#304f60';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
+      drawPartyPanel(c,px-width/2-3*zoom,py-50*zoom,width+6*zoom,19*zoom,'panel',5*zoom);c.fillStyle=p.id===me?'#547b35':'#654073';c.fillText(text,Math.round(px),Math.round(py-37*zoom));
       if(p.id===me){rect(c,px-3*zoom,py-28*zoom,6*zoom,3*zoom,'#d0ff95');rect(c,px-1*zoom,py-25*zoom,2*zoom,2*zoom,'#d0ff95');}c.globalAlpha=1;
     });
-    if(preview){c.textAlign='center';c.fillStyle='#ffffffeb';c.fillRect(330,578,300,28);c.fillStyle='#365d70';c.font='10px monospace';c.fillText('READY WHEN YOU ARE.  MAKE YOUR MOVE.',480,596);}
+    if(preview){c.textAlign='center';drawPartyPanel(c,322,574,316,36,'panel',9);c.fillStyle='#765087';c.font=partyFont(10);c.fillText('READY WHEN YOU ARE.  MAKE YOUR MOVE.',480,596);}
     if(g.time>=45&&g.phase==='playing'){
-      rect(c,350,15,260,27,'#734936');rect(c,352,17,256,23,'#fff0bc');
-      c.fillStyle='#713e28';c.font='bold 11px monospace';c.textAlign='center';c.fillText('⚠ OUTER TILES ARE COLLAPSING',480,32);
+      drawPartyPanel(c,342,11,276,35,'panel',9);
+      c.fillStyle='#713e28';c.font=partyFont(11);c.textAlign='center';c.fillText('⚠ OUTER TILES ARE COLLAPSING',480,32);
     }
   }
 }

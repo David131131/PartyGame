@@ -218,3 +218,22 @@
 @media (orientation:landscape) and (max-height:600px) and (max-width:760px){
   body[data-round="active"] .tunnel-hint{top:110px}
 }
+
+/* Color Rush keeps its complete board visible on desktop as well as phones. */
+@media (orientation:landscape) and (min-width:1101px), (orientation:landscape) and (min-height:601px){
+  body[data-game="colorrush"][data-screen="arena"] .canvas-wrap{width:min(100%,calc((100dvh - 150px) * 1.5));margin:0 auto}
+  body[data-game="colorrush"] #landscape-exit{display:block}
+}
+body[data-game="colorrush"] .arena-coordinate{display:none}
+body[data-game="colorrush"] .touch-actions{display:none}
+
+/* Color Rush has no right-hand actions: reclaim that gutter on smaller phones. */
+@media (orientation:landscape) and (max-height:600px) and (max-width:760px){
+  body[data-game="colorrush"][data-round="active"] .canvas-wrap{width:min(calc(100% - 150px),calc((100dvh - 44px) * 1.5));margin:auto 0 auto auto}
+}
+
+/* Full-board spectating must leave Color Rush's target/countdown unobstructed. */
+@media (orientation:landscape) and (min-width:1101px), (orientation:landscape) and (min-height:601px){
+  body[data-game="colorrush"] .spectating{left:auto;right:12px;top:12px;transform:none;width:172px;white-space:normal;font-size:10px;padding:10px}
+  body[data-game="colorrush"] .spectating small{font-size:7px;letter-spacing:0}
+}

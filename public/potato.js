@@ -128,6 +128,52 @@ function botInput(g,p){
   const dx=p.x-holder.x,dy=p.y-holder.y,d=Math.hypot(dx,dy)||1;
   return {x:dx/d,y:dy/d,action:false,interact:botTunnel(g,p,holder,true),jump:wallAt(g,p.x+dx/d*.7,p.y+dy/d*.7),dash:p.dashCharges>0&&d<3.8};
 }
+export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
+  if(!p.alive){p.dashCharges=0;p.dashLeft=0;p.boostUntil=0;return;}
+  const wasDashHeld=p.dashHeld,wantsDash=input.dash===true;
+  const wasTunnelHeld=p.tunnelHeld,wantsTunnel=input.interact===true;
+  p.dashHeld=wantsDash;p.tunnelHeld=wantsTunnel;
+  const entrance=wantsTunnel&&!wasTunnelHeld&&p.id===g.holder?tunnelNear(g,p):null;
+  const exit=entrance&&g.map.tunnels.find(t=>t.id===entrance.to);
+  if(exit&&tunnelCooldown(g,entrance)<=1e-9&&!wallAt(g,exit.x+.5,exit.y+.5)){
+    p.tunnelFrom={x:p.x,y:p.y};p.x=exit.x+.5;p.y=exit.y+.5;
+    p.lastSafe={x:p.x,y:p.y};p.jump=0;p.dashLeft=0;p.dx=p.dy=0;
+    if(!predict)g.tunnelLocks[entrance.pair]=g.time+g.tunnelCd;p.teleportedAt=g.time;p.terrain=terrainAt(g,p.x,p.y);
+    return; // Arrive at the hatch; movement resumes on the next tick.
+  }
+  let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
+  const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
+  if(dx||dy){const d=Math.hypot(dx,dy);p.moveX=dx/d;p.moveY=dy/d;}
+  if(wantsDash&&!wasDashHeld&&p.dashCharges>0&&p.dashLeft<=0){
+    p.dashCharges--;p.dashLeft=g.dashDuration;p.dashX=p.moveX;p.dashY=p.moveY;
+  }
+  p.dx=p.dashLeft>0?p.dashX:dx;p.dy=p.dashLeft>0?p.dashY:dy;if(p.dx)p.face=Math.sign(p.dx);
+  // Space hops retain their animation; walls and crates stay solid in the air.
+  if(input.jump===true&&p.jump<=0)p.jump=g.jumpDuration;
+  const airborne=p.jump>0;
+  // Small swept steps keep dashes from skipping walls or special floor tiles.
+  let left=dt;
+  while(left>1e-9){
+    const dashing=p.dashLeft>1e-9,at=g.time-left;
+    let slice=Math.min(left,.01,dashing?p.dashLeft:Infinity);
+    const mx=dashing?p.dashX:dx,my=dashing?p.dashY:dy;
+    const onPad=!airborne&&terrainAt(g,p.x,p.y)==='boost';
+    if(onPad)p.boostUntil=at+g.boostDuration;
+    const boosted=p.boostUntil>at+1e-9;
+    if(boosted&&!onPad)slice=Math.min(slice,p.boostUntil-at);
+    const factor=boosted?g.boostMultiplier:1;
+    const spd=g.speed*(p.id===g.holder?g.holderMultiplier:1)*factor*(dashing?g.dashMultiplier:1);
+    p.x+=mx*spd*slice;if(wallAt(g,p.x,p.y))p.x-=mx*spd*slice;
+    p.y+=my*spd*slice;if(wallAt(g,p.x,p.y))p.y-=my*spd*slice;
+    if(dashing)p.dashLeft=Math.max(0,p.dashLeft-slice);
+    left-=slice;
+    if(!airborne&&terrainAt(g,p.x,p.y)==='boost')p.boostUntil=g.time-left+g.boostDuration;
+  }
+  p.terrain=airborne?'normal':terrainAt(g,p.x,p.y);
+  p.jump=Math.max(0,p.jump-dt);
+  if(!wallAt(g,p.x,p.y))p.lastSafe={x:p.x,y:p.y};
+  p.x=Math.max(.5,Math.min(g.cols-.5,p.x));p.y=Math.max(.5,Math.min(g.rows-.5,p.y));
+}
 export function step(g,dt,inputs={}){
   if(g.phase==='ended')return;
   dt=Math.min(Math.max(dt,0),.05);g.time+=dt;
@@ -135,53 +181,7 @@ export function step(g,dt,inputs={}){
   if(g.phase==='countdown'){g.phase='playing';assignBomb(g);}
   // Movement with wall collision (axis-split so slimes slide along walls).
   // The current holder gets a 1.2x role multiplier, including boosts/dashes.
-  for(const p of g.players){
-    if(!p.alive){p.dashCharges=0;p.dashLeft=0;p.boostUntil=0;continue;}
-    const input=p.bot?botInput(g,p):(inputs[p.id]||{});
-    const wasDashHeld=p.dashHeld,wantsDash=input.dash===true;
-    const wasTunnelHeld=p.tunnelHeld,wantsTunnel=input.interact===true;
-    p.dashHeld=wantsDash;p.tunnelHeld=wantsTunnel;
-    const entrance=wantsTunnel&&!wasTunnelHeld&&p.id===g.holder?tunnelNear(g,p):null;
-    const exit=entrance&&g.map.tunnels.find(t=>t.id===entrance.to);
-    if(exit&&tunnelCooldown(g,entrance)<=1e-9&&!wallAt(g,exit.x+.5,exit.y+.5)){
-      p.tunnelFrom={x:p.x,y:p.y};p.x=exit.x+.5;p.y=exit.y+.5;
-      p.lastSafe={x:p.x,y:p.y};p.jump=0;p.dashLeft=0;p.dx=p.dy=0;
-      g.tunnelLocks[entrance.pair]=g.time+g.tunnelCd;p.teleportedAt=g.time;p.terrain=terrainAt(g,p.x,p.y);
-      continue; // Arrive at the hatch; movement resumes on the next tick.
-    }
-    let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
-    const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
-    if(dx||dy){const d=Math.hypot(dx,dy);p.moveX=dx/d;p.moveY=dy/d;}
-    if(wantsDash&&!wasDashHeld&&p.dashCharges>0&&p.dashLeft<=0){
-      p.dashCharges--;p.dashLeft=g.dashDuration;p.dashX=p.moveX;p.dashY=p.moveY;
-    }
-    p.dx=p.dashLeft>0?p.dashX:dx;p.dy=p.dashLeft>0?p.dashY:dy;if(p.dx)p.face=Math.sign(p.dx);
-    // Space hops retain their animation; walls and crates stay solid in the air.
-    if(input.jump===true&&p.jump<=0)p.jump=g.jumpDuration;
-    const airborne=p.jump>0;
-    // Small swept steps keep dashes from skipping walls or special floor tiles.
-    let left=dt;
-    while(left>1e-9){
-      const dashing=p.dashLeft>1e-9,at=g.time-left;
-      let slice=Math.min(left,.01,dashing?p.dashLeft:Infinity);
-      const mx=dashing?p.dashX:dx,my=dashing?p.dashY:dy;
-      const onPad=!airborne&&terrainAt(g,p.x,p.y)==='boost';
-      if(onPad)p.boostUntil=at+g.boostDuration;
-      const boosted=p.boostUntil>at+1e-9;
-      if(boosted&&!onPad)slice=Math.min(slice,p.boostUntil-at);
-      const factor=boosted?g.boostMultiplier:1;
-      const spd=g.speed*(p.id===g.holder?g.holderMultiplier:1)*factor*(dashing?g.dashMultiplier:1);
-      p.x+=mx*spd*slice;if(wallAt(g,p.x,p.y))p.x-=mx*spd*slice;
-      p.y+=my*spd*slice;if(wallAt(g,p.x,p.y))p.y-=my*spd*slice;
-      if(dashing)p.dashLeft=Math.max(0,p.dashLeft-slice);
-      left-=slice;
-      if(!airborne&&terrainAt(g,p.x,p.y)==='boost')p.boostUntil=g.time-left+g.boostDuration;
-    }
-    p.terrain=airborne?'normal':terrainAt(g,p.x,p.y);
-    p.jump=Math.max(0,p.jump-dt);
-    if(!wallAt(g,p.x,p.y))p.lastSafe={x:p.x,y:p.y};
-    p.x=Math.max(.5,Math.min(g.cols-.5,p.x));p.y=Math.max(.5,Math.min(g.rows-.5,p.y));
-  }
+  for(const p of g.players)stepPlayer(g,p,dt,p.bot?botInput(g,p):(inputs[p.id]||{}));
   // Pass: the holder hands the bomb to the nearest slime in range. The fuse
   // keeps burning — passing never resets the countdown — but both slimes
   // share a short exchange cooldown.
