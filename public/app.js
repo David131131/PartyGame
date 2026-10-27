@@ -11,6 +11,8 @@ import {Renderer as ColorRushRenderer} from './colorRushRenderer.js';
 import {Renderer as CoinRenderer} from './coinRenderer.js';
 import {Renderer as LaserRenderer} from './laserRenderer.js';
 import {Renderer as RallyRenderer} from './rallyRenderer.js';
+import {spectatorView} from './rallySpectator.js';
+import {RallyDrivingSound} from './rallyAudio.js';
 import {CoinFeedback} from './coinFeedback.js';
 import {CoinPickupSound} from './coinAudio.js';
 import {preparePartyUI,partyFont} from './partyUI.js';
@@ -30,6 +32,7 @@ const waitingPrediction=new WaitingPrediction(),roundPrediction=new RoundPredict
 let lastInputSend=0,lastInputSignature='';
 const coinFeedback=new CoinFeedback();
 const coinPickup=new CoinPickupSound();
+const rallySound=new RallyDrivingSound(()=>audio??=new AudioContext());
 let gameId='skywalker';
 const joystick=createJoystick($('touch-stick'));
 /* Touch control scheme: virtual joystick (default) or on-screen WASD pad.
@@ -158,7 +161,7 @@ function beep(hz=440,duration=.07){if(!sound)return;try{audio??=new AudioContext
 function sfx(f0,f1,duration=.1,vol=.02,type='square'){if(!sound)return;try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();const t=audio.currentTime,o=audio.createOscillator(),gain=audio.createGain();o.type=type;o.frequency.setValueAtTime(Math.max(30,f0),t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+duration);gain.gain.setValueAtTime(vol*SFX_GAIN,t);gain.gain.exponentialRampToValueAtTime(.0008,t+duration);o.connect(gain);gain.connect(audio.destination);o.start(t);o.stop(t+duration+.02);}catch{}}
 /* Ding-a-ling: a quick ascending bell arpeggio for round start. */
 function chime(){sfx(880,880,.12,.07,'triangle');setTimeout(()=>sfx(1109,1109,.12,.06,'triangle'),100);setTimeout(()=>sfx(1319,1319,.28,.06,'triangle'),200);}
-$('sound').onclick=()=>{sound=!sound;if(!sound)coinPickup.stop();$('sound').textContent='SFX '+(sound?'ON':'OFF');$('sound').setAttribute('aria-label',sound?'Disable sound effects':'Enable sound effects');beep();};
+$('sound').onclick=()=>{sound=!sound;if(!sound){coinPickup.stop();rallySound.stop();}$('sound').textContent='SFX '+(sound?'ON':'OFF');$('sound').setAttribute('aria-label',sound?'Disable sound effects':'Enable sound effects');beep();};
 /* UI interaction feedback: every clickable control gets a soft cartoon blip. */
 document.addEventListener('click',e=>{
   if(!sound)return;
@@ -168,7 +171,7 @@ document.addEventListener('click',e=>{
   sfx(720,620,.05,.02,'square');
 });
 function focusArena(){clearInput();if(!document.body.classList.contains("portrait-blocked"))canvas.focus({preventScroll:true});}
-function practice(){showScreen('arena');mode='practice';if(gameId==='coin')preparePartyUI();practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='laser'?'Laser Hop warm-up':gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='rally'?'You + 3 bots · A/D steer · Shift drift · Space nitro · Two laps':gameId==='laser'?'You + 3 bots · WASD / stick: move · Space / tap: jump · Faster, closer lasers':gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
+function practice(){showScreen('arena');mode='practice';if(gameId==='coin')preparePartyUI();practiceHoldUntil=performance.now()+5000;game=ENGINES[gameId].createGame(previewPlayers());lastPhase='';spectateId=null;lastHolder=0;$('room-ui').hidden=true;$('practice-ui').hidden=false;$('end-screen').hidden=true;$('session-title').textContent=gameId==='laser'?'Laser Hop warm-up':gameId==='coin'?'Coin Dash warm-up':gameId==='colorrush'?'Color Rush warm-up':gameId==='potato'?'Hot potato warm-up':'Practice ready';$('session-subtitle').textContent=gameId==='rally'?'You + 3 bots · A/D steer · Shift drift · Space nitro · Two laps':gameId==='laser'?'You + 3 bots · Stand your lane · Space / tap: jump · Faster, closer lasers':gameId==='coin'?'You + 3 bots · First to 80 · 5-minute limit · Airdrops every 30s · Shift: dash':gameId==='colorrush'?game.players.length+' players · starts at 8 colors, +2 each round, 18 max · 15 rounds':gameId==='potato'?'You + 3 bots · Space jumps · E passes · Shift: 2 dashes · F: bomb-only tunnels':'You + 3 bots · 120-second survival';$('message').textContent='';$('mode-label').textContent=TITLES[gameId]+' · SOLO';focusArena();beep(660);}
 $('solo-skywalker').onclick=()=>{gameId='skywalker';$('solo-menu').hidden=true;practice();};
 $('solo-potato').onclick=()=>{gameId='potato';$('solo-menu').hidden=true;practice();};
 $('solo-colorrush').onclick=()=>{gameId='colorrush';$('solo-menu').hidden=true;practice();};
@@ -192,7 +195,7 @@ async function enterRoom(action,{intros=false}={}){
     connection=new RealtimeConnection(room.token,{
       onSnapshot:data=>{
         if(room!==connectedRoom)return;
-        if(room.roundId!==data.roundId){clearInput();roundPrediction.reset();waitingPrediction.reset();lastInputSend=0;}
+        if(room.roundId!==data.roundId){clearInput();roundPrediction.reset();waitingPrediction.reset();lastInputSend=0;spectateId=null;lastPhase='';}
         Object.assign(room,data);game=data.game;if(data.gameId)gameId=data.gameId;showMessage('');
         if(!game&&data.lobby){waitingPrediction.receive(data.lobby,room.id);roundPrediction.reset();updateWaitingUI(waitingPrediction.view());}
         else if(game){waitingPrediction.reset();roundPrediction.receive(game,room.id,gameId,room.roundId,performance.now());}
@@ -258,7 +261,8 @@ async function hostStart(){
 $('back').onclick=()=>{if(mode==='online')leaveRoom();else resetPreview();};
 $('nickname').oninput=updateProfile;
 function clearInput(){
-  keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;joystick.reset();
+  rallySound.stop();
+  keys.clear();dpadKeys.clear();jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;brakeHeld=false;driftHeld=false;joystick.reset();
   if(mode==='online'&&room){
     roundPrediction.release();waitingPrediction.release();connection?.release(room.roundId);
     if(connection&&connection.socket?.readyState!==1)request('input',{type:'release',roundId:room.roundId}).catch(()=>{});
@@ -268,6 +272,10 @@ window.addEventListener('party-orientation-change',clearInput);
 window.addEventListener('resize',clearInput);
 /* Spectator view: cycle through alive players. */
 function spectateCycle(dir){
+  if(gameId==='rally'&&game){
+    const view=spectatorView(game,mode==='online'?room.id:'me',spectateId,dir);
+    if(view.active){spectateId=view.target.id;canvas.focus({preventScroll:true});beep(520,.05);}return;
+  }
   const list=(game?.players||[]).filter(p=>p.alive);
   if(list.length<2)return;
   const i=list.findIndex(p=>p.id===spectateId);
@@ -279,13 +287,16 @@ $('spectate-next').onclick=()=>spectateCycle(1);
 const playKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'];
 window.addEventListener('keydown',e=>{if(document.body.classList.contains('portrait-blocked')||currentScreen!=='arena'||e.target instanceof HTMLInputElement||e.target instanceof HTMLButtonElement)return;
   const me=mode==='online'?room?.id:'me',self=game?.players.find(p=>p.id===me);
+  if(gameId==='rally'&&self?.finishTime!==null&&self?.finishTime!==undefined&&game.phase==='playing'){
+    if(['ArrowLeft','ArrowRight','KeyQ','KeyE','KeyA','KeyD'].includes(e.code)){e.preventDefault();if(!e.repeat)spectateCycle(['ArrowLeft','KeyQ','KeyA'].includes(e.code)?-1:1);}return;
+  }
   if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&game&&self&&!self.alive&&game.phase==='playing'){e.preventDefault();spectateCycle(e.code==='ArrowLeft'?-1:1);return;}
-  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if(e.code==='KeyF'&&!e.repeat)interactQueued=true;}});
+  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')||(gameId==='rally'&&e.code==='KeyR')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if((e.code==='KeyF'||gameId==='rally'&&e.code==='KeyR')&&!e.repeat)interactQueued=true;}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 $('touch-jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpQueued=true;});
-const holdEnd=(el,flag)=>{const off=()=>{flag(false);};el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('pointerleave',off);};
-$('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();passQueued=true;brakeHeld=true;});
-$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled){dashQueued=true;driftHeld=true;}});
+const holdEnd=(el,flag)=>{const off=()=>{flag(false);};for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])el.addEventListener(type,off);};
+$('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();if(e.currentTarget.disabled)return;if(gameId==='rally')e.currentTarget.setPointerCapture(e.pointerId);passQueued=true;brakeHeld=true;});
+$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled){if(gameId==='rally')e.currentTarget.setPointerCapture(e.pointerId);dashQueued=true;driftHeld=true;}});
 holdEnd($('touch-pass'),v=>{brakeHeld=v;});
 holdEnd($('touch-dash'),v=>{driftHeld=v;});
 $('touch-tunnel').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled)interactQueued=true;});
@@ -295,9 +306,10 @@ function input(){
   const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally',rally=gameId==='rally';
   const dashFrame=rally?(keys.has('ShiftLeft')||keys.has('ShiftRight')||driftHeld||dashQueued):(canDash&&dashQueued);
   const actionFrame=rally?(brakeHeld||passQueued):passQueued;
-  if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
-  if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
-  return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact:gameId==='potato'&&interactQueued};
+  const interact=(gameId==='potato'||rally)&&interactQueued;
+  if(stick.x||stick.y)return {...stick,jump:jumpQueued,action:actionFrame,dash:dashFrame,interact};
+  if(touchScheme==='dpad'&&dpadKeys.size)return {x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact};
+  return {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),jump:jumpQueued,action:actionFrame,dash:dashFrame,interact};
 }
 function sendOnlineInput(now,urgent=false){
   if(mode!=='online'||!room||(!urgent&&now-lastInputSend<1000/30))return;
@@ -318,8 +330,8 @@ const GAME_INTRO={
   skywalker:{name:'SKYWALKER',bullets:['Tiles fall 1 second after you step on them.','Move to the next tile — never stand still.','Last slime standing wins.']},
   potato:{name:'HOT POTATO',bullets:['The bomb burns for 20 seconds.','Press E next to a slime to pass it.','Shift dashes twice per bomb — dodge or close in.','Whoever holds it at zero is out.']},
   colorrush:{name:'COLOR RUSH',bullets:['A color is called out — match it.','3 seconds to reach a tile of that color.','Start with 8 colors; two more join each round (18 max).','Wrong colors drop away. Survive 15 rounds.']},
-  laser:{name:'LASER HOP',bullets:['Everyone starts in one vertical line.','Move freely with WASD / arrows or the joystick.','Space or JUMP: leap over the pink lasers.','Every wave is faster. Last slime standing wins.']},
-  rally:{name:'SLIME RALLY',bullets:['Auto accelerate; A / D or the stick steers.','Hold SHIFT to drift, release for a mini turbo.','SPACE spends nitro for a speed burst.','Two laps of Jelly Gardens — first across wins.']},
+  laser:{name:'LASER HOP',bullets:['Everyone stands in one vertical column.','You cannot move — only jump.','SPACE or JUMP: leap over each pink beam.','Every wave is faster. Last slime standing wins.']},
+  rally:{name:'SLIME RALLY',bullets:['Auto accelerate; A / D or the stick steers.','Hold SHIFT to drift, release for a mini turbo.','SPACE: nitro · S / down: brake · R: recover.','Two laps. First finish starts 10 seconds until results.']},
   coin:{name:'COIN DASH',bullets:['Bank 80 coins first, or lead when 5 minutes end.','Hold the depot 1.5s. Hits spill half and interrupt.','Peripheral airdrops every 30s: hold 3s, hits reset.','Cards: x2 bank, 3 wipe hits, 5s bind, 10s light feet.']}
 };
 function showGameIntro(){
@@ -409,8 +421,9 @@ function updateUI(g){
   document.body.dataset.game=gameId;
   document.body.dataset.ui='party';
   document.querySelector('.arena-panel').setAttribute('aria-label',TITLES[gameId]+' arena');
-  document.body.dataset.self=self?.alive?'alive':'dead';
-  if(!playing||!self?.alive)joystick.reset();
+  const rallyFinished=gameId==='rally'&&self?.finishTime!==null&&self?.finishTime!==undefined;
+  document.body.dataset.self=self?.alive&&!rallyFinished?'alive':'dead';
+  if(!playing||!self?.alive||rallyFinished)joystick.reset();
   // Minimal HUD: hide the lobby panel while a game is running.
   document.body.classList.toggle('in-round',Boolean(game));
   // Movement sounds for the local slime: quiet footsteps, a rising jump blip.
@@ -437,13 +450,15 @@ function updateUI(g){
   $('touch-jump').disabled=gameId==='laser'&&(!playing||!self?.alive||self.jump>0);
   $('touch-jump').textContent=gameId==='laser'&&self?.jump>0?'AIRBORNE':self?.cooldown>0?self.cooldown.toFixed(1)+'s':gameId==='rally'?'NITRO ↗':'JUMP ↗';
   $('touch-pass').hidden=gameId!=='potato'&&gameId!=='rally';
-  $('touch-tunnel').hidden=gameId!=='potato';
+  $('touch-tunnel').hidden=gameId!=='potato'&&gameId!=='rally';
   $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin'&&gameId!=='rally';
   $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser'&&gameId!=='rally';
   if(gameId==='rally'){
-    const nitro=Math.round(self?.nitro||0),ready=Boolean(playing&&self?.alive&&nitro>=35&&self.boostLeft<=0&&!self.offroad);
-    $('touch-pass').disabled=!playing;$('touch-pass').textContent='BRAKE ✦';
-    $('touch-dash').disabled=!playing;$('touch-dash').textContent='DRIFT ↗';
+    const nitro=Math.round(self?.nitro||0),driving=Boolean(playing&&self?.alive&&!rallyFinished),ready=Boolean(driving&&nitro>=35&&self.boostLeft<=0&&!self.offroad);
+    $('touch-pass').disabled=!driving;$('touch-pass').textContent='BRAKE ✦';
+    $('touch-dash').disabled=!driving;$('touch-dash').textContent='DRIFT ↗';
+    const recoverLeft=Math.max(0,2-g.time+(self?.recoverAt??-10));
+    $('touch-tunnel').disabled=!driving||recoverLeft>0;$('touch-tunnel').textContent=recoverLeft>0?'RESET '+recoverLeft.toFixed(1):'RESET · R';
     $('touch-jump').disabled=!ready;$('touch-jump').textContent=nitro>=35?'NITRO '+nitro:'NITRO '+nitro;
     const status='SHIFT · DRIFT · SPACE · NITRO';
     if($('dash-status').textContent!==status)$('dash-status').textContent=status;
@@ -476,7 +491,7 @@ function updateUI(g){
       const countdown='Route ready in '+lock.toFixed(1)+'s';
       if($('tunnel-countdown').textContent!==countdown)$('tunnel-countdown').textContent=countdown;
     }
-  }else{$('touch-pass').disabled=false;$('tunnel-hint').hidden=true;}
+  }else{if(gameId!=='rally')$('touch-pass').disabled=false;$('tunnel-hint').hidden=true;}
   if(gameId==='coin'){
     const cooldown=Math.max(0,(self?.dashReadyAt||0)-Math.max(0,g.time)),bound=Math.max(0,(self?.frozenUntil||0)-g.time),ready=Boolean(playing&&self?.alive&&bound<=0&&cooldown<=0&&self.dashLeft<=0);
     $('touch-dash').disabled=!ready;$('touch-dash').textContent=bound>0?'BOUND '+bound.toFixed(1)+'s':cooldown>0?'DASH '+cooldown.toFixed(1)+'s':'DASH ↗';
@@ -501,8 +516,12 @@ function updateUI(g){
   }else if(gameId==='coin'){
     const notice=activeNotice(g);
     canvas.setAttribute('aria-label','Coin Dash arena — '+g.cols+' by '+g.rows+' gardens — banked '+(self?.banked||0)+' coins — carrying '+(self?.carried||0)+' of '+g.carryCap+' — '+g.coins.length+' loose coins — '+(self?.carried>g.heavyThreshold?'heavy load, slower movement — ':'')+'bank progress '+(self?.bankProgress||0).toFixed(1)+' of '+g.bankDuration+' seconds — opening '+(self?.openProgress||0).toFixed(1)+' of '+g.dropOpenDuration+' seconds — '+g.airdrops.filter(d=>!d.openedBy).length+' airdrops — '+(self?.doubleBank?'next bank doubled — ':'')+(self?.wipeCharges?'wipe hits '+self.wipeCharges+' — ':'')+(self?.frozenUntil>g.time?'bound '+(self.frozenUntil-g.time).toFixed(1)+' seconds — ':'')+(self?.lightUntil>g.time?'light feet '+(self.lightUntil-g.time).toFixed(1)+' seconds — ':'')+(notice?notice.text+' — ':'')+'first to '+g.targetBank+' — move with WASD or arrow keys, Shift or DASH to dash straight — shared spawn and bank at southwest depot; hits interrupt banking');
+  }else if(gameId==='rally'){
+    const place=rallyEngine.standings(g).findIndex(p=>p.id===me)+1;
+    canvas.setAttribute('aria-label','Slime Rally arena — '+g.phase+' — position '+place+' of '+g.players.length+' — lap '+self?.lap+' of '+g.laps+' — speed '+Math.round((self?.speed||0)*.24)+' — nitro '+Math.floor(self?.nitro||0)+' percent — '+(self?.drifting?'drifting '+self.driftCharge.toFixed(1)+' seconds — ':'')+(self?.boostLeft>0?'nitro active — ':'')+'checkpoint '+self?.checkpoint+' of '+g.gates*g.laps+' — collisions '+self?.hitSerial+' — '+(self?.offroad?'on grass':'on track')+(rallyFinished?' — finished, spectating':'')+' — A/D steer, Shift drift, Space boost, S brake, R recover');
+    const left=rallyEngine.finishRemaining(g);$('phase-label').textContent=left!==null&&playing?'RESULTS IN '+left.toFixed(1)+'s':g.phase==='ready'||g.phase==='countdown'?'GET READY':playing?'RACING':'RACE COMPLETE';
   }else canvas.setAttribute('aria-label',TITLES[gameId]+' arena — move with WASD or arrow keys, jump with Space');
-  $('countdown').hidden=!(active&&g.phase==='countdown');$('countdown').textContent=Math.max(1,Math.ceil(-g.time));
+  $('countdown').hidden=gameId==='rally'||!(active&&g.phase==='countdown');$('countdown').textContent=Math.max(1,Math.ceil(-g.time));
   // 3-2-1 beeps, ascending toward GO.
   if(active&&g.phase==='countdown'){
     const n=Math.max(1,Math.ceil(-g.time));
@@ -517,13 +536,13 @@ function updateUI(g){
   // Local slime death: womp + the fall already grays the sprite.
   if(self&&!self.alive&&wasSelfAlive){sfx(520,80,.45,.05,'sawtooth');}
   wasSelfAlive=self?self.alive:true;
-  const spectatingNow=playing&&self&&!self.alive;
-  $('spectating').firstElementChild.textContent=gameId==='laser'?'LASER HIT · SPECTATING':'YOU FELL · SPECTATING';
+  const spectatingNow=playing&&self&&(!self.alive||rallyFinished);
+  $('spectating').firstElementChild.textContent=gameId==='rally'?'FINISHED · SPECTATING':gameId==='laser'?'LASER HIT · SPECTATING':'YOU FELL · SPECTATING';
   $('spectating').hidden=!spectatingNow;
   if(spectatingNow){
-    const aliveList=g.players.filter(p=>p.alive);
+    const aliveList=gameId==='rally'?spectatorView(g,me,spectateId).candidates:g.players.filter(p=>p.alive);
     if(spectateId&&!aliveList.some(p=>p.id===spectateId))spectateId=null;
-    const target=aliveList.find(p=>p.id===spectateId)||aliveList[0];
+    const target=aliveList.find(p=>p.id===spectateId)||aliveList[0];if(gameId==='rally')spectateId=target?.id||null;
     $('spectate-name').textContent=target?target.name.slice(0,12):'—';
   }
   document.querySelector('.touch-controls').classList.toggle('active',Boolean(playing));
@@ -534,7 +553,7 @@ function updateUI(g){
       // The intro runs during the 3-2-1 countdown, then clears for play.
       showGameIntro();
     }
-    if(g.phase==='playing'){focusArena();spectateId=null;if(gameId!=='colorrush')chime();startGameBgm();}
+    if(g.phase==='playing'){if(gameId==='rally'){if(!document.body.classList.contains('portrait-blocked'))canvas.focus({preventScroll:true});}else focusArena();spectateId=null;if(gameId!=='colorrush')chime();startGameBgm();}
     if(g.phase==='ended'){
       stopGameBgm();
       const win=g.winners.includes(me),draw=g.winners.length!==1;
@@ -595,7 +614,7 @@ function frame(now){
   const dt=Math.min((now-last)/1000,.1);last=now;
   if(mode==='practice'&&performance.now()>=practiceHoldUntil){acc+=dt;while(acc>=1/60){const i=input();ENGINES[gameId].step(game,1/60,{me:i});if(game.phase==='playing'){jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;}acc-=1/60;}}
   if(mode==='online'&&room){
-    const controls=input(),signature=controls.x+','+controls.y,urgent=signature!==lastInputSignature||controls.jump||controls.action||controls.dash||controls.interact;
+    const controls=input(),signature=controls.x+','+controls.y+(gameId==='rally'?','+controls.action+','+controls.dash:''),urgent=signature!==lastInputSignature||controls.jump||controls.interact||gameId!=='rally'&&(controls.action||controls.dash);
     if(!game&&room.lobby){
       const wasInAir=waitingPrediction.local?.jump>0;
       if(waitingPrediction.advance(dt,controls))jumpQueued=false;
@@ -608,6 +627,8 @@ function frame(now){
     sendOnlineInput(now,urgent);lastInputSignature=signature;
   }
   const display=mode==='online'&&game?roundPrediction.view(now)||game:game||waitingPrediction.view()||room?.lobby;
+  rallySound.update(display,display?.players.find(p=>p.id===(mode==='online'?room?.id:'me')),
+    sound&&gameId==='rally'&&currentScreen==='arena'&&!document.hidden&&!document.body.classList.contains('portrait-blocked'));
   if(display&&currentScreen==='arena'){
     renderers.coin.partyUI=true;
     if(mode==='online'&&!game)waitingRenderer.draw(display,room.id,now/1000,room.host);

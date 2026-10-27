@@ -49,7 +49,7 @@ function acceptInput(r,s,b){
   if(Array.isArray(b.frames)){
     if(!r.game&&(b.roundId==null||b.roundId===r.roundId))return {ok:true,queuedSeq:enqueueFrames(r.lobbyInputs,s.id,b.frames,now)};
     if(r.game&&b.roundId===r.roundId&&r.game.phase==='playing'&&now>=(r.holdUntil||0)){
-      return {ok:true,queuedSeq:enqueueRound(r.roundInputs,s.id,b.frames,now)};
+      return {ok:true,queuedSeq:enqueueRound(r.roundInputs,s.id,b.frames,now,r.game.inputMode)};
     }
     return {ok:true,ignored:true};
   }
@@ -130,7 +130,7 @@ const server=http.createServer(async(req,res)=>{
     Object.assign(assets,{'/waitingPrediction.js':'waitingPrediction.js','/waitingRoom.js':'waitingRoom.js','/waitingRoomRenderer.js':'waitingRoomRenderer.js','/waitingRoom.css':'waitingRoom.css','/coin.js':'coin.js','/coinRenderer.js':'coinRenderer.js','/coinMap.js':'coinMap.js','/coinSprite.js':'coinSprite.js','/coinFeedback.js':'coinFeedback.js','/coinEvents.js':'coinEvents.js','/coinAudio.js':'coinAudio.js','/coin-pickup.wav':'coin-pickup.wav','/coin-spin.png':'coin-spin.png','/rally.js':'rally.js','/rallyTrack.js':'rallyTrack.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js'});
     Object.assign(assets,{'/netProtocol.js':'netProtocol.js','/roundPrediction.js':'roundPrediction.js','/realtime.js':'realtime.js','/laser.js':'laser.js','/laserRenderer.js':'laserRenderer.js'});
     Object.assign(assets,{'/gameCovers.js':'gameCovers.js','/partyUI.js':'partyUI.js','/partyUI.css':'partyUI.css','/ui/party-panel.png':'ui/party-panel.png','/ui/party-button.png':'ui/party-button.png','/fonts/LilitaOne-Regular.ttf':'fonts/LilitaOne-Regular.ttf','/fonts/Nunito-Variable.ttf':'fonts/Nunito-Variable.ttf'});
-    Object.assign(assets,{'/rally':'rally.html','/rally.html':'rally.html','/rally.css':'rally.css','/rallyApp.js':'rallyApp.js','/rallyTrack.js':'rallyTrack.js','/rally.js':'rally.js','/rallySpectator.js':'rallySpectator.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js','/rally-kart':'rallyKart.html','/rallyKartPreview.js':'rallyKartPreview.js'});
+    Object.assign(assets,{'/rally':'rally.html','/rally.html':'rally.html','/rally.css':'rally.css','/rallyApp.js':'rallyApp.js','/rallyTrack.js':'rallyTrack.js','/rally.js':'rally.js','/rallySpectator.js':'rallySpectator.js','/rallyAudio.js':'rallyAudio.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js','/rally-kart':'rallyKart.html','/rallyKartPreview.js':'rallyKartPreview.js'});
     const file=assets[url.pathname];if(req.method!=='GET'||!file){res.writeHead(404);return res.end('Not found');}
     const ext=file.split('.').pop();res.writeHead(200,{'Content-Type':{html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',wav:'audio/wav',ttf:'font/ttf',m4a:'audio/mp4',mp4:'video/mp4'}[ext],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(await readFile(fileURLToPath(new URL('./public/'+file,import.meta.url))));
   }catch(e){if(!res.headersSent)json(res,500,{error:'Something went wrong. Please try again.'});else res.end();console.error(e.message);}

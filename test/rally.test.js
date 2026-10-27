@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,needsStart,TRACK,RULES} from '../public/rally.js';
-import {pointAt,nearestRoad,arcDelta,roadWidthAt} from '../public/rallyTrack.js';
+import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,needsStart,angleDelta,TRACK,RULES} from '../public/rally.js';
+import {pointAt,nearestRoad,arcDelta,roadWidthAt,START_FINISH} from '../public/rallyTrack.js';
 import {POINTS} from '../public/engine.js';
 import {followCamera,perspectiveView,projectPoint} from '../public/rallyRenderer.js';
 const race=(count=1)=>{const g=createGame(Array.from({length:count},(_,i)=>createPlayer('p'+i,'Racer '+i,false,i)));g.phase='playing';g.time=0;return g;};
@@ -83,6 +83,14 @@ test('Holding drift on a straight does not farm nitro or trigger a mini turbo',(
   run(g,1,{drift:true});run(g,1/60);
   assert.equal(p.driftCharge,0);assert.equal(p.miniBoost,0);assert.ok(p.nitro<23);
 });
+test('Normal steering is gentler while drifting retains a noticeably tighter turn',()=>{
+  const normal=race(),drift=race();
+  for(const g of [normal,drift])place(g.players[0],300,0,440);
+  run(normal,.2,{steer:.5});run(drift,.2,{steer:.5,drift:true});
+  assert.ok(normal.players[0].angle>.1&&normal.players[0].angle<.15);
+  assert.ok(drift.players[0].angle>normal.players[0].angle*1.65);
+  assert.ok(Math.abs(drift.players[0].slip)>Math.abs(normal.players[0].slip));
+});
 test('Grass makes inside cuts costly and blocks a fresh nitro burst',()=>{
   const g=race(),p=g.players[0];place(p,600,roadWidthAt(600)/2+25,400);
   run(g,.8,{nitro:true});assert.equal(p.offroad,true);assert.ok(p.speed<=RULES.grassSpeed+1);assert.ok(p.nitro>=70);
@@ -102,6 +110,53 @@ test('Reverse start-line crossings and a teleport across the island cannot finis
   const far=pointAt(TRACK.length*.8);p.x=far.x;p.y=far.y;step(g,1/60);
   assert.equal(p.checkpoint,0);assert.equal(p.finishTime,null);
 });
+test('All starting lanes finish exactly on the painted start stripe, independent of projection error',()=>{
+  for(const lane of [-200,-138,-46,0,46,138,200]){
+    const g=race(),p=g.players[0];place(p,TRACK.length*2-10,lane,440);p.checkpoint=31;p.lap=2;
+    p.progress+=18; // A road-distance estimate alone must never award the finish.
+    step(g,1/120);assert.equal(p.finishTime,null);assert.equal(g.firstFinishAt,null);
+    run(g,.05);assert.notEqual(p.finishTime,null);assert.ok(p.finishTime>1/120&&p.finishTime<.05);
+    assert.ok(Math.abs((p.x-START_FINISH.x)*START_FINISH.tx+(p.y-START_FINISH.y)*START_FINISH.ty)<1e-7);
+    assert.equal(p.progress,TRACK.length*2);assert.equal(p.checkpoint,32);
+    assert.equal(g.firstFinishAt,p.finishTime);assert.equal(g.phase,'playing');
+  }
+});
+test('The shared stripe counts completed laps but rejects the initial launch, reverse and grass bypass',()=>{
+  const launch=race();place(launch.players[0],-3,0,440);run(launch,.05);
+  assert.equal(launch.players[0].checkpoint,0);assert.equal(launch.players[0].lap,1);
+  const lap=race(),p=lap.players[0];place(p,TRACK.length-3,0,440);p.checkpoint=15;run(lap,.05);
+  assert.equal(p.checkpoint,16);assert.equal(p.lap,2);assert.equal(p.finishTime,null);assert.ok(p.lastLap>0);
+  const grass=race(),q=grass.players[0];place(q,TRACK.length*2-3,START_FINISH.width/2+25,440);q.checkpoint=31;q.lap=2;
+  run(grass,.05);assert.equal(q.checkpoint,31);assert.equal(q.finishTime,null);
+  const reverse=race(),r=reverse.players[0];place(r,TRACK.length*2+3,0,440);r.checkpoint=31;r.lap=2;r.angle=Math.PI;r.vx=-440;
+  run(reverse,.05);assert.equal(r.checkpoint,31);assert.equal(r.finishTime,null);
+});
+test('A normal wide racing line counts both laps despite nearest-road projection discontinuities',()=>{
+  const g=race(),p=g.players[0];let firstLap=null;
+  // Reproduces a human taking different lines through the bends. Unlike the
+  // centre-seeking bots, this accumulates >48 units of projection error per lap.
+  for(let tick=0;tick<90*60&&p.finishTime===null;tick++){
+    const near=nearestRoad(p.x,p.y),at=pointAt(near.s+105+p.speed*.241),lane=Math.sin(near.s/375+3)*71;
+    const error=angleDelta(p.angle,Math.atan2(at.y+at.tx*lane-p.y,at.x-at.ty*lane-p.x));
+    const turn=Math.abs(angleDelta(pointAt(near.s+55).angle,pointAt(near.s+320).angle));
+    step(g,1/60,{p0:{steer:Math.max(-1,Math.min(1,error*3)),brake:Math.abs(error)>.8||turn>1.1,
+      drift:Math.abs(error)>.18&&p.speed>180,nitro:Math.abs(error)<.12&&turn<.25}});
+    if(p.checkpoint>=16&&firstLap===null)firstLap={time:g.time,lap:p.lap};
+  }
+  assert.ok(firstLap&&firstLap.time<40,'the first physical crossing must advance the lap');
+  assert.equal(firstLap.lap,2);assert.notEqual(p.finishTime,null);assert.equal(p.checkpoint,32);
+  assert.equal(p.progress,TRACK.length*2);assert.ok(p.finishTime<80);
+});
+test('Earned checkpoints plus a forward stripe crossing survive substantial distance-estimate drift',()=>{
+  for(const [checkpoint,lap] of [[15,1],[31,2]])for(const offset of [-250,-80,80,250]){
+    const g=race(),p=g.players[0],distance=(checkpoint+1)*TRACK.length/RULES.gates;
+    place(p,distance-10,46,440);p.checkpoint=checkpoint;p.lap=lap;p.progress+=offset;
+    step(g,1/120);assert.equal(p.checkpoint,checkpoint,'distance alone cannot award a lap');
+    run(g,.05);assert.equal(p.checkpoint,checkpoint+1);assert.equal(p.lap,2);
+    if(checkpoint===15){assert.equal(p.finishTime,null);assert.ok(Math.abs(p.progress-TRACK.length)<30,'crossing rebases the estimate for the next lap');}
+    else{assert.notEqual(p.finishTime,null);assert.equal(p.progress,TRACK.length*2);}
+  }
+});
 test('Recovery returns behind the last checkpoint, costs nitro and has a cooldown',()=>{
   const g=race(),p=g.players[0];p.checkpoint=5;place(p,TRACK.length*5.8/RULES.gates,120,300);p.nitro=70;
   assert.equal(recover(g,p),true);assert.equal(p.checkpoint,5);assert.ok(p.progress<5*TRACK.length/RULES.gates);assert.equal(p.nitro,55);assert.equal(p.speed,0);
@@ -113,7 +168,10 @@ test('Four- and eight-kart packs complete both laps through every gate in finish
     for(let n=0;n<125*60&&g.phase!=='ended';n++)step(g,1/60);
     assert.equal(g.phase,'ended');assert.equal(g.endReason,'finish');assert.ok(g.time<90);
     const list=standings(g);assert.deepEqual(g.winners,[list[0].id]);
-    for(const p of list){assert.equal(p.checkpoint,32);assert.ok(p.finishTime>45&&p.finishTime<90);assert.ok(Number.isFinite(p.nitro));assert.ok(p.bestLap>20);}
+    for(const p of list){
+      assert.equal(p.checkpoint,32);assert.ok(p.finishTime>45&&p.finishTime<90);assert.ok(Number.isFinite(p.nitro));assert.ok(p.bestLap>20);
+      assert.ok(Math.abs((p.x-START_FINISH.x)*START_FINISH.tx+(p.y-START_FINISH.y)*START_FINISH.ty)<1e-7);
+    }
     assert.deepEqual(list.map(p=>p.score),POINTS[count]);
     const snapshot=JSON.stringify(g);step(g,.1);assert.equal(JSON.stringify(g),snapshot);
   }

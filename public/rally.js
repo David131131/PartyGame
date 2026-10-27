@@ -1,14 +1,14 @@
 import {createPlayer as basePlayer,COLORS,POINTS} from './engine.js';
-import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot} from './rallyTrack.js';
+import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot,crossStartFinish} from './rallyTrack.js';
 export {TRACK,COLORS};
 export const RULES=Object.freeze({laps:2,duration:120,countdown:3,speed:440,acceleration:245,
   nitroSpeed:650,nitroCost:35,nitroDuration:1.15,grassSpeed:195,brakeSpeed:145,
-  radius:29,turnRate:1.95,driftTurnRate:2.35,grip:10,driftGrip:3.7,gates:16,finishGrace:10});
+  radius:29,turnRate:1.35,driftTurnRate:2.35,grip:10,driftGrip:3.7,gates:16,finishGrace:10});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function createPlayer(id,name,bot=false,color=null,hat=0){return basePlayer(id,name,bot,color,hat);}
 export function createGame(players){
-  return {...RULES,phase:'ready',time:-RULES.countdown,winners:[],firstFinishAt:null,endReason:null,
+  return {...RULES,inputMode:'rally',phase:'ready',time:-RULES.countdown,winners:[],firstFinishAt:null,endReason:null,
     players:players.map((p,i)=>{
       const start=gridSlot(i,players.length);
       return {...p,x:start.x,y:start.y,angle:start.angle,vx:0,vy:0,gridLane:start.lane,gridRow:start.row,
@@ -20,6 +20,7 @@ export function createGame(players){
 }
 export function standings(g){return [...g.players].sort((a,b)=>{
   if(a.finishTime!==null||b.finishTime!==null)return (a.finishTime??Infinity)-(b.finishTime??Infinity);
+  if(a.alive!==b.alive)return a.alive?-1:1;
   return b.progress-a.progress;
 });}
 export function finishRemaining(g){return g.firstFinishAt===null?null:Math.max(0,g.firstFinishAt+g.finishGrace-g.time);}
@@ -76,7 +77,9 @@ function drive(g,p,dt,input){
   forward+=clamp(target-forward,-(input.brake?690:p.offroad?500:380)*dt,(p.boostLeft>0?520:g.acceleration)*dt);
   lateral*=Math.exp(-(p.offroad?6:drift?g.driftGrip:g.grip)*dt);
   p.vx=fx*forward-fy*lateral;p.vy=fy*forward+fx*lateral;
-  const max=target+20,speed=Math.hypot(p.vx,p.vy);
+  // Boost release and braking use the deceleration above, rather than abruptly
+  // clamping a moving kart back to cruising speed in a single physics step.
+  const max=g.nitroSpeed+20,speed=Math.hypot(p.vx,p.vy);
   if(speed>max&&!p.offroad){p.vx*=max/speed;p.vy*=max/speed;}
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.slip=Math.atan2(lateral,Math.max(1,forward));
   // A soft grass shoulder followed by a real safety fence. Swept small steps
@@ -90,7 +93,7 @@ function drive(g,p,dt,input){
 }
 export function resolveCollisions(g){
   for(let i=0;i<g.players.length;i++)for(let j=i+1;j<g.players.length;j++){
-    const a=g.players[i],b=g.players[j];if(a.finishTime!==null||b.finishTime!==null)continue;
+    const a=g.players[i],b=g.players[j];if(!a.alive||!b.alive||a.finishTime!==null||b.finishTime!==null)continue;
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),diameter=g.radius*2;
     if(d>=diameter)continue;
     const nx=d>1e-6?dx/d:1,ny=d>1e-6?dy/d:0,overlap=(diameter-d)/2+.02;
@@ -103,28 +106,61 @@ export function resolveCollisions(g){
     }
   }
 }
-function progress(g,p,from,dt){
+export function drivingInput(raw={}){
+  return {steer:raw.steer??raw.x??0,brake:raw.brake??(Number(raw.y)>0||raw.action===true),
+    drift:raw.drift??raw.dash===true,nitro:raw.nitro??raw.jump===true,recover:raw.recover??raw.interact===true};
+}
+// Client prediction shares the real driving/terrain/bumper physics. Opponents
+// are disposable copies; checkpoints, finish times and scores stay authoritative.
+export function stepPlayer(g,p,dt,raw={},options={}){
+  if(g.phase!=='playing'||!p.alive||p.finishTime!==null)return;
+  let left=Number.isFinite(dt)?clamp(dt,0,.1):0,elapsed=0;
+  const input=drivingInput(raw);
+  while(left>1e-8){
+    const slice=Math.min(left,1/120);left-=slice;elapsed+=slice;
+    const ctx={...g,time:g.time-dt+elapsed};drive(ctx,p,slice,input);
+    if(options.predict){
+      const ahead=clamp((options.ahead||0)+elapsed,0,.12);
+      const others=g.players.filter(q=>q.id!==p.id).map(q=>({...q,x:q.x+(q.vx||0)*ahead,y:q.y+(q.vy||0)*ahead}));
+      resolveCollisions({...ctx,players:[p,...others]});
+    }
+    p.speed=Math.hypot(p.vx,p.vy);
+    const near=nearestRoad(p.x,p.y),delta=arcDelta(p.roadS,near.s);p.roadS=near.s;
+    if(Math.abs(delta)<Math.max(48,p.speed*slice*2.5))p.progress+=delta;
+  }
+}
+function progress(g,p,from,dt,before){
   const near=nearestRoad(p.x,p.y),delta=arcDelta(p.roadS,near.s);p.roadS=near.s;
   // Adjacent arms of a hairpin cannot teleport the lap counter forward.
-  const old=p.progress;
   if(Math.abs(delta)<Math.max(48,p.speed*dt*2.5))p.progress+=delta;
   const gate=TRACK.length/g.gates;
-  while(p.progress>=(p.checkpoint+1)*gate&&p.checkpoint<g.gates*g.laps){
+  while(p.checkpoint<g.gates*g.laps){
+    const next=p.checkpoint+1,lapLine=next%g.gates===0;
+    // Sequential gates prevent shortcuts; the shared painted stripe decides
+    // the precise lap/finish time even if road projection differs slightly.
+    const crossing=lapLine?crossStartFinish(before,p):null;
+    if(lapLine?crossing===null:p.progress<next*gate)break;
     p.checkpoint++;
-    if(p.checkpoint%g.gates===0){
-      const threshold=p.checkpoint*gate,at=from+dt*clamp((threshold-old)/Math.max(1e-6,p.progress-old),0,1);
+    if(lapLine){
+      // Hairpin projections may jump between adjacent road segments. Their
+      // accumulated estimate can drift even during a valid lap; earned gates
+      // and the physical stripe are authoritative. Rebase on every lap.
+      p.progress=next*gate+arcDelta(0,near.s);
+      const at=from+dt*crossing;
       p.lastLap=at-p.lapStartedAt;p.bestLap=p.bestLap===null?p.lastLap:Math.min(p.bestLap,p.lastLap);p.lapStartedAt=at;
       if(p.checkpoint===g.gates*g.laps){
+        p.x=before.x+(p.x-before.x)*crossing;p.y=before.y+(p.y-before.y)*crossing;
+        p.progress=p.checkpoint*gate;p.roadS=0;
         p.finishTime=at;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;
         if(g.firstFinishAt===null||at<g.firstFinishAt)g.firstFinishAt=at;
       }
     }
   }
-  p.lap=Math.min(g.laps,1+Math.floor(Math.max(0,p.progress)/TRACK.length));
+  p.lap=Math.min(g.laps,1+Math.floor(p.checkpoint/g.gates));
 }
 function finish(g,reason){
   g.phase='ended';g.endReason=reason;const ranked=standings(g);g.winners=[ranked[0].id];
-  ranked.forEach((p,i)=>{p.place=i+1;p.score=(POINTS[g.players.length]||POINTS[8])[i]??0;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;});
+  ranked.forEach((p,i)=>{p.place=i+1;p.roundPoints=(POINTS[g.players.length]||POINTS[8])[i]??0;p.score=(p.score||0)+p.roundPoints;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;});
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ready'||g.phase==='ended')return;
@@ -136,15 +172,15 @@ export function step(g,dt,inputs={}){
     if(deadline-g.time<=1e-8){g.time=deadline;finish(g,g.firstFinishAt===null?'time':'finish');break;}
     const slice=Math.min(left,1/120,deadline-g.time);left-=slice;
     if(g.phase==='countdown'){g.time+=slice;if(g.time>=0){g.time=0;g.phase='playing';}continue;}
-    const from=g.time;g.time+=slice;
+    const from=g.time,before=g.players.map(p=>({x:p.x,y:p.y}));g.time+=slice;
     g.players.forEach((p,i)=>{
-      if(p.finishTime!==null)return;
+      if(!p.alive||p.finishTime!==null)return;
       if(p.bot){drive(g,p,slice,botInput(g,p,i));return;}
       const raw=inputs[p.id]||{};
-      drive(g,p,slice,{steer:raw.steer??raw.x??0,brake:raw.brake??(Number(raw.y)<0||raw.action===true),drift:raw.drift??raw.dash===true,nitro:raw.nitro??raw.jump===true,recover:raw.recover===true});
+      drive(g,p,slice,drivingInput(raw));
     });
     resolveCollisions(g);
-    for(const p of g.players)if(p.finishTime===null){p.speed=Math.hypot(p.vx,p.vy);progress(g,p,from,slice);}
+    for(const [i,p] of g.players.entries())if(p.alive&&p.finishTime===null){p.speed=Math.hypot(p.vx,p.vy);progress(g,p,from,slice,before[i]);}
     const endAt=g.firstFinishAt===null?g.duration:g.firstFinishAt+g.finishGrace;
     if(endAt-g.time<=1e-8){g.time=endAt;finish(g,g.firstFinishAt===null?'time':'finish');}
   }

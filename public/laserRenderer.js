@@ -60,9 +60,10 @@ export class Renderer{
       const walk=p.jump>0?-1:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
       sprite(c,x,y-7-height-(p.alive?0:Math.min(22,age*24)),COLORS[p.color??i%8],scale,p.face,walk,!p.alive,hatImage(p.hat),p.skin,clock);
       c.restore();
-      // Names follow the player below the feet, leaving hats and jumps clear.
-      const label=p.id===me?'YOU':p.name.slice(0,9),lx=Math.max(x0+44,Math.min(x0+w-44,x));
-      drawPartyPanel(c,lx-43,y+15,86,25,'panel',7);text(c,label,lx,y+32,14,p.id===me?'#59804a':'#7c6386');
+      // Names sit to the right of each lane so a tall 8-slime column stays readable.
+      const label=p.id===me?'YOU':p.name.slice(0,9),lx=x+52;
+      drawPartyPanel(c,lx-6,y-2,Math.max(74,label.length*9+18),22,'panel',6);
+      text(c,label,lx+2,y+13,13,p.id===me?'#59804a':'#7c6386','left');
       if(!p.alive){
         text(c,'OUT',x+70,y+5,18,'#be6589');
         if(age<.6)for(let k=0;k<9;k++){
@@ -86,7 +87,7 @@ export class Renderer{
     text(c,'WAVE '+String(wave).padStart(2,'0')+'     SPEED '+speed.toFixed(2)+'×',488,80,20,'#89628d');
     text(c,'JUMP OVER THE PINK BEAM',488,104,15,'#6c8162');
     drawPartyPanel(c,compact?130:280,597,compact?700:530,34,'panel',9);
-    const status=!self?.alive?'YOU ARE OUT · WATCH THE LAST SLIMES':self.jump>0?'AIRBORNE · KEEP MOVING':'WASD / STICK: MOVE · SPACE / JUMP: HOP';
+    const status=!self?.alive?'YOU ARE OUT · WATCH THE LAST SLIMES':self.jump>0?'AIRBORNE · CLEARING THE BEAM':'STAND YOUR LANE · SPACE / JUMP: HOP';
     text(c,status,compact?480:545,620,15,'#6b557d');
     text(c,'SHARED START',x0+70,y0-26,16,'#677855');
     text(c,'← LASERS',x0+w-45,y0-26,16,'#b25383');

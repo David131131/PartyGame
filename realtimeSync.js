@@ -2,13 +2,16 @@ import {cleanFrame,INPUT_DT} from './public/netProtocol.js';
 export {INPUT_DT};
 // Clients submit intent, never elapsed time, position, velocity or outcomes.
 // Exactly one fixed-size frame can be applied per player/server tick.
-export function enqueueRound(controllers,id,frames,now){
+export function enqueueRound(controllers,id,frames,now,mode=null){
   const state=controllers[id]??={queue:[],received:0,at:now};
   for(const value of frames.slice(0,24)){
     const frame=cleanFrame(value);if(!frame||frame.seq<=state.received)continue;
     state.received=frame.seq;state.at=now;state.queue.push(frame);
   }
-  if(state.queue.length>6){const skipped=state.queue.splice(0,state.queue.length-6);state.skipped=skipped.at(-1).seq;}
+  if(state.queue.length>6){
+    const skipped=state.queue.splice(0,state.queue.length-6);state.skipped=skipped.at(-1).seq;
+    if(mode==='rally')for(const key of ['jump','interact'])if(skipped.some(frame=>frame[key]))state.queue[0][key]=true;
+  }
   return state.received;
 }
 export function roundInputs(g,controllers,legacy,now){
@@ -17,20 +20,23 @@ export function roundInputs(g,controllers,legacy,now){
     const state=controllers[p.id];
     if(state){
       if(state.skipped){p.ackSeq=state.skipped;state.skipped=0;}
-      if(now-state.at>350){p.ackSeq=state.received;state.queue.length=0;}
+      if(now-state.at>350){p.ackSeq=state.received;state.queue.length=0;state.held=null;}
       const frame=state.queue.shift();
-      if(frame){p.ackSeq=frame.seq;inputs[p.id]=frame;}
+      if(frame){
+        p.ackSeq=frame.seq;inputs[p.id]=frame;
+        if(g.inputMode==='rally')state.held={x:frame.x,y:frame.y,action:frame.action,dash:frame.dash,jump:false,interact:false};
+      }else if(g.inputMode==='rally'&&state.held)inputs[p.id]={...state.held};
     }else if(legacy[p.id]&&now-legacy[p.id].at<350){
       inputs[p.id]={...legacy[p.id]};
       // HTTP compatibility path also treats buttons as one-shot events.
-      for(const key of ['jump','action','dash','interact'])legacy[p.id][key]=false;
+      for(const key of g.inputMode==='rally'?['jump','interact']:['jump','action','dash','interact'])legacy[p.id][key]=false;
     }
   }
   return inputs;
 }
 export function releaseRound(g,controllers,id){
   const state=controllers[id],p=g.players.find(p=>p.id===id);
-  if(state){state.queue.length=0;state.skipped=0;if(p)p.ackSeq=state.received;}
+  if(state){state.queue.length=0;state.skipped=0;state.held=null;if(p)p.ackSeq=state.received;}
   if(p)p.dx=p.dy=0;
 }
 export class SnapshotEncoder{

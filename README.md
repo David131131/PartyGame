@@ -16,8 +16,8 @@ npm start
 ```
 
 Open http://localhost:4173/ (`/home` opens the animated main menu).
-The SOLO menu also includes **Slime Rally · Demo**, a separate racing prototype
-at `/rally` with three bots. It is not registered for multiplayer parties yet.
+The game shelf includes **Slime Rally** for 2–8 player online parties. The SOLO
+menu retains **Slime Rally · Demo** at `/rally`, with three bots.
 The racing kart uses real low-poly 3D geometry; `/rally-kart` opens its interactive
 model preview. The editable vehicle asset is `Models/slime-rally-kart.glb`.
 For friends on the same Wi-Fi, start with `HOST=0.0.0.0 npm start` and share this
@@ -41,7 +41,7 @@ the same movement speed and game rules.
 - Laser Hop: freely move and jump over accelerating, right-to-left laser sweeps.
   Beams warn before firing, arrive closer together over time, and eliminate
   grounded players they touch. Last survivor wins; 90-second limit.
-- Slime Rally (SOLO demo): two laps of the expanded Jelly Gardens circuit,
+- Slime Rally (online + SOLO demo): two laps of the expanded Jelly Gardens circuit,
   four karts side by side on a wide launch straight that gradually narrows,
   auto acceleration,
   A/D or left/right steering, hold Shift to drift and release for a mini turbo
@@ -52,7 +52,14 @@ the same movement speed and game rules.
   starts a full ten-second countdown; results use finish order followed by the
   remaining drivers' progress at the deadline. Without a finisher, the race ends
   at 120 seconds. Landscape phones have steering, drift, nitro and spectator
-  buttons; P/Esc pauses. No new dependencies or generated art assets.
+  buttons, including RESET for recovery; P/Esc pauses the solo demo only.
+  Online uses immediate local driving prediction, smooth opponent car/headings,
+  held drift/brake across short packet gaps, and server-confirmed finishes.
+  Normal steering is 31% gentler; drifting retains its tighter turning rate.
+  Both laps and the finish use the painted start-grid stripe, crossed forward
+  after all required checkpoints. Tire-friction and nitro-rush sounds follow
+  actual driving in both modes, and stop on mute, pause or finish.
+  Placement points add to the party total. No new dependencies or art assets.
 
 Rooms support shuffled game lineups, between-round READY, cumulative placement
 points, a final podium and choosing another lineup in the same room. The

@@ -55,6 +55,19 @@ export function nearestRoad(x,y){
 }
 export function arcDelta(a,b){let d=b-a;if(d>length/2)d-=length;if(d< -length/2)d+=length;return d;}
 
+// One physical stripe for the starting grid, both lap crossings and the finish.
+// A lap must cross its paved span in the race direction, not just accumulate s.
+export const START_FINISH=Object.freeze({...pointAt(0),depth:48});
+export function crossStartFinish(before,after){
+  const line=START_FINISH;
+  const a=(before.x-line.x)*line.tx+(before.y-line.y)*line.ty;
+  const b=(after.x-line.x)*line.tx+(after.y-line.y)*line.ty;
+  if(a>0||b<=0||b-a<=1e-8)return null;
+  const fraction=-a/(b-a),x=before.x+(after.x-before.x)*fraction,y=before.y+(after.y-before.y)*fraction;
+  const lateral=-(x-line.x)*line.ty+(y-line.y)*line.tx;
+  return Math.abs(lateral)<=line.width/2?fraction:null;
+}
+
 // Tire stacks are solid, placed just outside selected bends. The remaining
 // grass shoulders can be cut at a speed cost; sequential gates prevent skips.
 TRACK.bumpers=[.245,.255,.355,.365,.46,.47,.57,.58,.72,.73,.83,.84].map((f,i)=>{

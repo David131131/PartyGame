@@ -1,5 +1,6 @@
 import {createGame,createPlayer,start,step,standings,finishRemaining,RULES,TRACK} from './rally.js';
 import {spectatorView} from './rallySpectator.js';
+import {RallyDrivingSound} from './rallyAudio.js';
 import {Renderer} from './rallyRenderer.js';
 import {preparePartyUI} from './partyUI.js';
 import {HATS} from './engine.js';
@@ -9,17 +10,18 @@ let name='Player 1',color=0,hat=0;
 try{name=sessionStorage.getItem('partygame-name')||name;color=Number(sessionStorage.getItem('partygame-color'))||0;hat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
 color=Math.max(0,Math.min(7,color));if(!HATS.includes(hat))hat=0;
 const roster=()=>[createPlayer('me',name,false,color,hat),...['Mochi','Nova','Pixel'].map((n,i)=>createPlayer('bot'+i,n,true,(color+i+1)%8))];
-let game=createGame(roster()),paused=false,sound=true,audio,last=performance.now(),acc=0,uiClock=0,lastCount=0,lastHit=0,wasBoost=false,lastAward=-1;
+let game=createGame(roster()),paused=false,sound=true,audio,last=performance.now(),acc=0,uiClock=0,lastCount=0,lastHit=0,lastAward=-1;
+const drivingSound=new RallyDrivingSound(()=>audio??=new AudioContext());
 let watching=false,spectatorId=null,launchBoostUsed=false;
 const keys=new Set(),touch=new Map();
 const format=t=>{t=Math.max(0,t);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');};
-function clear(){keys.clear();touch.clear();for(const b of document.querySelectorAll('.held'))b.classList.remove('held');}
+function clear(){keys.clear();touch.clear();drivingSound.stop();for(const b of document.querySelectorAll('.held'))b.classList.remove('held');}
 function tone(from,to,duration=.1,gain=.035,type='triangle'){
   if(!sound)return;
   try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+duration);v.gain.setValueAtTime(gain,t);v.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+duration+.02);}catch{}
 }
 function focus(){canvas.focus({preventScroll:true});}
-function begin(){game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;wasBoost=false;lastAward=-1;watching=false;spectatorId=null;launchBoostUsed=false;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
+function begin(){game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;lastAward=-1;watching=false;spectatorId=null;launchBoostUsed=false;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
 function syncSpectator(){
   const view=spectatorView(game,'me',spectatorId);
   if(view.active!==watching){watching=view.active;clear();if(watching){tone(750,1300,.2,.04);focus();}}
@@ -38,7 +40,7 @@ function pause(){
   if(paused){$('card-eyebrow').textContent='TAKE A PIT STOP';$('card-title').textContent='Race paused';$('card-description').textContent='Your racing line will be right here.';$('race-guide').hidden=true;$('results').hidden=true;$('restart').hidden=false;$('card-note').textContent='P / Esc to resume';$('race-action').textContent='BACK ON TRACK ↗';$('race-action').focus();}else focus();
 }
 $('race-action').onclick=()=>{if(paused)pause();else begin();};$('restart').onclick=begin;$('pause').onclick=pause;
-$('sound').onclick=()=>{sound=!sound;$('sound').textContent='SFX '+(sound?'ON':'OFF');$('sound').setAttribute('aria-label',sound?'Disable sound effects':'Enable sound effects');focus();};
+$('sound').onclick=()=>{sound=!sound;if(!sound)drivingSound.stop();$('sound').textContent='SFX '+(sound?'ON':'OFF');$('sound').setAttribute('aria-label',sound?'Disable sound effects':'Enable sound effects');focus();};
 for(const [id,value] of [['steer-left','left'],['steer-right','right'],['brake','brake'],['drift','drift'],['nitro','nitro']]){
   const b=$(id);
   b.addEventListener('pointerdown',e=>{if(b.disabled)return;e.preventDefault();b.setPointerCapture(e.pointerId);touch.set(e.pointerId,value);b.classList.add('held');});
@@ -110,12 +112,12 @@ function update(){
     const n=Math.max(1,Math.ceil(-game.time));if(n!==lastCount){lastCount=n;tone(350+(3-n)*120,350+(3-n)*120,.13,.035,'square');}
   }else if(lastCount){lastCount=0;tone(700,1200,.2,.04);}
   if(p.hitSerial!==lastHit){lastHit=p.hitSerial;tone(170,45,.16,.055,'square');}
-  if(p.boostLeft>0&&!wasBoost)tone(140,700,.38,.04,'sawtooth');wasBoost=p.boostLeft>0;
   if(p.driftAwardAt!==undefined&&p.driftAwardAt!==lastAward){lastAward=p.driftAwardAt;tone(1000,1600,.17,.035);}
 }
 function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(!paused&&!portrait.matches){acc+=dt;while(acc>=1/60){const phase=game.phase;step(game,1/60,{me:input()});acc-=1/60;if(phase!=='ended'&&game.phase==='ended')results();}}else acc=0;
-  const view=syncSpectator();renderer.draw(game,'me',now/1000,view.target.id);uiClock+=dt;if(uiClock>.08){update();uiClock=0;}requestAnimationFrame(frame);
+  const view=syncSpectator();drivingSound.update(game,game.players[0],sound&&!paused&&!portrait.matches&&!document.hidden);
+  renderer.draw(game,'me',now/1000,view.target.id);uiClock+=dt;if(uiClock>.08){update();uiClock=0;}requestAnimationFrame(frame);
 }
 update();requestAnimationFrame(frame);

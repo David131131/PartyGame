@@ -60,7 +60,12 @@
 .ready-status{font-size:11px;color:#587585;min-height:16px;margin:4px 0 8px}
 /* 3-second game intro overlay. */
 /* Slime Rally paints its own race HUD and start lights on the canvas. */
-body[data-game="rally"] .players-card,body[data-game="rally"] #timer,body[data-game="rally"] #alive,body[data-game="rally"] .arena-coordinate,body[data-game="rally"] #countdown,body[data-game="rally"] #dash-status,body[data-game="rally"] .spectating{display:none!important}
+body[data-game="rally"] .players-card,body[data-game="rally"] #timer,body[data-game="rally"] #alive,body[data-game="rally"] .arena-coordinate,body[data-game="rally"] #countdown,body[data-game="rally"] #dash-status{display:none!important}
+body[data-game="rally"] .spectating{top:auto;bottom:14px;z-index:4;padding:9px 14px}
+body[data-game="rally"] .spectate-nav{display:flex!important;align-items:center;gap:12px}
+body[data-game="rally"] .spectate-nav button{width:40px;height:38px}
+body[data-game="rally"] .spectate-nav b{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-game="rally"][data-self="dead"] .touch-controls{display:none}
 .game-intro{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:#0d1c2a55;pointer-events:none;transition:opacity .35s}
 .game-intro[hidden]{display:none}
 .game-intro.out{opacity:0}

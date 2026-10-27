@@ -1,5 +1,5 @@
 import {TRACK,COLORS,standings,angleDelta} from './rally.js';
-import {pointAt,nearestRoad,roadWidthAt,gridSlot} from './rallyTrack.js';
+import {pointAt,nearestRoad,roadWidthAt,gridSlot,START_FINISH} from './rallyTrack.js';
 import {sprite,hatImage} from './renderer.js';
 import {drawPartyPanel,partyFont} from './partyUI.js';
 import {createKartModel,kartPolygons,kartVertex} from './rallyKart.js';
@@ -130,8 +130,8 @@ function buildScenery(){
     c.restore();
   }
   // The checkered start line runs across every driving lane.
-  const start=pointAt(0);c.save();c.translate(start.x,start.y);c.rotate(start.angle);
-  for(let col=0;col<3;col++)for(let row=0;row<TRACK.startWidth/16;row++)rect(c,col*16-24,row*16-TRACK.startWidth/2,16,16,(row+col)%2?'#6b4d70':'#fff9dc');
+  const start=START_FINISH;c.save();c.translate(start.x,start.y);c.rotate(start.angle);
+  for(let col=0;col<3;col++)for(let row=0;row<start.width/16;row++)rect(c,col*16-start.depth/2,row*16-start.width/2,16,16,(row+col)%2?'#6b4d70':'#fff9dc');
   c.restore();
   const clearOfRoad=(x,y,pad)=>nearestRoad(x,y).distance>nearestRoad(x,y).width/2+pad&&!(x>1700&&x<2110&&y>990&&y<1320);
   const addTree=(x,y,size,pink)=>{
@@ -164,6 +164,8 @@ function buildScenery(){
   }
   for(const b of TRACK.bumpers)props.push({kind:'tire',...b});
   const board=(x,y,label,sub)=>props.push({kind:'board',x,y,label,sub});
+  board(START_FINISH.x-START_FINISH.ty*(START_FINISH.width/2+85),
+    START_FINISH.y+START_FINISH.tx*(START_FINISH.width/2+85),'START / FINISH','2 LAPS · SAME LINE');
   board(2100,2810,'NITRO STRAIGHT','FOUR WIDE · OPEN IT UP');board(2930,1120,'JELLY HAIRPINS','BRAKE · DRIFT · RELEASE');
   board(1050,1060,'BLOSSOM S','LINK YOUR TURNS');
   // Party flags beside the common starting grid.
@@ -306,7 +308,7 @@ export class Renderer{
     drawPartyPanel(c,x,y,mw,mh,'panel',12);
     const scale=Math.min((mw-22)/TRACK.width,(mh-22)/TRACK.height),ox=x+mw/2-TRACK.width*scale/2,oy=y+mh/2-TRACK.height*scale/2;
     c.save();c.translate(ox,oy);c.scale(scale,scale);roadShape(c,0,'#b4b78d');roadShape(c,-35,'#e5d9b4');
-    const start=pointAt(0);c.save();c.translate(start.x,start.y);c.rotate(start.angle);rect(c,-22,-TRACK.startWidth/2,44,TRACK.startWidth,'#785189');c.restore();
+    const start=START_FINISH;c.save();c.translate(start.x,start.y);c.rotate(start.angle);rect(c,-start.depth/2,-start.width/2,start.depth,start.width,'#785189');c.restore();
     for(const p of [...g.players.filter(p=>p.id!==me),...g.players.filter(p=>p.id===me)]){
       if(p.id===me){
         c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.beginPath();c.moveTo(10/scale,0);c.lineTo(-7/scale,-6/scale);c.lineTo(-4/scale,0);c.lineTo(-7/scale,6/scale);c.closePath();
@@ -324,7 +326,8 @@ export class Renderer{
     const c=this.c,box=this.canvas.getBoundingClientRect(),w=1280,h=Math.max(300,Math.round(w*box.height/Math.max(1,box.width)));
     if(this.canvas.width!==w||this.canvas.height!==h){this.canvas.width=w;this.canvas.height=h;}
     c.imageSmoothingEnabled=false;this.scenery??=buildScenery();
-    if(this.game!==g){this.game=g;this.camera=null;this.following=null;this.marks=[];this.lastMark=0;}
+    const raceKey=g.networkRoundKey??g;
+    if(this.game!==raceKey){this.game=raceKey;this.camera=null;this.following=null;this.marks=[];this.lastMark=0;}
     const self=g.players.find(p=>p.id===following)||g.players.find(p=>p.id===me)||g.players[0],dt=Math.min(.05,clock-this.lastClock);this.lastClock=clock;
     // Cut directly to a new driver; smoothing across the island would sweep
     // the camera through scenery. Normal chase smoothing resumes immediately.
@@ -359,6 +362,7 @@ export class Renderer{
         if(prop.kind==='tree'&&selfAt&&at.depth<selfAt.depth&&Math.abs(at.x-selfAt.x)<85*at.scale)c.globalAlpha*=.35;
         this.prop(c,prop,at);
       }else{
+        if(!p.alive)c.globalAlpha*=.3;
         this.kart(c,p,clock,g,at,view);
         if(at.depth<1500){
           const label=p.id===me?'YOU':p.name.slice(0,10),size=Math.max(12,Math.min(17,15*at.scale)),width=size*6.4,y=at.y-90*at.scale;
@@ -372,7 +376,7 @@ export class Renderer{
     const list=standings(g),place=list.findIndex(p=>p.id===self.id)+1;
     drawPartyPanel(c,16,16,150,99,'panel',12);text(c,String(place).padStart(2,'0'),66,67,42,'#75438a');text(c,'/ '+g.players.length,121,66,21,'#9a849d');text(c,'LAP '+self.lap+' / '+g.laps,91,95,17);
     if(h>460){
-      drawPartyPanel(c,16,128,150,128,'panel',11);
+      drawPartyPanel(c,16,128,150,Math.max(128,list.length*27+20),'panel',11);
       list.forEach((p,i)=>{rect(c,29,146+i*27,8,8,COLORS[p.color??i]);text(c,(i+1)+'. '+(p.id===me?'YOU':p.name.slice(0,9)),46,155+i*27,15,p.id===self.id?'#536e38':'#8a718c','left');});
     }
     // Shared-arena extras: the solo page owns DOM nitro/countdown widgets, the
@@ -381,9 +385,9 @@ export class Renderer{
     if(arena){
       if(g.phase!=='ready'){
         const barW=Math.round(Math.min(230,w*.22)),barH=14,bx=24,by=h-70,boost=self.boostLeft>0,charge=Math.min(1,(self.driftCharge||0)/.4);
-        drawPartyPanel(c,bx-10,by-30,barW+22,54,'panel',8);
+        drawPartyPanel(c,bx-10,by-30,barW+45,54,'panel',8);
         rect(c,bx+2,by-16,12,20,'#8fd3ef');rect(c,bx+4,by-20,8,5,'#6bb6d8');rect(c,bx+5,by-12,6,10,'#eafbff');
-        text(c,'NITRO',bx+21,by-8,13,'#5c4769','left');
+        text(c,'NITRO '+Math.floor(self.nitro)+'%',bx+21,by-8,13,'#5c4769','left');
         rect(c,bx+21,by+1,barW,barH,'#ded0bd');rect(c,bx+22,by+2,Math.round((barW-2)*Math.max(0,Math.min(1,self.nitro/100))),barH-2,boost?'#79c8e8':'#b48ed6');
         if(self.drifting){
           rect(c,bx+21,by+17,barW,6,'#ded0bd');rect(c,bx+22,by+18,Math.round((barW-2)*charge),4,'#f2c46b');
@@ -396,10 +400,17 @@ export class Renderer{
       }else if(g.phase==='playing'&&g.time<.7){
         c.font=partyFont(110,true);c.textAlign='center';c.lineWidth=9;c.strokeStyle='#fff4d5';c.strokeText('GO!',w/2,h*.45);c.fillStyle='#74478c';c.fillText('GO!',w/2,h*.45);
       }
+      if((g.phase==='countdown'||g.phase==='playing'&&g.time<5)&&self.finishTime===null){
+        drawPartyPanel(c,w/2-185,18,370,40,'panel',9);text(c,'SPACE · NITRO     SHIFT · DRIFT',w/2,45,17);
+      }
+      if(g.phase==='playing'&&g.firstFinishAt!==null){
+        const left=Math.max(0,g.firstFinishAt+g.finishGrace-g.time);
+        drawPartyPanel(c,w/2-170,18,340,40,'panel',9);text(c,'CHECKERED FLAG · '+left.toFixed(1)+'s',w/2,45,19);
+      }
     }
     const near=nearestRoad(self.x,self.y),wrong=self.speed>100&&Math.abs(angleDelta(self.angle,Math.atan2(near.ty,near.tx)))>2.1;
     const notice=self.finishTime!==null?'ALL CARS FINISHED · RESULTS SOON':wrong?'WRONG WAY · TURN AROUND':self.offroad?'GRASS SLOWS YOU DOWN':self.boostLeft>0?'NITRO!':self.drifting?(self.driftCharge>=.4?'RELEASE SHIFT FOR MINI TURBO':'HOLD YOUR DRIFT'):g.time-self.driftAwardAt<1.2?'DRIFT BONUS +'+Math.round(self.driftAward)+' NITRO':null;
-    if(notice&&g.phase==='playing'){
+    if(notice&&g.phase==='playing'&&!(arena&&following!==me)){
       const width=notice.length*9+35;drawPartyPanel(c,w/2-width/2,h-48,width,33,'panel',8);text(c,notice,w/2,h-26,16,self.boostLeft>0?'#6c60ad':'#805e83');
     }
   }

@@ -25,6 +25,9 @@ test('Previous and next camera controls wrap through racing opponents and preser
   assert.equal(spectatorView(g,'me','mochi',-1).target.id,'pixel');
   g.players[3].progress=TRACK.length*1.95;
   assert.equal(spectatorView(g,'me','nova').target.id,'nova','a change of rank does not steal the camera');
+  g.players[2].alive=false;
+  assert.deepEqual(spectatorView(g,'me','nova').candidates.map(p=>p.id),['pixel','mochi']);
+  assert.equal(spectatorView(g,'me','nova').target.id,'pixel','retired drivers are skipped');
 });
 test('A watched driver crossing hands the camera to someone still racing, with a safe all-finished fallback',()=>{
   const g=race();g.players[0].finishTime=80;g.players[1].finishTime=80.2;

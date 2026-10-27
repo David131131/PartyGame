@@ -20,6 +20,13 @@ test('laser: 2–8 players share one start column with distinct vertical positio
     assert.equal(new Set(g.players.map(p=>p.y)).size,n);
     assert.ok(g.players.every(p=>p.alive&&p.jump===0&&p.jumpAt===null&&p.hat===17&&p.skin==='rainbow'&&p.score===7));
     assert.ok(g.players.every(p=>p.x>0&&p.x<g.cols&&p.y>0&&p.y<g.rows));
+    // A vertical column: same x, evenly spaced y, and the deck grows downward
+    // for large parties instead of squeezing bodies together.
+    const ys=g.players.map(p=>p.y).sort((a,b)=>a-b);
+    const gaps=ys.slice(1).map((y,i)=>y-ys[i]);
+    assert.ok(gaps.every(gap=>Math.abs(gap-gaps[0])<1e-6),'even spacing for '+n+' players');
+    assert.ok(g.rows>=RULES.minRows&&g.rows>=1.2*2+(n-1)*1.6-1e-9,'deck fits the column');
+    if(n===8)assert.ok(g.rows>12,'eight players extend the map downward');
     assert.equal(g.phase,'countdown');assert.equal(g.lasers.length,0);
   }
 });
@@ -33,12 +40,12 @@ test('laser: countdown ignores jumps and emits the first right-to-left beam only
   run(g,.4);
   assert.ok(g.lasers[0].x<g.cols+.5&&g.lasers[0].x>g.spawnX);
 });
-test('laser: jump has a real clearance window, lasts 0.8s, and permits movement in the air',()=>{
+test('laser: jump has a real clearance window, lasts 0.8s, and ignores steering input',()=>{
   const g=fixture(),p=g.players[0],start={x:p.x,y:p.y};
   step(g,.05,{p0:{jump:true,x:1,y:-1}});
   assert.equal(p.jumpAt,0);assert.ok(p.jump>0);
-  assert.ok(p.x>start.x&&p.y<start.y);
-  assert.ok(Math.abs(Math.hypot(p.x-start.x,p.y-start.y)-RULES.moveSpeed*.05)<1e-9);
+  assert.equal(p.x,start.x,'horizontal input never moves a grounded player');
+  assert.equal(p.y,start.y,'vertical input never moves a grounded player');
   assert.equal(jumpHeight(p,0),0);assert.equal(jumpHeight(p,.8),0);
   assert.equal(jumpHeight(p,.4),RULES.jumpPeak);
   run(g,.85,{p0:{jump:true}});
@@ -46,6 +53,7 @@ test('laser: jump has a real clearance window, lasts 0.8s, and permits movement 
   step(g,.01);step(g,.01,{p0:{jump:true}});
   assert.ok(p.jumpAt>.8,'a released and fresh press jumps immediately');
 });
+
 test('laser: a fast beam cannot tunnel through a grounded slime between frame endpoints',()=>{
   for(const dt of [1/30,1/60,.05]){
     const g=fixture(),[p,q]=g.players;airborne(q,.4);
@@ -129,54 +137,65 @@ test('laser: a departing finalist leaves the remaining player the winner before 
   step(g,1/60);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,['p0']);assert.equal(g.players[0].score,10);
 });
 
-test('laser: cardinal, diagonal and full-stick inputs have the same movement speed',()=>{
-  for(const input of [{x:1,y:0},{x:0,y:-1},{x:1,y:1},{x:Math.SQRT1_2,y:Math.SQRT1_2}]){
+test('laser: every steering input is ignored — players stay on their spawn spot',()=>{
+  for(const input of [{x:1,y:0},{x:0,y:-1},{x:1,y:1},{x:Math.SQRT1_2,y:Math.SQRT1_2},{x:-1,y:0}]){
     const g=fixture(),p=g.players[0],x=p.x,y=p.y;
     run(g,.1,{p0:input});
-    assert.ok(Math.abs(Math.hypot(p.x-x,p.y-y)-RULES.moveSpeed*.1)<1e-9);
+    assert.equal(p.x,x);assert.equal(p.y,y);assert.equal(p.dx,0);assert.equal(p.dy,0);
   }
-  const g=fixture(),p=g.players[0];step(g,.05,{p0:{x:NaN,y:Infinity}});
+  const g=fixture(),p=g.players[0];
+  step(g,.05,{p0:{x:NaN,y:Infinity}});
   assert.equal(p.x,g.spawnX);assert.equal(p.dx,0);assert.equal(p.dy,0);
 });
-test('laser: map edges contain grounded and jumping players; dead players cannot move',()=>{
-  for(const jump of [true,false]){
-    const g=fixture(),p=g.players[0];
-    p.x=g.cols-.55;p.y=.55;
-    run(g,.1,{p0:{x:1,y:-1,jump}});
-    assert.equal(p.x,g.cols-g.edgeMargin);assert.equal(p.y,g.edgeMargin);
-    p.alive=false;const x=p.x,y=p.y;
-    run(g,.1,{p0:{x:-1,y:1,jump}});assert.equal(p.x,x);assert.equal(p.y,y);
+
+test('laser: every spawn sits inside the deck and dead players never change position',()=>{
+  for(let n=2;n<=8;n++){
+    const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i,false,i)));
+    assert.ok(g.players.every(p=>p.x>0&&p.x<g.cols&&p.y>RULES.edgeMargin&&p.y<g.rows-RULES.edgeMargin),'spawns stay inside the deck for '+n+' players');
   }
+  const g=fixture(),p=g.players[0];
+  run(g,.1,{p0:{x:1,y:-1,jump:true}});
+  assert.equal(p.x,g.spawnX);assert.equal(p.y,1.2);
+  p.alive=false;const x=p.x,y=p.y;
+  run(g,.1,{p0:{x:-1,y:1,jump:true}});assert.equal(p.x,x);assert.equal(p.y,y);
 });
-test('laser: swept collision includes players moving toward or away from the beam',()=>{
+
+test('laser: steering cannot dodge a beam — only the jump window saves you',()=>{
   const toward=fixture(),away=fixture();
   airborne(toward.players[1],.4);airborne(away.players[1],.4);
   beam(toward,toward.spawnX+.42,3.2);beam(away,away.spawnX+.42,3.2);
   run(toward,.05,{p0:{x:1}});run(away,.05,{p0:{x:-1}});
-  assert.equal(toward.players[0].alive,false);
-  assert.equal(away.players[0].alive,true);
-  assert.ok(toward.players[0].x<toward.spawnX+RULES.moveSpeed*.05,'eliminated movement stops at actual contact time');
+  assert.equal(toward.players[0].alive,false,'steering right does not escape');
+  assert.equal(away.players[0].alive,false,'steering left does not escape');
+  assert.equal(away.players[0].x,away.spawnX,'the body never left its lane');
 });
-test('laser: moving left back through an already passed, slower beam is still a collision',()=>{
+
+test('laser: a beam already past the column never comes back',()=>{
   const g=fixture();airborne(g.players[1],.4);
-  beam(g,g.spawnX-.3,3.2);run(g,.05,{p0:{x:-1}});
-  assert.equal(g.players[0].alive,false);assert.equal(g.players[1].alive,true);
+  beam(g,g.spawnX-.6,3.2);run(g,.05,{p0:{x:-1}});
+  assert.equal(g.players[0].alive,true,'a beam left of the body only moves further left');
+  assert.equal(g.players[0].x,g.spawnX);
+  assert.ok(g.players.every(p=>p.cleared===1),'passing the column counts the wave');
 });
-test('laser: stopping at the left wall changes relative velocity before beam contact',()=>{
-  const g=fixture();g.players[0].x=.55;airborne(g.players[1],.4);
-  beam(g,.87,3.2);step(g,.05,{p0:{x:-1}});
-  assert.equal(g.players[0].alive,false);assert.equal(g.players[0].x,g.edgeMargin);
-  assert.ok(g.players[0].eliminatedAt>.013&&g.players[0].eliminatedAt<.05);
+
+test('laser: collision timing uses the beam speed only, since the body is static',()=>{
+  const g=fixture();airborne(g.players[1],.4);
+  beam(g,g.spawnX-.12,3.2);step(g,.05,{p0:{x:-1}});
+  assert.equal(g.players[0].alive,false);
+  assert.equal(g.players[0].x,g.spawnX);
+  assert.ok(g.players[0].eliminatedAt>=0&&g.players[0].eliminatedAt<.05);
 });
-test('laser: cleared waves track each moving player once, rather than the shared spawn column',()=>{
-  const g=fixture();g.players[0].x=3;g.players[1].x=9;
+
+test('laser: cleared waves count once for every slime in the shared column',()=>{
+  const g=fixture();
   for(const p of g.players)airborne(p,.3);
-  beam(g,6,12);step(g,.05);
-  assert.equal(g.players[0].cleared,0);assert.equal(g.players[1].cleared,1);
-  run(g,.25);
-  assert.ok(g.players.every(p=>p.alive&&p.cleared===1));
-  run(g,.1);assert.ok(g.players.every(p=>p.cleared===1));
+  beam(g,6,12);run(g,.2);
+  assert.ok(g.players.every(p=>p.alive&&p.cleared===1),'a beam crossing the column counts for everyone');
+  run(g,.25);assert.ok(g.players.every(p=>p.cleared===1));
+  for(const p of g.players){p.jumpAt=g.time-.3;p.jump=RULES.jumpDuration-.3;}
+  beam(g,6,12);run(g,.4);assert.ok(g.players.every(p=>p.cleared===2));
 });
+
 test('laser: a second beam launches before the first reaches the starting column',()=>{
   const g=fixture();g.nextLaserAt=0;step(g,.01);
   assert.ok(g.nextLaserAt<3,'first launch gap is under three seconds, previously almost five');

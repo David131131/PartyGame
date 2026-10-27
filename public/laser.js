@@ -2,7 +2,7 @@
 import {COLORS,awardPoints,createPlayer as basePlayer} from './engine.js';
 export {COLORS};
 
-export const RULES=Object.freeze({cols:18,countdown:3,duration:90,spawnX:5.4,
+export const RULES=Object.freeze({cols:18,countdown:3,duration:90,spawnX:5.4,spawnGap:1.6,spawnMargin:1.2,minRows:6,
   startSpeed:3.2,speedStep:.65,maxSpeed:12.3,moveSpeed:3.75,edgeMargin:.5,
   firstGap:1.8,minGap:1.25,gapStep:.04,beamWarning:.4,
   jumpDuration:.8,jumpPeak:1.2,clearance:.3,bodyRadius:.23,beamWidth:.12});
@@ -11,9 +11,15 @@ export function speedForWave(wave){return Math.min(RULES.maxSpeed,RULES.startSpe
 export function gapForWave(wave){return Math.max(RULES.minGap,RULES.firstGap-Math.max(0,wave-1)*RULES.gapStep);}
 export function createPlayer(id,name,bot=false,color=null,hat=0){return basePlayer(id,name,bot,color,hat);}
 export function createGame(players){
-  const g={...RULES,rows:players.length*2+2,phase:'countdown',time:-RULES.countdown,
+  // Everyone stands in one vertical column at the same x: the beams cross the
+  // whole height, so a shared column keeps every jump timing identical. The
+  // deck grows downward instead of squeezing bodies together for 6-8 players.
+  const n=players.length,margin=RULES.spawnMargin;
+  const rows=Math.max(RULES.minRows,Math.ceil(margin*2+(n-1)*RULES.spawnGap));
+  const yFor=i=>n<=1?rows/2:margin+(rows-margin*2)*(i/(n-1));
+  const g={...RULES,rows,phase:'countdown',time:-RULES.countdown,
     wave:0,speed:RULES.startSpeed,cleared:0,lasers:[],nextLaserAt:0,winners:[],endReason:null,
-    players:players.map((p,i)=>({...p,x:RULES.spawnX,y:(i+.5)*(players.length*2+2)/players.length,alive:true,dx:0,dy:0,face:1,
+    players:players.map((p,i)=>({...p,x:RULES.spawnX,y:yFor(i),alive:true,dx:0,dy:0,face:1,
       jump:0,jumpAt:null,jumpHeld:false,fallAt:null,eliminatedAt:null,hitWave:null,
       cleared:0,botWave:0}))};
   return g;
@@ -33,29 +39,19 @@ function launch(g){
   g.nextLaserAt=g.time+gapForWave(g.wave)+travel/g.speed-travel/speedForWave(g.wave+1);
 }
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-function direction(input){
-  let x=Number.isFinite(input?.x)?clamp(input.x,-1,1):0,y=Number.isFinite(input?.y)?clamp(input.y,-1,1):0;
-  const length=Math.hypot(x,y);if(length>1){x/=length;y/=length;}return {x,y};
-}
+// Bots share the column and only time jumps; per-bot error makes them fallible.
 function botInput(g,p,index){
-  const beat=Math.floor(g.time/2.6),tx=g.spawnX+Math.sin(beat*1.7+index*2.1)*2.6;
-  const ty=.9+(.5+.5*Math.sin(beat*1.3+index*2.7))*(g.rows-1.8);
-  const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);
-  const move=d<.06?{x:0,y:0}:{x:dx/d*Math.min(1,d/(g.moveSpeed*.03)),y:dy/d*Math.min(1,d/(g.moveSpeed*.03))};
-  // Stop changing horizontal approach speed near a beam; wandering through a
-  // target or choosing a new target mid-jump must not invalidate its timing.
-  if(g.lasers.some(b=>Math.abs(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time)<1.2))move.x=0;
-  if(p.jump>EPS)return {...move,jump:false};
-  const vx=(p.x<=g.edgeMargin+EPS&&move.x<0)||(p.x>=g.cols-g.edgeMargin-EPS&&move.x>0)?0:move.x*g.moveSpeed;
-  const approaches=g.lasers.map(beam=>({beam,until:(beam.x-p.x)/(beam.speed+vx)+Math.max(0,(beam.moveAt??0)-g.time)}))
-    .filter(a=>Number.isFinite(a.until)&&a.until>=0).sort((a,b)=>a.until-b.until);
-  const first=approaches[0];if(!first)return {...move,jump:false};
-  // Different timing errors make practice rivals fallible as the tempo rises.
-  // They use the same jump arc and swept collision rules as the human player.
-  const error=Math.sin(first.beam.id*2.39+index*4.17)*(.025+first.beam.id*.018*(1+index*.12));
-  const jump=first.until<=g.jumpDuration/2-error+EPS;
-  if(jump)p.botWave=first.beam.id;
-  return {...move,jump};
+  if(p.jump>EPS)return {jump:false};
+  let soonest=Infinity;
+  for(const beam of g.lasers){
+    const until=(beam.x-p.x)/beam.speed+Math.max(0,(beam.moveAt??0)-g.time);
+    if(Number.isFinite(until)&&until>=0)soonest=Math.min(soonest,until);
+  }
+  if(!Number.isFinite(soonest))return {jump:false};
+  const error=Math.sin((g.wave+1)*2.39+index*4.17)*(.025+(g.wave+1)*.018*(1+index*.12));
+  const jump=soonest<=g.jumpDuration/2-error+EPS;
+  if(jump)p.botWave=g.wave+1;
+  return {jump};
 }
 // Earliest unsafe contact during a tick. Checking the entire overlap interval
 // catches both a fast beam crossing between frames and landing inside a beam.
@@ -91,10 +87,11 @@ function finish(g,reason){
   g.winners=g.players.filter(p=>p.alive).map(p=>p.id);awardPoints(g);
 }
 function prepareMotion(g,p,input,from){
-  const move=direction(input),pressed=Boolean(input?.jump);
+  // Steering inputs are ignored on purpose: players stand on their spawn spot.
+  const pressed=Boolean(input?.jump);
   if(pressed&&!p.jumpHeld&&p.jump<=EPS)p.jumpAt=from;
   p.jumpHeld=pressed;
-  return {x:p.x,y:p.y,vx:move.x*g.moveSpeed,vy:move.y*g.moveSpeed};
+  return {x:p.x,y:p.y,vx:0,vy:0};
 }
 function applyMotion(g,p,m,elapsed){
   p.x=clamp(m.x+m.vx*elapsed,g.edgeMargin,g.cols-g.edgeMargin);

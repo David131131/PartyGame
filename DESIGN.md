@@ -386,12 +386,13 @@ codebase to tune.
 - **Entry**: SOLO → LASER HOP with three practice bots, or multiplayer shelf
   slot 05 for 2–8 humans. Supports introductions, shuffled party queues, READY,
   cumulative points, final podium and choosing another lineup in the same room.
-- **Shared start**: everyone has the same horizontal position, with separate
-  vertical starting positions, then can move freely across the deck with WASD,
-  arrows, joystick or the chosen touch D-pad. Movement is 3.75 tiles/s on every
-  control scheme, including in the air; diagonal inputs are normalized. Space or
-  JUMP uses the same jump arc while moving. Edges contain players; no dash,
-  pushing or midair double jump. Hats, colors and rainbow skins are retained.
+- **Shared start**: everyone stands in one vertical column at the same x. Players
+  cannot move at all — steering input is ignored, so the only action is a jump.
+  The deck height follows the party: `rows = max(6, 2×margin + (n−1)×1.6)`, so two
+  players sit on a compact 6-row board and eight players extend the map downward
+  to 14 rows, still one clean column (no squeezing). Space or JUMP uses the
+  0.8s jump arc. No dash, pushing or midair double jump. Hats, colors and rainbow
+  skins are retained.
 - **Beam**: a full-height pink laser sweeps from right to left. Speed starts at
   **3.2 tiles/s**, rises **0.65 per wave**, and caps at **12.3 tiles/s (3.84×)**.
   Beams now launch while previous beams are still crossing the board. The first
@@ -406,7 +407,8 @@ codebase to tune.
   whole swept contact interval using the player's relative movement, including
   takeoff/landing, backtracking through a passed beam and stopping at a wall.
   Each player's cleared count follows their position and counts each beam once.
-  Practice bots roam and briefly stabilize their horizontal approach near beams.
+  Practice bots never move either; they only time jumps, with per-bot error that
+  grows as waves speed up.
 - **Ending**: last surviving slime wins, or survivors share the win at 90 seconds.
   Simultaneous contacts are grouped; when a single survivor remains the round
   stops at that instant, before any later collision in the same frame. Placement
@@ -433,13 +435,20 @@ codebase to tune.
   use rounded timer intervals as simulated elapsed time. Clients generate the
   same fixed input frames at any render FPS, send at 30 Hz with immediate
   direction/action changes, and do not wait for each round trip before sending.
-- **Prediction**: all five engines expose the exact movement through
+- **Prediction**: all six engines expose the exact movement through
   `stepPlayer`. Only the local player's movement, jumps, dashes and eligible
   tunnel motion are predicted. Authority snapshots acknowledge simulated
   sequences, discard confirmed inputs and replay pending frames. Small visual
   corrections settle over 70 ms; deaths, hits and teleports snap. Replay and
   speculative movement are bounded during an outage. Peers interpolate over
   40 ms without the renderers' former extra exponential delay.
+  Rally uses its world-unit scale, a 70ms opponent buffer and shortest-angle
+  heading interpolation. Its shared driving step predicts local terrain,
+  steering, drift, nitro and recovery; nearby opponent contact uses disposable
+  projected copies and is reconciled against authoritative collisions.
+  Drift/brake remain held on every fixed frame, including multiple physics
+  frames per rendered frame. Missing server frames retain Rally's held inputs
+  for up to 350ms, with one-shot boost/recovery and explicit release/timeout.
 - **Authority**: the server owns hits, bomb transfers, shared tunnel locks,
   terrain/floor changes, pickups, cards, deaths and scoring. It applies at most
   one player input frame per physics tick; action deduplication, bounded recent
@@ -459,7 +468,7 @@ codebase to tune.
   peer snapshot measurements were 34–36 ms at approximately 30 snapshots/s;
   these are localhost measurements, not measurements of an Internet deployment.
 
-## 13. Slime Rally — Solo demo (2026-10-24)
+## 13. Slime Rally — Online + Solo (2026-10-26)
 
 An independent prototype at `/rally`, linked from the SOLO menu, plus a full
 online mode in the party rooms (game id `rally`): two clockwise laps of **Jelly
@@ -469,6 +478,16 @@ spectator camera and party scoring (shared 10/8/6/… place points). The engine
 exposes `needsStart()`/`start()` so the party server releases the race after the
 five-second intro hold, and its `step()` accepts both native frames
 (`steer/brake/drift/nitro`) and party frames (`x/y/jump/dash`).
+
+Online also maps positive y / S / down to braking, `action` to held touch brake,
+and `interact` / R / RESET to checkpoint recovery. Nitro decays back to cruising
+speed through the normal deceleration rather than snapping instantly. Race
+camera and skid history persist across snapshot objects using the round key.
+Eight-entry standings fit the HUD; finished drivers get the same opponent-camera
+switcher as solo, while disconnected karts stop participating in collisions.
+`roundPoints` records placement; final `score` adds those points to prior party
+points instead of replacing them. Eight live WebSocket clients, reconnect and
+the full ten-second finish window passed along with the full 286-test suite.
 
 - A roughly 13,685-unit circuit on a 4,000 × 2,900 map combines an overtaking
   straight, a double hairpin, an S section and wide bends. The road is 300 units
@@ -480,8 +499,10 @@ five-second intro hold, and its `step()` accepts both native frames
   shoulder permits modest inside cuts at reduced speed. Outer safety fences
   and visible tire stacks are physical obstacles. Sixteen sequential gates
   per lap stop start-line reversing, cross-island skips and recovery shortcuts.
-- Auto acceleration; A/D or left/right steer, S/down brakes. Hold Shift while
-  turning to reduce lateral grip and build a slide. Release a drift of at
+- Auto acceleration; A/D or left/right steer, S/down brakes.
+  Normal steering is 1.35 rad/s (31% below the previous 1.95); drift steering
+  remains 2.35 rad/s, making drift the tighter high-speed cornering option.
+  Hold Shift while turning to reduce lateral grip and build a slide. Release a drift of at
   least 0.4 seconds to receive a short mini turbo and 10–35 nitro. Holding Shift
   on a straight or on grass cannot farm drift bonuses.
 - Space spends 35 nitro on a 1.15-second burst. All drivers start at 70 with
@@ -493,6 +514,13 @@ five-second intro hold, and its `step()` accepts both native frames
   remain on the drivers. Map art is procedural and cached once.
 - R recovers 55 units behind the last earned checkpoint, stops the car and
   costs 15 nitro, with a two-second cooldown. Each driver finishes after two laps.
+  Both laps use `START_FINISH`, the painted checker stripe beside the common
+  spawn grid. Ordered gates plus a forward segment crossing within the paved
+  span decide lap completion, not accumulated projected distance alone. The
+  same crossing fraction gives the finish time and exact stopped position.
+  Nearest-road switches through hairpins can bias accumulated progress on a
+  valid racing line. Crossing never requires that estimate to be within a
+  small distance tolerance; each earned lap rebases progress to the stripe.
   The earliest crossing opens a full ten-second window, even if everyone finishes
   early or the window extends beyond 120 seconds. Without a finisher, the race
   ends at 120 seconds. Simulation stops exactly at the window deadline: finished
@@ -528,8 +556,13 @@ five-second intro hold, and its `step()` accepts both native frames
   drift controls, plus nitro. P/Esc pauses; blur/background/portrait pauses
   locally. This solo prototype does not change online pause behavior.
 
+`rallyAudio.js` shares continuous filtered tire-friction and nitro jet sounds
+between solo and online. Actual local driving state, including prediction,
+starts/stops the loops each frame; mute, pause, leaving and finish fade them out.
+
 Files: `rallyTrack.js`, `rally.js`, `rallySpectator.js`, `rallyRenderer.js`,
-`rallyKart.js`, `rallyApp.js`, `rally.html`, `rally.css`, `test/rally.test.js`,
+`rallyKart.js`, `rallyAudio.js`, `rallyApp.js`, `rally.html`, `rally.css`, `test/rally.test.js`,
+`test/rally-audio.test.js`,
 `test/rally-spectator.test.js`, and `test/rally-kart.test.js`.
 `/rally-kart` previews the same model from selectable/orbiting views. The editable
 seven-node GLB is `Models/slime-rally-kart.glb`; regenerate it using
