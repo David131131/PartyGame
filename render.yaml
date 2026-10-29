@@ -3,10 +3,15 @@ services:
     name: partygame
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev
+    region: virginia
+    branch: codex/partygame-sites-backend
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
+    healthCheckPath: /healthz
     envVars:
       - key: HOST
         value: 0.0.0.0
+      - key: NODE_VERSION
+        value: "24"
     # Rooms live in server memory, so keep exactly one instance.
     numInstances: 1

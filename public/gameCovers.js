@@ -10,7 +10,9 @@ const THEMES={
   colorrush:{bg:'#d8d1ed',fleck:'#e6dff3'},
   coin:{bg:'#c5dfcb',fleck:'#d9ead5'},
   laser:{bg:'#d5e8ce',fleck:'#e8f3df'},
-  rally:{bg:'#bfe0ec',fleck:'#d8eef4'}
+  rally:{bg:'#bfe0ec',fleck:'#d8eef4'},
+  sumo:{bg:'#d1e7ec',fleck:'#e8f6f0'},
+  scramble:{bg:'#cee6ed',fleck:'#e9f5eb'}
 };
 const cache=new Map();
 const r=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
@@ -142,7 +144,32 @@ function rally(c){
   r(c,128,50,2,34,'#8a7a8e');r(c,128,50,20,12,'#f2b8c8');r(c,130,52,16,4,'#fff3da');
   glint(c,60,30,'#fff2b1');
 }
-const SCENES={skywalker,potato,colorrush,coin:coindash,laser:laserhop,rally};
+function sumo(c){
+  cloud(c,10,26);cloud(c,139,31);
+  r(c,34,61,112,24,'#765083');r(c,25,52,130,22,'#aa88b1');
+  r(c,22,48,136,20,'#f5dfa8');r(c,30,39,120,23,'#fff1c9');r(c,37,34,106,32,'#8fba81');
+  for(let row=0;row<3;row++)for(let col=0;col<7;col++)r(c,39+col*14,37+row*8,13,7,(row+col)%2?'#d8e9b9':'#bdd6a2');
+  r(c,70,40,38,17,'#eef0c3');r(c,75,43,28,11,'#a9cc91');
+  shadow(c,74,57,26);sprite(c,74,56,COLORS[0],1.8,1,1);
+  shadow(c,115,57,25);sprite(c,115,50,COLORS[3],1.5,-1,-1);
+  for(let i=0;i<3;i++)r(c,89+i*5,41-i*4,3,4,'#fff4b9');
+  sprite(c,155,84,COLORS[1],1.1,-1,-1);
+  r(c,147,87,4,5,'#fff4d9');r(c,155,93,3,4,'#fff4d9');
+  glint(c,98,31,'#ffe39d');glint(c,123,27,'#fcefc7');
+}
+function scramble(c){
+  cloud(c,8,25);cloud(c,134,28);
+  tile(c,15,72,39,15,'#c5dfa3','#f7efc8','#8c719f');
+  tile(c,66,59,37,14,'#d7c8e5','#f7efc8','#8c719f');
+  tile(c,115,64,50,16,'#f2d4a7','#fff1d0','#8c719f');
+  r(c,130,29,3,35,'#785a8b');r(c,133,30,20,11,'#a4d398');r(c,136,33,13,3,'#edf3c9');
+  r(c,83,5,3,33,'#775784');r(c,76,33,17,18,'#76547e');r(c,78,34,13,13,'#efa3bd');r(c,80,36,9,3,'#ffe2d8');
+  r(c,58,77,3,4,'#f6edcb');r(c,59,86,2,3,'#f6edcb');
+  shadow(c,49,72,24);sprite(c,51,48,COLORS[0],1.6,1,-1);
+  shadow(c,145,64,22);sprite(c,145,55,COLORS[1],1.2,1,1);
+  glint(c,109,24);r(c,105,81,3,3,'#f5e2aa');
+}
+const SCENES={skywalker,potato,colorrush,coin:coindash,laser:laserhop,rally,sumo,scramble};
 function iconFor(id){
   if(cache.has(id))return cache.get(id);
   const image=document.createElement('canvas');image.width=W;image.height=H;

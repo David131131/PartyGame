@@ -10,7 +10,7 @@ export function enqueueRound(controllers,id,frames,now,mode=null){
   }
   if(state.queue.length>6){
     const skipped=state.queue.splice(0,state.queue.length-6);state.skipped=skipped.at(-1).seq;
-    if(mode==='rally')for(const key of ['jump','interact'])if(skipped.some(frame=>frame[key]))state.queue[0][key]=true;
+    if(mode==='rally'||mode==='scramble')for(const key of mode==='scramble'?['jump','action','interact']:['jump','interact'])if(skipped.some(frame=>frame[key]))state.queue[0][key]=true;
   }
   return state.received;
 }
@@ -25,7 +25,8 @@ export function roundInputs(g,controllers,legacy,now){
       if(frame){
         p.ackSeq=frame.seq;inputs[p.id]=frame;
         if(g.inputMode==='rally')state.held={x:frame.x,y:frame.y,action:frame.action,dash:frame.dash,jump:false,interact:false};
-      }else if(g.inputMode==='rally'&&state.held)inputs[p.id]={...state.held};
+        if(g.inputMode==='scramble')state.held={x:frame.x,y:frame.y,action:false,dash:false,jump:false,interact:false};
+      }else if((g.inputMode==='rally'||g.inputMode==='scramble')&&state.held)inputs[p.id]={...state.held};
     }else if(legacy[p.id]&&now-legacy[p.id].at<350){
       inputs[p.id]={...legacy[p.id]};
       // HTTP compatibility path also treats buttons as one-shot events.
@@ -38,6 +39,7 @@ export function releaseRound(g,controllers,id){
   const state=controllers[id],p=g.players.find(p=>p.id===id);
   if(state){state.queue.length=0;state.skipped=0;state.held=null;if(p)p.ackSeq=state.received;}
   if(p)p.dx=p.dy=0;
+  if(p&&g.inputMode==='scramble'){p.jumpHeld=p.resetHeld=p.helpHeld=false;p.jumpBufferedUntil=-10;}
 }
 export class SnapshotEncoder{
   constructor(){this.roundId=null;this.sections={};}
@@ -47,7 +49,7 @@ export class SnapshotEncoder{
     let game=snapshot.game;
     if(game){
       game={...game,players:game.players.map(({navPath,navTarget,navRepathAt,...p})=>p)};
-      for(const field of ['map','spawns','tiles','coins']){
+      for(const field of ['map','spawns','tiles','coins','assists','events']){
         if(!(field in game))continue;
         const serialized=JSON.stringify(game[field]);
         if(!full&&serialized===this.sections[field])delete game[field];

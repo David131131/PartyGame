@@ -227,6 +227,20 @@
 body[data-game="colorrush"] .arena-coordinate{display:none}
 body[data-game="colorrush"] .touch-actions{display:none}
 
+/* Scramble renders its own chase-camera roster and course HUD. */
+body[data-ui="party"][data-game="scramble"] :is(.players-card,.arena-coordinate,.arena-footer,#countdown){display:none!important}
+body[data-ui="party"][data-game="scramble"] .canvas-wrap{width:100%;height:clamp(320px,calc(100dvh - 190px),680px);aspect-ratio:auto;max-height:none;position:relative;overflow:hidden;margin:0}
+body[data-ui="party"][data-game="scramble"] .spectating{top:auto;bottom:40px;left:50%;right:auto;transform:translateX(-50%);z-index:4}
+body[data-ui="party"][data-game="scramble"] .spectate-nav{display:flex;align-items:center;gap:12px}
+body[data-ui="party"][data-game="scramble"] .touch-actions{display:flex}
+@media(orientation:landscape) and (max-height:600px) and (max-width:1100px){
+  body[data-ui="party"][data-game="scramble"][data-round="active"] .canvas-wrap{width:100%;height:calc(100dvh - 48px);min-height:0;max-height:none;margin:0;position:relative}
+  body[data-ui="party"][data-game="scramble"][data-round="active"] .touch-controls{padding:0 12px 38px;gap:10px}
+  body[data-ui="party"][data-game="scramble"] .touch-actions{flex-wrap:wrap;max-width:240px;justify-content:flex-end;gap:5px}
+  body[data-ui="party"][data-game="scramble"] :is(#touch-pass,#touch-tunnel){width:96px;min-height:42px;font-size:12px;padding:8px}
+  body[data-ui="party"][data-game="scramble"] #touch-jump{min-width:140px;min-height:48px}
+}
+
 /* Color Rush has no right-hand actions: reclaim that gutter on smaller phones. */
 @media (orientation:landscape) and (max-height:600px) and (max-width:760px){
   body[data-game="colorrush"][data-round="active"] .canvas-wrap{width:min(calc(100% - 150px),calc((100dvh - 44px) * 1.5));margin:auto 0 auto auto}

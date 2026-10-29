@@ -1,0 +1,14 @@
+{
+  "duration": 4.9769,
+  "width": 720,
+  "height": 480,
+  "mime": "video/mp4;codecs=avc1.42001E",
+  "bytes": 706200,
+  "renders": 599,
+  "metrics": {
+    "picked": true,
+    "banked": 2,
+    "carried": 0,
+    "depositSeen": true
+  }
+}

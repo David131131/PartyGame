@@ -4,14 +4,24 @@ import {RallyDrivingSound} from './rallyAudio.js';
 import {Renderer} from './rallyRenderer.js';
 import {preparePartyUI} from './partyUI.js';
 import {HATS} from './engine.js';
+import {createGameIntro,preloadGameIntros,releaseIntroPreloads} from './gameIntro.js';
 const $=id=>document.getElementById(id),canvas=$('rally'),renderer=new Renderer(canvas);
 preparePartyUI();
+const gameIntro=createGameIntro($('race-guide'));preloadGameIntros(['rally']);
 let name='Player 1',color=0,hat=0;
 try{name=sessionStorage.getItem('partygame-name')||name;color=Number(sessionStorage.getItem('partygame-color'))||0;hat=Number(sessionStorage.getItem('partygame-hat'))||0;}catch{}
 color=Math.max(0,Math.min(7,color));if(!HATS.includes(hat))hat=0;
 const roster=()=>[createPlayer('me',name,false,color,hat),...['Mochi','Nova','Pixel'].map((n,i)=>createPlayer('bot'+i,n,true,(color+i+1)%8))];
 let game=createGame(roster()),paused=false,sound=true,audio,last=performance.now(),acc=0,uiClock=0,lastCount=0,lastHit=0,lastAward=-1;
 const drivingSound=new RallyDrivingSound(()=>audio??=new AudioContext());
+const raceBgm=$('race-bgm');raceBgm.volume=.12;
+let musicActive=false;
+function stopMusic(reset=false){musicActive=false;raceBgm.pause();if(reset)raceBgm.currentTime=0;}
+function syncMusic(){
+  const active=game.phase==='playing'&&!paused&&!portrait.matches&&!document.hidden;
+  if(active===musicActive)return;musicActive=active;
+  if(active)raceBgm.play().catch(()=>{});else raceBgm.pause();
+}
 let watching=false,spectatorId=null,launchBoostUsed=false;
 const keys=new Set(),touch=new Map();
 const format=t=>{t=Math.max(0,t);return String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');};
@@ -21,7 +31,13 @@ function tone(from,to,duration=.1,gain=.035,type='triangle'){
   try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();const t=audio.currentTime,o=audio.createOscillator(),v=audio.createGain();o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+duration);v.gain.setValueAtTime(gain,t);v.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+duration+.02);}catch{}
 }
 function focus(){canvas.focus({preventScroll:true});}
-function begin(){game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;lastAward=-1;watching=false;spectatorId=null;launchBoostUsed=false;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
+function begin(){
+  if(game.phase!=='ready'){
+    gameIntro.hide();stopMusic(true);clear();game=createGame(roster());paused=false;acc=0;watching=false;spectatorId=null;
+    $('race-overlay').hidden=false;$('card-title').textContent='Slime Rally';$('results').hidden=true;$('restart').hidden=true;update();return;
+  }
+  if(!gameIntro.readyAllowed)return;
+  gameIntro.hide();stopMusic(true);game=createGame(roster());start(game);paused=false;acc=0;lastCount=0;lastHit=0;lastAward=-1;watching=false;spectatorId=null;launchBoostUsed=false;clear();$('race-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause race');focus();update();}
 function syncSpectator(){
   const view=spectatorView(game,'me',spectatorId);
   if(view.active!==watching){watching=view.active;clear();if(watching){tone(750,1300,.2,.04);focus();}}
@@ -35,9 +51,9 @@ function switchSpectator(direction){
 $('spectate-prev').onclick=()=>switchSpectator(-1);$('spectate-next').onclick=()=>switchSpectator(1);
 function pause(){
   if(game.phase==='ready'||game.phase==='ended')return;
-  paused=!paused;clear();acc=0;$('race-overlay').hidden=!paused;
+  paused=!paused;if(paused)stopMusic();clear();acc=0;$('race-overlay').hidden=!paused;
   $('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';$('pause').setAttribute('aria-label',paused?'Resume race':'Pause race');
-  if(paused){$('card-eyebrow').textContent='TAKE A PIT STOP';$('card-title').textContent='Race paused';$('card-description').textContent='Your racing line will be right here.';$('race-guide').hidden=true;$('results').hidden=true;$('restart').hidden=false;$('card-note').textContent='P / Esc to resume';$('race-action').textContent='BACK ON TRACK ↗';$('race-action').focus();}else focus();
+  if(paused){$('card-eyebrow').textContent='TAKE A PIT STOP';$('card-title').textContent='Race paused';$('card-description').textContent='Your racing line will be right here.';gameIntro.hide();$('results').hidden=true;$('restart').hidden=false;$('card-note').textContent='P / Esc to resume';$('race-action').textContent='BACK ON TRACK ↗';$('race-action').focus();}else focus();
 }
 $('race-action').onclick=()=>{if(paused)pause();else begin();};$('restart').onclick=begin;$('pause').onclick=pause;
 $('sound').onclick=()=>{sound=!sound;if(!sound)drivingSound.stop();$('sound').textContent='SFX '+(sound?'ON':'OFF');$('sound').setAttribute('aria-label',sound?'Disable sound effects':'Enable sound effects');focus();};
@@ -62,6 +78,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{clear();if(!paused)pause();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(!paused)pause();}});
+window.addEventListener('pagehide',()=>{gameIntro.destroy();releaseIntroPreloads();stopMusic(true);});
 const portrait=matchMedia('(orientation:portrait)');
 function orient(){const locked=portrait.matches;$('rotate').hidden=!locked;document.querySelector('.rally-shell').inert=locked;clear();if(locked&&!paused)pause();}
 portrait.addEventListener('change',orient);orient();
@@ -71,16 +88,18 @@ function input(){
   return {steer:Number(right)-Number(left),brake:keys.has('KeyS')||keys.has('ArrowDown')||held.has('brake'),drift:keys.has('ShiftLeft')||keys.has('ShiftRight')||held.has('drift'),nitro:keys.has('Space')||held.has('nitro'),recover:keys.has('KeyR')};
 }
 function results(){
-  clear();const list=standings(game),self=list.find(p=>p.id==='me'),place=list.indexOf(self)+1;
+  stopMusic(true);clear();const list=standings(game),self=list.find(p=>p.id==='me'),place=list.indexOf(self)+1;
   $('race-overlay').hidden=false;$('card-eyebrow').textContent='JELLY GARDENS · CHECKERED FLAG';$('card-title').textContent=place===1?'What a finish!':'Race complete!';
   $('card-description').textContent='You placed '+place+' / '+game.players.length+(self.finishTime!==null?' · '+format(self.finishTime):game.endReason==='time'?' · Time limit reached':' · Finish window closed');
-  $('race-guide').hidden=true;$('results').hidden=false;$('restart').hidden=true;$('race-action').textContent='RACE AGAIN ↗';
+  gameIntro.hide();$('results').hidden=false;$('restart').hidden=true;$('race-action').textContent='RACE AGAIN ↗';
   $('card-note').textContent=game.endReason==='finish'?'Final order at the end of the 10-second finish window.':self.bestLap!==null?'Your best lap: '+format(self.bestLap):'Try linking drifts for more nitro on the straight.';
   $('results').replaceChildren(...list.map((p,i)=>{
     const li=document.createElement('li');if(p.id==='me')li.className='is-you';const rank=document.createElement('b'),name=document.createElement('span'),time=document.createElement('small');rank.textContent=String(i+1);name.textContent=p.id==='me'?p.name+' · YOU':p.name;time.textContent=p.finishTime===null?'LAP '+p.lap+' · '+Math.floor(Math.max(0,p.progress)/game.laps/TRACK.length*100)+'%':format(p.finishTime);li.append(rank,name,time);return li;
   }));tone(660,1100,.35,.05);$('race-action').focus();
 }
 function update(){
+  $('race-action').hidden=game.phase==='ready';
+  if(game.phase==='ready')gameIntro.sync('rally',0,'rally-ready',{players:game.players,selfId:'me',readyIds:game.players.filter(p=>p.id!=='me').map(p=>p.id),onReady:begin});
   const p=game.players[0],playing=game.phase==='playing',list=standings(game),place=list.findIndex(p=>p.id==='me')+1,view=syncSpectator(),target=view.target;
   if(playing&&p.boostLeft>0)launchBoostUsed=true;
   const counting=game.phase==='countdown',go=playing&&game.time<.8;
@@ -117,7 +136,7 @@ function update(){
 function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   if(!paused&&!portrait.matches){acc+=dt;while(acc>=1/60){const phase=game.phase;step(game,1/60,{me:input()});acc-=1/60;if(phase!=='ended'&&game.phase==='ended')results();}}else acc=0;
-  const view=syncSpectator();drivingSound.update(game,game.players[0],sound&&!paused&&!portrait.matches&&!document.hidden);
+  const view=syncSpectator();drivingSound.update(game,game.players[0],sound&&!paused&&!portrait.matches&&!document.hidden);syncMusic();
   renderer.draw(game,'me',now/1000,view.target.id);uiClock+=dt;if(uiClock>.08){update();uiClock=0;}requestAnimationFrame(frame);
 }
 update();requestAnimationFrame(frame);

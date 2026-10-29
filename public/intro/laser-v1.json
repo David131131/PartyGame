@@ -1,0 +1,13 @@
+{
+  "duration": 4.998733,
+  "width": 720,
+  "height": 480,
+  "mime": "video/mp4;codecs=avc1.42001E",
+  "bytes": 857697,
+  "renders": 601,
+  "metrics": {
+    "heroAlive": true,
+    "cleared": 3,
+    "rivalHit": true
+  }
+}

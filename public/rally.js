@@ -1,5 +1,5 @@
 import {createPlayer as basePlayer,COLORS,POINTS} from './engine.js';
-import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot,crossStartFinish} from './rallyTrack.js';
+import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot,crossStartFinish,crossCheckpoint} from './rallyTrack.js';
 export {TRACK,COLORS};
 export const RULES=Object.freeze({laps:2,duration:120,countdown:3,speed:440,acceleration:245,
   nitroSpeed:650,nitroCost:35,nitroDuration:1.15,grassSpeed:195,brakeSpeed:145,
@@ -134,18 +134,18 @@ function progress(g,p,from,dt,before){
   // Adjacent arms of a hairpin cannot teleport the lap counter forward.
   if(Math.abs(delta)<Math.max(48,p.speed*dt*2.5))p.progress+=delta;
   const gate=TRACK.length/g.gates;
-  while(p.checkpoint<g.gates*g.laps){
+  // Recovery is a teleport, not a driven crossing. Keep the same protection
+  // for large corrections instead of granting a gate along the jump segment.
+  const crossingMove=p.recoverAt<=from&&Math.hypot(p.x-before.x,p.y-before.y)<=Math.max(48,p.speed*dt*2.5);
+  while(crossingMove&&p.checkpoint<g.gates*g.laps){
     const next=p.checkpoint+1,lapLine=next%g.gates===0;
-    // Sequential gates prevent shortcuts; the shared painted stripe decides
-    // the precise lap/finish time even if road projection differs slightly.
-    const crossing=lapLine?crossStartFinish(before,p):null;
-    if(lapLine?crossing===null:p.progress<next*gate)break;
+    const crossing=lapLine?crossStartFinish(before,p):crossCheckpoint(before,p,next,g.gates);
+    if(crossing===null)break;
     p.checkpoint++;
+    // Hairpin projections can jump between adjacent road segments. Rebase at
+    // every earned gate so an old estimate cannot block the next gate/lap.
+    p.progress=next*gate+arcDelta(next*gate%TRACK.length,near.s);
     if(lapLine){
-      // Hairpin projections may jump between adjacent road segments. Their
-      // accumulated estimate can drift even during a valid lap; earned gates
-      // and the physical stripe are authoritative. Rebase on every lap.
-      p.progress=next*gate+arcDelta(0,near.s);
       const at=from+dt*crossing;
       p.lastLap=at-p.lapStartedAt;p.bestLap=p.bestLap===null?p.lastLap:Math.min(p.bestLap,p.lastLap);p.lapStartedAt=at;
       if(p.checkpoint===g.gates*g.laps){

@@ -1,0 +1,62 @@
+/* Two-column gameplay cards, including phone landscape. Loaded after partyUI. */
+body[data-ui="party"] .game-intro{position:fixed;inset:0;z-index:38;padding:max(18px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left));box-sizing:border-box;background:#372349a6;display:grid;place-items:center;pointer-events:auto;opacity:1;transition:none}
+body[data-ui="party"] .game-intro[hidden]{display:none}
+body[data-ui="party"] .game-intro .intro-card{width:min(980px,100%);max-width:980px;box-sizing:border-box;padding:28px 32px 24px;text-align:left;margin:0;color:#4c295c}
+.intro-heading{display:flex;justify-content:space-between;align-items:center;margin:0 0 20px;gap:12px}
+.intro-kicker{font:900 11px PartyBody,sans-serif;letter-spacing:2px;color:#80678a}
+.intro-ready{font:900 10px PartyBody,sans-serif;background:#ebdfb8;color:#694a77;padding:6px 10px;white-space:nowrap}
+.intro-columns{display:grid;grid-template-columns:.85fr 1.2fr;align-items:center;gap:28px;min-width:0}
+.intro-rules{min-width:0}
+body[data-ui="party"] .intro-card h2{font:400 clamp(24px,3vw,37px)/1 PartyDisplay,sans-serif;margin:0 0 10px;letter-spacing:.5px;color:#663a78}
+.intro-goal{font:900 14px/1.4 PartyBody,sans-serif;color:#7c5a3f;margin:0 0 18px}
+body[data-ui="party"] .game-intro .intro-card ul{padding:0;margin:0;list-style:none;display:grid;gap:11px;text-align:left}
+body[data-ui="party"] .game-intro .intro-card li{font:800 13px/1.45 PartyBody,sans-serif;color:#4c295c;position:relative;padding-left:16px;margin:0}
+.intro-card li:before{content:'';width:6px;height:6px;background:#adce73;outline:1px solid #789652;position:absolute;left:1px;top:7px;box-shadow:1px 1px #e5d4a7}
+.intro-demo{margin:0;min-width:0}
+.intro-film{position:relative;border:3px solid #603c72;border-bottom-width:6px;background:#d7eaf0;box-shadow:3px 3px #b99eb96b;overflow:hidden}
+.intro-film video{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:contain;background:#c8e5ed;image-rendering:pixelated}
+.intro-demo figcaption{display:flex;align-items:center;gap:6px;font:900 9px PartyBody,sans-serif;color:#755b81;letter-spacing:.6px;margin-top:10px}
+.intro-demo figcaption>span:last-child{margin-left:auto;font-size:8px;letter-spacing:0;color:#927e97}
+.intro-live-dot{width:6px;height:6px;display:block;background:#abd376;border:1px solid #7e9d58}
+.intro-progress{height:4px;margin-top:22px;background:#e8dcc6;overflow:hidden}
+.intro-progress i{display:block;height:100%;background:#a6c96c;width:100%;transition:width .1s linear}
+.intro-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #513161;background:#fff9e8;color:#513161;padding:10px 14px;font:900 12px PartyBody,sans-serif;white-space:nowrap;cursor:pointer}
+.intro-play[hidden]{display:none}
+@media(max-height:600px){
+ body[data-ui="party"] .game-intro{padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+ body[data-ui="party"] .game-intro .intro-card{width:min(900px,100%);padding:18px 24px 16px;max-height:calc(100dvh - 20px)}
+ .intro-heading{margin-bottom:10px}.intro-kicker{font-size:9px;letter-spacing:1.5px}.intro-ready{font-size:9px;padding:4px 7px}
+ .intro-columns{grid-template-columns:1fr 1.08fr;gap:22px}
+ body[data-ui="party"] .intro-card h2{font-size:27px;margin-bottom:7px}.intro-goal{font-size:11px;margin-bottom:11px}
+ body[data-ui="party"] .game-intro .intro-card ul{gap:9px}body[data-ui="party"] .game-intro .intro-card li{font-size:11px;line-height:1.4;padding-left:14px}
+ .intro-film{max-width:calc((100dvh - 116px)*1.5);margin-left:auto}.intro-demo figcaption{font-size:8px;margin-top:6px}.intro-demo figcaption>span:last-child{display:none}
+ .intro-progress{margin-top:12px}
+}
+@media(max-height:350px){body[data-ui="party"] .game-intro .intro-card{padding:14px 22px 12px}.intro-heading{margin-bottom:6px}.intro-goal{display:none}body[data-ui="party"] .intro-card h2{font-size:23px}body[data-ui="party"] .game-intro .intro-card li{font-size:10px}.intro-progress{margin-top:7px}}
+/* Standalone ready screens use the same footage and rules as room intros. */
+body[data-ui="party"] .solo-intro{position:static;display:block;padding:0;background:none}
+body[data-ui="party"] .solo-intro .intro-card{width:100%;padding:24px 28px;max-height:none}
+.rally-card:has(.solo-intro:not([hidden])){width:min(960px,95%);max-width:960px;padding:12px 18px 20px}
+.rally-card:has(.solo-intro:not([hidden]))>.rally-eyebrow,.rally-card:has(.solo-intro:not([hidden]))>h2,.rally-card:has(.solo-intro:not([hidden]))>p{display:none}
+.solo-intro .intro-card:before{display:none}.solo-intro .intro-heading{margin-bottom:14px}.solo-intro .intro-ready,.solo-intro .intro-progress{display:none}
+@media(max-height:600px){body[data-ui="party"] .solo-intro .intro-card{padding:8px 12px 10px}.solo-intro .intro-heading{display:none}.solo-intro .intro-film{max-width:calc((100dvh - 178px)*1.5)}.rally-card:has(.solo-intro:not([hidden])){padding:8px 14px 12px}.solo-intro .intro-columns{gap:16px}.solo-intro .intro-demo figcaption{display:none}}
+
+/* The mandatory watch ends at READY, not at an automatic start. */
+.intro-confirm-row{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:14px;min-height:48px}
+.intro-confirm-row>div{display:grid;gap:3px}.intro-confirm-row strong{font:400 16px PartyDisplay,sans-serif;color:#633c75}.intro-confirm-row span{font:800 11px/1.4 PartyBody,sans-serif;color:#826a87}
+.intro-confirm{flex-shrink:0;min-width:160px;min-height:46px;padding:9px 24px;border:3px solid #624070;border-bottom-width:6px;color:#4c295c;background:#b6dc79;box-shadow:inset 0 0 0 2px #f4f7ce;font:400 21px PartyDisplay,sans-serif;cursor:pointer}
+.intro-confirm:disabled{background:#e2e9d1;color:#7c7781;cursor:default;opacity:1}.intro-confirm:active:not(:disabled){transform:translateY(2px)}
+.intro-roster{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;font:900 9px PartyBody,sans-serif}.intro-roster span{background:#ece3d7;color:#8b7891;padding:3px 7px}.intro-roster span.is-ready{background:#d9e9bb;color:#526833}
+.intro-error{font:800 11px PartyBody,sans-serif;color:#a14b58;margin:8px 0 0}
+.intro-card [hidden]{display:none!important}
+@media(max-height:600px){
+ .intro-confirm-row{min-height:36px;margin-top:9px;gap:12px}.intro-confirm-row strong{font-size:13px}.intro-confirm-row span{font-size:9px}
+ .intro-confirm{min-width:124px;min-height:36px;font-size:17px;padding:5px 16px}.intro-roster{margin-top:5px;font-size:8px;gap:4px}.intro-roster span{padding:2px 5px}
+ .intro-columns{grid-template-columns:1fr 1.04fr}.intro-film{max-width:calc((100dvh - 190px)*1.5)}
+ .solo-intro .intro-film{max-width:calc((100dvh - 190px)*1.5)}
+ .solo-intro .intro-confirm-row{margin-top:5px}.solo-intro .intro-roster{display:none}
+}
+@media(max-height:350px){.intro-heading{margin-bottom:4px}.intro-film{max-width:calc((100dvh - 160px)*1.5)}.intro-confirm-row{margin-top:6px}.intro-confirm-row span{font-size:8px}.intro-roster{font-size:7px}}
+/* Ready screens need the whole landscape viewport, rather than the short arena. */
+.rally-overlay:has(.solo-intro:not([hidden])){position:fixed;inset:0;z-index:8;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+.rally-card:has(.solo-intro:not([hidden])){max-height:calc(100dvh - 20px)}

@@ -1,5 +1,7 @@
 import http from 'node:http';
 import {WebSocketServer} from 'ws';
+import {serveIntroMedia} from './introMediaServer.js';
+import {beginIntroduction,introductionSnapshot,readyForIntroduction,removeIntroductionPlayer} from './introductionGate.js';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,randomInt} from 'node:crypto';
@@ -9,15 +11,16 @@ import * as colorRush from './public/colorRush.js';
 import * as coin from './public/coin.js';
 import * as laser from './public/laser.js';
 import * as rally from './public/rally.js';
+import * as scramble from './public/scramble.js';
 import * as waitingRoom from './public/waitingRoom.js';
 import {enqueueFrames,stepLobby} from './lobbySync.js';
 import {enqueueRound,roundInputs,releaseRound,SnapshotEncoder,SimulationClock} from './realtimeSync.js';
 /* Mini-game registry: each game exposes the same engine interface. */
-const ENGINES={skywalker:sky,potato,colorrush:colorRush,coin,laser,rally};
+const ENGINES={skywalker:sky,potato,colorrush:colorRush,coin,laser,rally,scramble};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
-function snapshot(r){return {roundId:r.roundId,revision:r.revision,serverTick:r.tick,serverNow:performance.now(),code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,intros:!!r.intros,holdLeft:Math.max(0,(r.holdUntil||0)-Date.now()),players:r.players.map(({id,name,bot,color,hat,skin,score})=>({id,name,bot,color,hat,skin,score})),lobby:r.game?null:r.lobby,game:r.game};}
+function snapshot(r){return {roundId:r.roundId,revision:r.revision,serverTick:r.tick,serverNow:performance.now(),code:r.code,host:r.host,gameId:r.gameId,games:r.games,queue:r.queue,queueIndex:r.queueIndex,ready:[...r.ready],partyDone:!!r.partyDone,intros:!!r.intros,introduction:introductionSnapshot(r),holdLeft:Math.max(0,(r.holdUntil||0)-Date.now()),players:r.players.map(({id,name,bot,color,hat,skin,score})=>({id,name,bot,color,hat,skin,score})),lobby:r.game?null:r.lobby,game:r.game};}
 function broadcast(r){
   r.revision++;const state=snapshot(r);
   if(r.streams.size){const data=`data: ${JSON.stringify(state)}\n\n`;for(const stream of r.streams.values()){
@@ -32,9 +35,10 @@ function broadcast(r){
 }
 function beginRound(r){
   r.roundId++;r.game=ENGINES[r.gameId].createGame(r.players);
+  if(ENGINES[r.gameId].needsStart?.(r.game))ENGINES[r.gameId].start(r.game);
   for(const p of r.game.players)p.ackSeq=0;
   r.gamePhase=r.game.phase;r.ready=new Set();r.inputs={};r.lobbyInputs={};r.roundInputs={};
-  r.holdUntil=r.intros?Date.now()+5000:0;
+  beginIntroduction(r);
 }
 function acceptInput(r,s,b){
   const now=Date.now();
@@ -48,7 +52,7 @@ function acceptInput(r,s,b){
   }
   if(Array.isArray(b.frames)){
     if(!r.game&&(b.roundId==null||b.roundId===r.roundId))return {ok:true,queuedSeq:enqueueFrames(r.lobbyInputs,s.id,b.frames,now)};
-    if(r.game&&b.roundId===r.roundId&&r.game.phase==='playing'&&now>=(r.holdUntil||0)){
+    if(r.game&&b.roundId===r.roundId&&r.game.phase==='playing'&&!r.introduction?.active){
       return {ok:true,queuedSeq:enqueueRound(r.roundInputs,s.id,b.frames,now,r.game.inputMode)};
     }
     return {ok:true,ignored:true};
@@ -57,10 +61,12 @@ function acceptInput(r,s,b){
   r.inputs[s.id]={x:b.x,y:b.y,jump:b.jump===true,action:b.action===true,dash:b.dash===true,interact:b.interact===true,at:now};
   return {ok:true};
 }
-function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.sockets.get(s.id)?.close(1000);r.sockets.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);waitingRoom.removePlayer(r.lobby,s.id);delete r.inputs[s.id];delete r.lobbyInputs[s.id];delete r.roundInputs[s.id];r.ready.delete(s.id);if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){p.alive=false;p.eliminatedAt=r.game.time;}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
+function leave(s){const r=rooms.get(s.code);if(!r)return;sessions.delete(s.token);r.streams.get(s.id)?.end();r.streams.delete(s.id);r.sockets.get(s.id)?.close(1000);r.sockets.delete(s.id);r.players=r.players.filter(p=>p.id!==s.id);waitingRoom.removePlayer(r.lobby,s.id);delete r.inputs[s.id];delete r.lobbyInputs[s.id];delete r.roundInputs[s.id];r.ready.delete(s.id);removeIntroductionPlayer(r,s.id);if(r.game){const p=r.game.players.find(p=>p.id===s.id);if(p){if(ENGINES[r.gameId].disconnect)ENGINES[r.gameId].disconnect(r.game,s.id);else{p.alive=false;p.eliminatedAt=r.game.time;}}}if(!r.players.some(p=>!p.bot)){rooms.delete(r.code);return;}if(r.host===s.id)r.host=r.players.find(p=>!p.bot).id;broadcast(r);}
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
   try{
+    if(req.method==='GET'&&url.pathname==='/healthz')return json(res,200,{ok:true});
+    if(await serveIntroMedia(req,res,url.pathname))return;
     if(req.method==='GET'&&url.pathname==='/events'){
       const s=sessions.get(url.searchParams.get('token'));const r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'This room is no longer available. Please rejoin.'});
       r.streams.get(s.id)?.end();res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive','X-Accel-Buffering':'no'});res.flushHeaders();req.socket.setNoDelay(true);res.session=s;r.streams.set(s.id,res);s.seen=Date.now();broadcast(r);
@@ -92,6 +98,10 @@ const server=http.createServer(async(req,res)=>{
       const s=sessions.get(b.token),r=s&&rooms.get(s.code);if(!r)return json(res,401,{error:'Your session expired. Please rejoin the room.'});s.seen=Date.now();
       if(url.pathname==='/api/input')return json(res,200,acceptInput(r,s,b));
       if(url.pathname==='/api/leave'){leave(s);return json(res,200,{ok:true});}
+      if(url.pathname==='/api/intro-ready'){
+        const {status,...result}=readyForIntroduction(r,s.id,b.roundId);
+        if(result.ok)broadcast(r);return json(res,status,result);
+      }
       if(url.pathname==='/api/ready'){
         if(r.partyDone)return json(res,409,{error:'The party is already complete.'});
         if(!r.game||r.game.phase!=='ended')return json(res,409,{error:'There is no finished round to ready up for.'});
@@ -129,13 +139,20 @@ const server=http.createServer(async(req,res)=>{
     const assets={'/':'index.html','/home':'home.html','/index.html':'index.html','/party-background.jpeg':'party-background.jpeg','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/game-bgm.m4a':'game-bgm.m4a','/hotpotato-bgm.m4a':'hotpotato-bgm.m4a','/podium.webp':'podium.webp','/colorrush-bgm.m4a':'colorrush-bgm.m4a','/coindash-bgm.m4a':'coindash-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/landscape.css':'landscape.css','/orientation.js':'orientation.js','/app.js':'app.js','/joystick.js':'joystick.js','/engine.js':'engine.js','/potato.js':'potato.js','/renderer.js':'renderer.js','/potatoRenderer.js':'potatoRenderer.js','/colorRush.js':'colorRush.js','/colorRushRenderer.js':'colorRushRenderer.js','/favicon.svg':'favicon.svg'};
     Object.assign(assets,{'/waitingPrediction.js':'waitingPrediction.js','/waitingRoom.js':'waitingRoom.js','/waitingRoomRenderer.js':'waitingRoomRenderer.js','/waitingRoom.css':'waitingRoom.css','/coin.js':'coin.js','/coinRenderer.js':'coinRenderer.js','/coinMap.js':'coinMap.js','/coinSprite.js':'coinSprite.js','/coinFeedback.js':'coinFeedback.js','/coinEvents.js':'coinEvents.js','/coinAudio.js':'coinAudio.js','/coin-pickup.wav':'coin-pickup.wav','/coin-spin.png':'coin-spin.png','/rally.js':'rally.js','/rallyTrack.js':'rallyTrack.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js'});
     Object.assign(assets,{'/netProtocol.js':'netProtocol.js','/roundPrediction.js':'roundPrediction.js','/realtime.js':'realtime.js','/laser.js':'laser.js','/laserRenderer.js':'laserRenderer.js'});
+    Object.assign(assets,{'/laserhop-bgm.m4a':'laserhop-bgm.m4a','/rally-bgm.m4a':'rally-bgm.m4a','/sumo-bgm.m4a':'sumo-bgm.m4a'});
+    Object.assign(assets,{'/gameIntro.js':'gameIntro.js','/gameIntro.css':'gameIntro.css'});
     Object.assign(assets,{'/gameCovers.js':'gameCovers.js','/partyUI.js':'partyUI.js','/partyUI.css':'partyUI.css','/ui/party-panel.png':'ui/party-panel.png','/ui/party-button.png':'ui/party-button.png','/fonts/LilitaOne-Regular.ttf':'fonts/LilitaOne-Regular.ttf','/fonts/Nunito-Variable.ttf':'fonts/Nunito-Variable.ttf'});
     Object.assign(assets,{'/rally':'rally.html','/rally.html':'rally.html','/rally.css':'rally.css','/rallyApp.js':'rallyApp.js','/rallyTrack.js':'rallyTrack.js','/rally.js':'rally.js','/rallySpectator.js':'rallySpectator.js','/rallyAudio.js':'rallyAudio.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js','/rally-kart':'rallyKart.html','/rallyKartPreview.js':'rallyKartPreview.js'});
+    Object.assign(assets,{'/sumo':'sumo.html','/sumo.html':'sumo.html','/sumo.css':'sumo.css','/sumoApp.js':'sumoApp.js','/sumoRenderer.js':'sumoRenderer.js','/sumo.js':'sumo.js'});
+    Object.assign(assets,{'/scramble':'scramble.html','/scramble.html':'scramble.html','/scramble.css':'scramble.css','/scrambleApp.js':'scrambleApp.js','/scrambleRenderer.js':'scrambleRenderer.js','/scrambleMechanisms.js':'scrambleMechanisms.js','/scrambleCourse.js':'scrambleCourse.js','/scrambleAudio.js':'scrambleAudio.js','/scramble.js':'scramble.js'});
     const file=assets[url.pathname];if(req.method!=='GET'||!file){res.writeHead(404);return res.end('Not found');}
     const ext=file.split('.').pop();res.writeHead(200,{'Content-Type':{html:'text/html; charset=utf-8',css:'text/css',js:'text/javascript',svg:'image/svg+xml',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',wav:'audio/wav',ttf:'font/ttf',m4a:'audio/mp4',mp4:'video/mp4'}[ext],'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});res.end(await readFile(fileURLToPath(new URL('./public/'+file,import.meta.url))));
   }catch(e){if(!res.headersSent)json(res,500,{error:'Something went wrong. Please try again.'});else res.end();console.error(e.message);}
 });
 const realtime=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false});
+// Keep pooled HTTP connections alive across the five-second introduction gate.
+// A proxy reusing a socket at Node's default five-second timeout can lose READY.
+server.keepAliveTimeout=75000;server.headersTimeout=80000;
 server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
   try{
@@ -178,7 +195,7 @@ setInterval(()=>{
         stepLobby(r.lobby,dt,inputs,r.lobbyInputs,Date.now());
         const winner=r.players.find(p=>p.id===r.lobby.rainbowWinner);if(winner)winner.skin='rainbow';
       }else{
-        if(r.holdUntil&&Date.now()<r.holdUntil)continue;
+        if(r.introduction?.active)continue;
         // Slime Rally waits on its own start gate; release it when the intro ends.
         if(ENGINES[r.gameId]?.needsStart?.(r.game))ENGINES[r.gameId].start(r.game);
         const inputs=roundInputs(r.game,r.roundInputs,r.inputs,Date.now());

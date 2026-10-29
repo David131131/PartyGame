@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Party Game · Slime Scramble</title><link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/partyUI.css"><link rel="stylesheet" href="/rally.css"><link rel="stylesheet" href="/sumo.css"><link rel="stylesheet" href="/scramble.css"><link rel="stylesheet" href="/gameIntro.css">
+</head>
+<body data-ui="party" data-screen="scramble">
+  <main class="rally-shell scramble-shell">
+    <header class="rally-top panel">
+      <a href="/" class="rally-brand" aria-label="Back to Party Game"><img src="/title.webp" alt="Party Game" width="815" height="508"></a>
+      <div class="rally-heading"><h1>SLIME SCRAMBLE</h1><span>THIRD-PERSON TRIALS · SOLO DEMO</span></div>
+      <span id="stage-label">TRIAL 1 / 4</span><strong id="scramble-clock" aria-label="Time remaining">03:00</strong>
+      <nav aria-label="Game menu"><button id="pause" class="rally-button" aria-label="Pause game">Ⅱ PAUSE</button><button id="sound" class="rally-button" aria-label="Disable sound effects">SFX ON</button><a href="/" class="rally-button">← EXIT</a></nav>
+    </header>
+    <section class="rally-stage scramble-stage" aria-label="Slime Scramble obstacle course">
+      <canvas id="scramble" width="1280" height="520" tabindex="0" aria-label="Slime Scramble obstacle course"></canvas>
+      <div id="finish-window" class="finish-window panel" role="timer" aria-label="Time until results" hidden><span>FIRST SLIME FINISHED!</span><strong id="finish-countdown">20.0s</strong><span>TO RESULTS</span></div>
+      <div id="scramble-overlay" class="rally-overlay">
+        <section class="rally-card panel scramble-card" aria-labelledby="card-title">
+          <span class="rally-eyebrow" id="card-eyebrow">SMALL JELLY. BIG ADVENTURE.</span>
+          <h2 id="card-title">Slime Scramble</h2>
+          <p id="card-description">Four cloudtop trials. One tiny slime.<br>Time your jumps, save your flag — ring a bell to help runners behind!</p>
+          <div id="scramble-guide" class="game-intro solo-intro" hidden></div>
+          <label class="sumo-roster-pick" id="roster-pick">PLAYERS <select id="player-count" aria-label="Number of players"><option value="2">2 · you + 1 bot</option><option value="3">3 · you + 2 bots</option><option value="4" selected>4 · you + 3 bots</option><option value="5">5 · you + 4 bots</option><option value="6">6 · you + 5 bots</option><option value="7">7 · you + 6 bots</option><option value="8">8 · you + 7 bots</option></select></label>
+          <ol id="results" class="rally-results" hidden></ol>
+          <button id="scramble-action" class="rally-button primary">LET’S SCRAMBLE · 3 2 1 ↗</button>
+          <button id="restart" class="rally-link" hidden>NEW RUN</button>
+          <span id="card-note" class="rally-note">No player blocking. Quick retries. First finish starts a 20-second countdown.</span>
+        </section>
+      </div>
+    </section>
+    <footer class="rally-bottom scramble-bottom panel">
+      <div id="playing-controls" class="sumo-playing">
+        <div class="sumo-movement"><div id="scramble-stick" class="sumo-stick" role="group" aria-label="Movement joystick"><span class="sumo-stick-cross"></span><span class="sumo-stick-thumb"></span></div><div class="sumo-keys"><b>W A S D</b><span>↑ FORWARD · ↔ STRAFE</span></div></div>
+        <div class="scramble-progress"><div><b id="trial-name">JELLY JUMPS</b><span id="checkpoint-label">START</span></div><div class="nitro-track" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="course-fill"></i></div><small id="run-status">SPACE to jump · R to respawn</small></div>
+        <button id="reset" class="rally-button reset-button">RESPAWN<small>R · LAST FLAG</small></button>
+        <button id="help" class="rally-button help-button"><strong>HELP</strong><small>F · AT FLAGS</small></button>
+        <button id="jump" class="rally-button jump-button"><strong>JUMP</strong><small>SPACE</small></button>
+      </div>
+      <section id="spectator-controls" class="spectator-controls" role="group" aria-label="Spectator controls" hidden>
+        <div class="spectator-heading"><span>YOU FINISHED!</span><strong>SPECTATING</strong></div>
+        <button id="spectate-prev" class="rally-button" aria-label="Watch previous runner">◀ PREV<small>Q / ←</small></button>
+        <div class="spectator-driver"><strong id="spectator-name" aria-live="polite"></strong><span id="spectator-status"></span></div>
+        <button id="spectate-next" class="rally-button" aria-label="Watch next runner">NEXT ▶<small>E / →</small></button>
+      </section>
+    </footer>
+  </main>
+  <section id="rotate" class="rally-overlay rotate-overlay" role="dialog" aria-modal="true" aria-label="Rotate your phone" hidden><div class="rally-card panel"><h2>↻ Turn sideways.</h2><p>Make room for your next jump.<br>Rotate to landscape to play.</p></div></section>
+  <script type="module" src="/scrambleApp.js"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+.sumo-shell{grid-template-rows:76px minmax(0,1fr) 104px}
+.sumo-stage{border:3px solid #8f6c9d;box-shadow:4px 4px #60456c33;background:#b3e1f4}
+.sumo-stage canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;outline:none}
+#sumo-alive{margin-left:auto;font:900 12px PartyBody,sans-serif;color:#7d6586;white-space:nowrap}
+#sumo-clock{font:400 33px PartyDisplay,sans-serif;color:#7a498d;min-width:90px;text-align:center}
+.sumo-playing{display:flex;align-items:center;gap:24px;width:100%;min-width:0}
+.sumo-movement{display:flex;align-items:center;gap:14px;min-width:195px}
+.sumo-keys{display:flex;flex-direction:column;gap:4px}.sumo-keys b{font:400 19px PartyDisplay,sans-serif}.sumo-keys span{font:900 9px PartyBody,sans-serif;color:#94749c}
+.sumo-stick{position:relative;flex-shrink:0;width:76px;height:76px;border:3px solid #8c6b9a;border-radius:50%;background:#fff8e8;box-shadow:inset 0 0 0 5px #e1d2e8,0 3px #7b5b8240;touch-action:none;user-select:none}
+.sumo-stick-cross:before,.sumo-stick-cross:after{content:'';position:absolute;background:#d8c9df;left:50%;top:50%;transform:translate(-50%,-50%)}
+.sumo-stick-cross:before{width:50px;height:2px}.sumo-stick-cross:after{width:2px;height:50px}
+.sumo-stick-thumb{position:absolute;width:34px;height:34px;border:3px solid #8d6c9b;background:#b2dc6d;border-radius:50%;left:50%;top:50%;transform:translate(calc(-50% + var(--stick-x,0px)),calc(-50% + var(--stick-y,0px)));box-shadow:0 3px #72547d40}
+.sumo-stick.engaged .sumo-stick-thumb{background:#d3eb9c}
+.sumo-charge-gauge{flex:1;min-width:80px;max-width:540px}.sumo-charge-gauge>div:first-child{display:flex;justify-content:space-between;font:900 11px PartyBody,sans-serif;color:#8c7296;margin-bottom:5px}
+.sumo-charge-gauge .nitro-track i{width:0;background:linear-gradient(90deg,#a9d681,#ecd18e);box-shadow:inset 0 2px #eef7c2}
+.sumo-charge-gauge small{display:block;font:900 11px PartyBody,sans-serif;margin-top:5px;color:#8b7493;white-space:nowrap}
+.sumo-charge{flex-direction:column;gap:5px;min-width:210px;min-height:70px;margin-left:auto}.sumo-charge strong{font:400 27px PartyDisplay,sans-serif}.sumo-charge small{font:900 9px PartyBody,sans-serif}
+.sumo-charge:before{filter:hue-rotate(120deg) saturate(.65)}.sumo-charge.is-charging:before{filter:hue-rotate(30deg)}
+.sumo-roster-pick{display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 15px;font-size:11px;font-weight:900;color:#81618d}
+.sumo-roster-pick select{font:900 13px PartyBody,sans-serif;color:#674278;border:2px solid #c9b2d2;background:#fff8e8;padding:7px 14px;max-width:220px}
+.sumo-card .race-guide{padding-bottom:18px}.sumo-card .primary{margin:auto;display:flex;min-width:260px;justify-content:center}
+.sumo-card h2{color:#765087}.sumo-card .rally-results{max-height:260px;overflow:auto}
+@media(max-height:650px){
+  .sumo-shell{grid-template-rows:48px minmax(0,1fr) 78px;gap:4px}
+  #sumo-alive{font-size:9px}#sumo-clock{font-size:24px;min-width:70px}
+  .sumo-playing{gap:15px}.sumo-movement{min-width:140px;gap:10px}.sumo-stick{width:60px;height:60px}.sumo-stick-thumb{width:28px;height:28px}
+  .sumo-keys b{font-size:15px}.sumo-keys span{font-size:8px}.sumo-charge{min-width:174px;min-height:56px;padding:7px 18px}.sumo-charge strong{font-size:23px}.sumo-charge small{font-size:8px}
+  .sumo-charge-gauge>div:first-child{font-size:10px}.sumo-charge-gauge small{font-size:9px}.sumo-roster-pick{margin:0 0 8px}.sumo-roster-pick select{padding:3px 10px;font-size:11px}
+  .sumo-card .race-guide{padding:7px 0 10px}.sumo-card h2{font-size:30px}.sumo-card .primary{min-height:38px}.sumo-card .rally-note{display:none}
+  .sumo-card>.rally-eyebrow{display:none}.sumo-card>p{font-size:10px;margin:3px 0 6px}.sumo-card .race-guide b{font-size:12px}.sumo-card .race-guide span{font-size:8px}
+}
+@media(max-width:750px){
+  .sumo-keys{display:none}.sumo-movement{min-width:64px}.sumo-playing{gap:10px}.sumo-charge{min-width:140px}.sumo-charge small{font-size:7px}
+  #sumo-alive{font-size:8px}.sumo-charge-gauge small{font-size:8px}.sumo-charge-gauge>div:first-child{font-size:9px}
+}
+@media(orientation:portrait){.sumo-shell{visibility:hidden}}

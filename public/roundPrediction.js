@@ -4,16 +4,17 @@ import * as colorrush from './colorRush.js';
 import * as coin from './coin.js';
 import * as laser from './laser.js';
 import * as rally from './rally.js';
+import * as scramble from './scramble.js';
 import {INPUT_DT} from './netProtocol.js';
-const engines={skywalker:sky,potato,colorrush,coin,laser,rally};
+const engines={skywalker:sky,potato,colorrush,coin,laser,rally,scramble};
 const BUTTONS=['jump','action','dash','interact'];
-const changed=(a,b)=>a.alive!==b.alive||a.fallAt!==b.fallAt||a.teleportedAt!==b.teleportedAt||a.hitSerial!==b.hitSerial||a.frozenUntil!==b.frozenUntil||a.recoverAt!==b.recoverAt||a.finishTime!==b.finishTime;
+const changed=(a,b)=>a.alive!==b.alive||a.fallAt!==b.fallAt||a.teleportedAt!==b.teleportedAt||a.hitSerial!==b.hitSerial||a.frozenUntil!==b.frozenUntil||a.recoverAt!==b.recoverAt||a.finishTime!==b.finishTime||a.respawnSerial!==b.respawnSerial||a.status!==b.status||a.connected!==b.connected;
 export class RoundPrediction{
   constructor(){this.reset();}
   reset(){this.snapshot=null;this.local=null;this.id=null;this.key=null;this.seq=0;this.sentSeq=0;this.pending=[];this.acc=0;this.history=[];this.receivedAt=0;this.offset={x:0,y:0,at:0};this.drawn=null;}
   receive(snapshot,id,gameId,roundId,now){
     const p=snapshot?.players.find(p=>p.id===id);if(!p)return;
-    const key=id+':'+roundId;
+    const key=id+':'+roundId+':'+gameId;
     if(this.key!==key){this.reset();this.key=key;this.id=id;this.gameId=gameId;}
     const old=this.local,ack=p.ackSeq||0;
     this.seq=Math.max(this.seq,ack);this.pending=this.pending.filter(f=>f.seq>ack);
@@ -29,9 +30,11 @@ export class RoundPrediction{
   }
   predict(frame){
     const g=this.snapshot,p=this.local,engine=engines[this.gameId];
-    if(!g||!engine||!p.alive||this.gameId==='rally'&&p.finishTime!==null)return;
+    if(!g||!engine||!p.alive||['rally','scramble'].includes(this.gameId)&&p.finishTime!==null)return;
     const players=g.players.map(q=>q.id===p.id?p:q);
-    if(this.gameId==='rally'){
+    if(this.gameId==='scramble'){
+      engine.stepPlayer({...g,players,time:this.simTime+INPUT_DT},p,INPUT_DT,frame,{predict:true});
+    }else if(this.gameId==='rally'){
       engine.stepPlayer({...g,players,time:this.simTime+INPUT_DT},p,INPUT_DT,frame,{predict:true,ahead:Math.max(0,this.simTime-g.time)});
     }else if(this.gameId==='colorrush'||this.gameId==='laser'){
       let left=INPUT_DT,from=this.simTime;
@@ -48,7 +51,7 @@ export class RoundPrediction{
     this.simTime+=INPUT_DT;
   }
   advance(dt,input={}){
-    if(this.snapshot?.phase!=='playing'||!this.local?.alive||this.gameId==='rally'&&this.local.finishTime!==null)return false;
+    if(this.snapshot?.phase!=='playing'||!this.local?.alive||['rally','scramble'].includes(this.gameId)&&this.local.finishTime!==null)return false;
     this.acc+=Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0));let consumed=false;
     while(this.acc+1e-9>=INPUT_DT){
       this.acc=Math.max(0,this.acc-INPUT_DT);
@@ -64,13 +67,16 @@ export class RoundPrediction{
   batch(){return this.pending.filter(f=>f.seq>this.sentSeq).slice(-6);}
   sent(seq){this.sentSeq=Math.max(this.sentSeq,seq||0);}
   resend(){this.sentSeq=this.snapshot?.players.find(p=>p.id===this.id)?.ackSeq||0;}
-  release(){this.pending=[];this.sentSeq=this.seq;this.acc=0;if(this.local)this.local.dx=this.local.dy=0;}
+  release(){
+    this.pending=[];this.sentSeq=this.seq;this.acc=0;
+    if(this.local){this.local.dx=this.local.dy=0;if(this.gameId==='scramble'){this.local.jumpHeld=this.local.resetHeld=this.local.helpHeld=false;this.local.jumpBufferedUntil=-10;}}
+  }
   view(now){
     if(!this.snapshot)return null;
-    const g=this.snapshot,active=g.phase==='playing',kart=this.gameId==='rally';
-    const deadline=kart&&g.firstFinishAt!==null?g.firstFinishAt+g.finishGrace:g.duration;
+    const g=this.snapshot,active=g.phase==='playing',kart=this.gameId==='rally',parkour=this.gameId==='scramble';
+    const deadline=(kart||parkour)&&g.firstFinishAt!==null?Math.min(parkour?g.duration:Infinity,g.firstFinishAt+g.finishGrace):g.duration;
     const time=active?Math.min(deadline,g.time+Math.min(.1,Math.max(0,(now-this.receivedAt)/1000))):g.time;
-    const renderAt=now-(kart?70:40);
+    const renderAt=now-(kart||parkour?70:40);
     let a=this.history[0],b=a;
     for(const sample of this.history){if(sample.at<=renderAt)a=sample;else{b=sample;break;}b=sample;}
     const k=b.at>a.at?Math.max(0,Math.min(1,(renderAt-a.at)/(b.at-a.at))):1;
@@ -84,12 +90,13 @@ export class RoundPrediction{
       }
       if(!active)return p;
       const prev=a.g.players.find(q=>q.id===p.id),next=b.g.players.find(q=>q.id===p.id);
-      if(!prev||!next||changed(prev,next)||Math.hypot(next.x-prev.x,next.y-prev.y)>(kart?100:3))return p;
+      if(!prev||!next||changed(prev,next)||changed(next,p)||Math.hypot(next.x-prev.x,next.y-prev.y)>(kart?100:3))return p;
       const pose={...p,x:prev.x+(next.x-prev.x)*k,y:prev.y+(next.y-prev.y)*k,jump:prev.jump+(next.jump-prev.jump)*k};
       if(kart){
         pose.angle=prev.angle+rally.angleDelta(prev.angle,next.angle)*k;
         for(const field of ['speed','progress','slip'])pose[field]=prev[field]+(next[field]-prev[field])*k;
       }
+      if(parkour){pose.z=prev.z+(next.z-prev.z)*k;pose.vz=prev.vz+(next.vz-prev.vz)*k;pose.heading=prev.heading+rally.angleDelta(prev.heading,next.heading)*k;}
       return pose;
     });
     const view={...g,time,players,networkView:true,networkRoundKey:this.key};

@@ -519,8 +519,11 @@ the full ten-second finish window passed along with the full 286-test suite.
   span decide lap completion, not accumulated projected distance alone. The
   same crossing fraction gives the finish time and exact stopped position.
   Nearest-road switches through hairpins can bias accumulated progress on a
-  valid racing line. Crossing never requires that estimate to be within a
-  small distance tolerance; each earned lap rebases progress to the stripe.
+  valid racing line. Intermediate checkpoints therefore also require ordered
+  physical gate crossings across the road and its drivable shoulder. Every
+  earned gate rebases the distance estimate, so drift cannot silently block
+  a later checkpoint or lap. Reverse crossings, missing earlier gates and
+  recovery teleports never award checkpoints; the finish keeps its paved span.
   The earliest crossing opens a full ten-second window, even if everyone finishes
   early or the window extends beyond 120 seconds. Without a finisher, the race
   ends at 120 seconds. Simulation stops exactly at the window deadline: finished
@@ -568,3 +571,193 @@ Files: `rallyTrack.js`, `rally.js`, `rallySpectator.js`, `rallyRenderer.js`,
 seven-node GLB is `Models/slime-rally-kart.glb`; regenerate it using
 `node scripts/export-rally-kart.mjs`. Slime/accessory sprites remain separate.
 No new dependencies.
+
+## 14. Slime Sumo — Solo Demo (2026-10-27)
+
+`/sumo` and SOLO → **SLIME SUMO · DEMO** open an independent 2D pixel-art
+prototype. The seventh shelf card opens the same demo; it is not an online
+lineup checkbox. Choose 2–8 entrants: one local player with 1–7 practice bots.
+Profile name, colors and accessories carry across the normal SOLO navigation.
+
+- WASD/arrows or the normalized joystick move and set a full 360-degree facing
+  direction. Shift/the held touch button charges up to 1.3 seconds at 38%
+  walking speed; release launches along the visible facing guide.
+- Launch speed grows from 8.5 to 15 world units/second. Launch time grows from
+  .22 to .32 seconds. Recovery is 1.15 seconds; a miss leaves .65 seconds of
+  reduced-grip sliding, with limited movement control and real fall risk.
+- Circular bodies (.68 radius) exchange impulses. Six contact passes propagate
+  chain collisions through crowded piles; launched slimes cannot tunnel past
+  opponents at 30/60/120 FPS. Hits interrupt charging, visibly ask the player
+  to release before recharging, and credit recent pushers for knockouts.
+- The floating mint/cream stone ring shrinks after 12 seconds, reaching zero
+  at the 90-second limit. Gust cycles begin at 30 seconds: 2-second direction
+  warning, 4-second gust, then calm until the next 12-second cycle.
+- Feet have a .1-second edge grace. Simultaneous falls resolve together before
+  the last survivor and placement points are chosen. A true final double fall
+  draws rather than assigning victory by roster order. Results freeze once.
+- Squash, charge arrows, launch afterimages, impact sparks, a brief local shake,
+  angry marks, falling shrink/fade and layered chip sounds provide feedback.
+  The camera frames the local slime at 1.6× the original arena overview scale,
+  with frame-rate-independent smooth following. Slime bodies and accessories
+  render another 18% larger without changing physical collision radii. After
+  elimination the camera follows the selected survivor; Q/E/arrows and buttons
+  switch targets. Countdown and HUD remain fixed on screen; restarting or
+  resizing resets framing. All AI uses the same controls and resources.
+- Focus loss, portrait rotation, pause and cancelled pointer capture discard
+  charging without firing. The phone UI remains landscape, with a joystick
+  and hold/release button. Round and pause overlays reuse the existing party
+  panels and fonts, without image generation, a build step or new dependencies.
+
+Files: `sumo.js`, `sumoRenderer.js`, `sumoApp.js`, `sumo.html`, `sumo.css`,
+`test/sumo.test.js`. Future networking needs explicit registration, local
+prediction and held/released input handling; this prototype changes none of
+the existing online engines.
+
+## 15. Slime Scramble — Online Race + Solo Practice (2026-10-28)
+
+The eighth shelf card selects **SLIME SCRAMBLE** for 2–8 real players in a party
+room. SOLO → **SLIME SCRAMBLE · DEMO** still opens `/scramble`, where one local
+slime races 1–7 bots along the same floating course.
+The 2026-10-28 revision uses a third-person perspective from behind the slime.
+3D platform solids and trap meshes keep the pastel pixel palette and existing
+party panels. All floors now use neutral gray stone slabs with chamfered corners,
+recessed joints, mineral flecks and staggered masonry sides; later trials use subtle
+lilac/cool/warm stone tints. Moving islands carry the same stonework, while conveyor
+arrows and amber flip warnings stay readable. Platform bounds and physics are unchanged. At the user's
+request, the experimental low-poly slime has been removed: all characters use
+the original shared `sprite()` as uniformly scaled, depth-sorted billboards.
+Faces, headwear, flowing rainbow fill and jump/squash poses render together.
+
+- **Four ordered trials:** Precision Hops uses staggered 3×3 landings, two gentle conveyors and rising
+  spikes; Hammer Alley connects small safe islands with 1.7–2.2-wide bridges,
+  out-of-phase hammer pairs, a sliding wall and a punch; Clockwork Crossing combines three small
+  moving lifts, sideways/reverse conveyors, a punch, a jumpable roller and a low bar;
+  Final Gauntlet adds another bar, four cycling flip pads, a timed press and a final hammer.
+  The route ends at X=158, with generous checkpoint islands. There are still 17 trap
+  groups: variety replaces repeated slots, retaining platform layout and movement physics.
+- **Shared controls/physics:** W/up/stick up moves along +X into the screen;
+  A/D or stick left/right strafes on Y, S/down retreats. Speed remains 4.9 units/s,
+  normalized equally for keyboard and touch. Space/JUMP launches with 7.5 vertical speed and gravity 18.
+  .1s coyote time and .12s buffering soften edge timing. Hold never auto-jumps;
+  short presses are queued until the next simulation step. No player collision.
+  All participants use the same terrain/hazard phases and movement parameters.
+- **Traps:** dynamic platforms carry grounded feet; conveyors affect grounded
+  motion only. Pendulums/punches hit at jumping height, while the low bar clears
+  above .9 units. Raised spikes hit below .95 and form a single transverse row
+  across each affected pad (2.3–2.9 wide), with .85s warning and a shorter .7s rise/hold/retract
+  window to compensate for the width. A roller can be jumped; the sliding wall
+  pushes sideways, while the press warns before dropping. Hits transfer momentum with brief
+  impact immunity. Flip pads show a .7s warning before their 1.2s open interval
+  in a 5.4s cycle. Practice AI can fail and retry; it gets no immunity or teleport.
+- **Retry/save:** a fall shrinks/fades into the sky and retries after 1s at the
+  latest sequential flag. R/RESPAWN uses the same retry. A 1s spawn shield clears
+  when leaving the safe island. Camera resets to the flag instead of tracking
+  the falling body through the void; input cancellation clears queued actions.
+- **Conveyors (2026-10-29):** independent mechanical decks replace stone with
+  cached metal frames, rubber backing, tread plates, end drums, bearings, rotating
+  spokes and a side motor. Treads travel at the actual grounded transport speed,
+  wrap continuously over both drums and return underneath. Painted arrows move
+  with the tread. First-trial `jump1` carries forward at +X .85 units/s and `jump3`
+  carries sideways at -Y .7; both are spike-free. Third-trial belts retain +Y 2
+  and -X 1.8. Spawn/flag decks stay stationary. Belt force ends as soon as the
+  slime jumps, with the same shared prediction/server physics. Frame fittings stay
+  below .08 units; they introduce no blocking rails. Platform bounds/gaps, base
+  movement and spike timing are unchanged.
+- **Mechanism models:** fists have a stepped glove silhouette, four knuckles,
+  thumb, cuff and telescoping piston. Both mounting sides use a proper 180°
+  rotation, preserving outward normals and alignment to the shared collision pose.
+  Chamfered pendulums connect at their crowns; slotted spike rows, sliding walls,
+  rollers, hydraulic presses and sweepers have visible mounts, bearings and status
+  lamps. Help-bell lifts extend the supports with the roller/bar. Conveyor chevrons
+  flow in the actual belt direction; flip pads retain hinges and fold below the void,
+  while moving stone lifts carry metal corner fittings. Trap count, timing, collision
+  bounds, platform sizes and movement parameters are unchanged. Fixed mounts and
+  local fist meshes are cached; moving parts translate without mutating the cache.
+- **Between-trial interaction:** optional bells on the three intermediate flag
+  islands activate with F/HELP within 1.65 units while grounded. They park only the
+  previous trial's exit traps for 2.2s, with a shared 10s cooldown and .35s harmless
+  restore warning. Map bars turn aqua and a global banner names the helper.
+  Bots occasionally ring bells through the same input; the course never requires a partner.
+- **Race/results:** three-second start, 180s cap. The first finisher starts a
+  20s spectator window, capped by the round limit. Q/E/arrows or PREV/NEXT switch
+  runners. Finished slimes rank by time, then unfinished ones by checkpoint and
+  current progress. Results freeze and placement points are awarded once.
+- **Chase renderer:** eye is 6.8 units behind the followed feet and 4.8 units high;
+  the lower horizon reveals more platform tops/landing gaps while preserving the
+  slime's close, lower-screen size. Desktop and landscape phone share this framing;
+  jumping never lifts the camera. X/Y following eases independently of frame rate,
+  heading remains down-course; the original pixel sprite stays upright and
+  changes its left/right facing with strafing. Perspective
+  projection, near/far clipping, face culling, depth sorting, bounded visibility
+  and tiled ground prevent giant floors covering the character. Passed portal/
+  hammer frames clear the view; nearer characters overlapping the followed
+  sprite are hidden to prevent colored ghost images. Other rear players fade.
+  The same view follows spectator targets and snaps safely to a respawn flag.
+- **Demo:** 2–8 entrant selector, smooth third-person chase camera, fixed
+  race roster/course meter, pause/restart, landscape joystick/jump/respawn UI,
+  portrait rotation prompt, distance-limited mechanical foley and warning cues,
+  distinct jump/soft landing/hit/fall/respawn/flag/help bell sounds. Audio caps voices
+  and cleans up active and scheduled notes on mute, pause, blur and page exit;
+  resume snapshots suppress stale events. No dedicated BGM
+  yet. Room mode uses the same renderer, physics and sound collector through
+  `app.js`, the waiting terminal, optional intros, shuffled lineup, READY, cumulative
+  placement points and final podium. R maps to the one-shot action input; F is interact.
+- **Foreground sound (2026-10-29):** layered elastic jump/rebound, soft landing,
+  impact plus launch whistle, and a distinct ascending checkpoint-save melody.
+  Jump/landing/impact/save/respawn mix above quieter machinery. On foreground actions,
+  nearby mechanism cues duck to 40% and at most one cue for that update. The original
+  distance attenuation and 16-voice cap remain. Local predicted jump/land counters
+  and authoritative hit/flag counters keep high-water marks across snapshot replay;
+  stable round IDs suppress repeated notes. Actual browser OfflineAudioContext renders
+  verify non-silent, unclipped jump/impact/save output as well as event-path tests.
+- **Online:** 60 Hz authoritative server with shared 120 Hz player substeps,
+  immediate normalized movement/jump prediction, ACK replay, held axes across
+  short packet gaps, and 70ms remote interpolation including Z. Impacts, flags,
+  bells, respawns and scoring are authoritative. Disconnected unfinished runners
+  stop and rank behind connected runners. Short reconnects receive a full baseline;
+  new rounds clear every input/assist. Falling retries without spectating; only
+  a confirmed finish switches camera targets. Stable network round IDs prevent
+  per-snapshot camera resets and duplicate audio. Respawns snap across interpolation.
+- **Rendering:** stone geometry/normals/lighting cache in local platform space;
+  moving islands translate it with their shared clock. Distant slabs omit small
+  flecks/bevels and masonry detail. Frustum rejection precedes clipping/projection;
+  fog colors cache in bounded buckets. Conveyor frames cache locally; distant
+  belts omit fine fittings and use fewer tread segments. Wide rollers/backing walls
+  split along depth; rubber backing paints before the moving tread to prevent
+  coplanar overdraw. All animation derives from shared time with no additional
+  snapshot payload. Snapshot encoding reuses unchanged bells/events.
+
+Files: `scrambleCourse.js`, `scramble.js`, `scrambleMechanisms.js`, `scrambleRenderer.js`, `scrambleAudio.js`,
+`scrambleApp.js`, `scramble.html`, `scramble.css`, `test/scramble.test.js`,
+`test/scrambleAudio.test.js`, `test/scramble-network.test.js`, `test/scramble-mechanisms.test.js`, `test/scramble-conveyor.test.js`, `test/scramble-server.test.js`.
+The 57 tests cover real
+gap clearance, jump input, ordered flags, retries, lifts/belts, trap heights,
+shared timing, ranking/finish deadlines, camera-relative input, perspective/clipping,
+finite scene geometry, original sprite feet/scaling/faces/headwear/rainbow,
+near-player occlusion, transverse rows and new trap collisions, assist gating/cooldown/
+restore timing, audio attenuation/deduplication/voice cleanup, the compact course,
+real engine jump/hit/checkpoint audio triggers, foreground ducking and raised-camera framing,
+finishable 2/4/8-bot races, 200ms RTT jitter, ACK replay, cached moving meshes,
+fist mounting orientation/piston attachment, finite phase/assist geometry and bounded mechanism caches,
+conveyor loop continuity, matched tread/foot speed, airborne release and first-trial prediction,
+eight real clients completing a race, scoring/READY/reconnect, and HTTP/SSE/intro compatibility.
+No new dependencies or generated bitmap assets. Other game rules remain unchanged.
+
+### Gameplay introduction footage (2026-10-29)
+
+The optional room introduction now pairs a short rule list with a real 5-second
+engine recording. The cream/purple pixel card uses two columns at desktop and
+phone landscape sizes. Each clip contains one readable cause/effect sequence:
+keep moving / tiles fall; pass bomb / holder eliminated; match color / wrong floor
+falls; pick up coins / return to shared bank / deposit; jump / clear laser; drift /
+nitro; charge / knock rival out; jump gap / save flag / retry at the flag.
+
+All eight assets are silent 720×480 H.264 MP4s. Selected clips preload while the
+party waits; versioned local routes support byte ranges, with WebP posters while
+loading. Every player watches five seconds of foreground playback before READY
+appears. The controller then keeps the video looping and displays readiness by
+name. The server freezes countdown at -3 until all current players explicitly
+confirm; only then does the ordinary 3–2–1 run. READY votes are round-scoped,
+reconnect safely, and exclude departed players. No introduction or readiness wait
+is added when the host skips it. All standalone ready screens and embedded solo
+practice share the watch-then-READY flow, with bots ready automatically.

@@ -1,6 +1,6 @@
 # PartyGame — 项目现状与下一步交接
 
-更新日期：2026-10-26（America/New_York）。这份文档描述当前代码和接下来的工作。
+更新日期：2026-10-28（America/New_York）。这份文档描述当前代码和接下来的工作。
 长期设计见 `DESIGN.md`；`BRIEFING_FOR_CODEX.md`、`BRIEFING_HOTPOTATO_MAP.md` 是已执行的
 历史任务说明，不要重做。
 
@@ -11,7 +11,83 @@
 - **全项目 3D 重写否决，赛车车模例外**：做过一次 Three.js 可行性原型，观感不达标且延迟明显，
   其他游戏继续保持 **2D 像素风**。用户 2026-10-24 最新明确要求赛车有真正的 3D 车模，
   现已用 `rallyKart.js` 的实心低多边形网格实现，沿用原赛车镜头 / Canvas 绘制，不引入 Three.js。
-- 当前六款联机游戏为：**SkyWalker**、**Hot Potato**、**Color Rush**、**Coin Dash**、**Laser Hop**、**Slime Rally**。
+  **2026-10-28 新例外：Slime Scramble** 按用户明确要求改成背后第三人称，使用独立透视几何场景；
+  平台 / 机关为立体网格；史莱姆根据用户后续要求恢复原版共享像素模型，以透视尺寸的 billboard 绘制。
+  继续使用 Canvas 和现有 UI，无新运行库。其他游戏不受影响。
+- 当前七款联机游戏为：**SkyWalker**、**Hot Potato**、**Color Rush**、**Coin Dash**、**Laser Hop**、**Slime Rally**、**Slime Scramble**。
+- **Slime Scramble｜史莱姆闯关赛 正式联机 + SOLO**（2026-10-28）：第 08 格已可勾选加入房间，右下角 SOLO →
+  `SLIME SCRAMBLE · DEMO`，独立地址 `/scramble`。玩家 + 1–7 个 AI（2–8 人可选），
+  同一起点纵向排列；四关依次为跳台、摆锤栈桥、移动浮台 / 传送带 / 机关拳、旋转横杆 / 翻转跳台 / 最终摆锤。
+  保留当前名字、颜色和帽子。镜头在脚后 6.8、离地 4.8 单位处平滑跟随，朝课程前方，不随跳跃上下晃动。
+  **镜头 / 音效更新（2026-10-29）**：抬高跟随视点并下调地平线，增加平台顶面与前方落脚点的可见范围，同时保持角色在画面下方的大小。
+  W / 上方向 / 摇杆上推向前，A/D 左右横移，S 后退；Space / JUMP 跳跃，R / RESPAWN 重试。
+  **模型回退**：移除简化网格史莱姆，复用 `renderer.js` 的 `sprite()`，原版脸部、帽子、流动彩虹皮肤与跳跃 / 挤压姿态统一绘制。
+  固定脚点、等比缩放，角色与配饰作为整体参与深度排序；遮挡自己的近处角色退出绘制，避免叠色 / 重影。
+  本次重做：普通落脚点约 3×3，窄桥宽 1.7–2.2；三块移动浮台、四块连续翻转板；
+  地板统一改为石质：灰色倒角石板、凹入拼缝、细小矿物颗粒和侧面错缝石砖；后续关卡仅用细微冷暖灰变化。
+  移动浮台沿用石材，翻转板保留预警；传送带采用下述独立机械模型。
+  **传送带重做（2026-10-29）**：金属机架、橡胶底层、循环履带片、两端滚轴 / 轴承、旋转轮辐与侧面电机。
+  上层按实际 `beltX/beltY` 的速度前进，绕端部滚轴进入底部反向回转，箭头随履带移动；横向模型保持正确表面朝向。
+  原第三关两条带的推力仍为侧向 +Y 2.0 / 逆向 -X 1.8；第一关无地刺的 `jump1` 新增顺向 +X 0.85，`jump3` 新增侧向 -Y 0.7。
+  出生点和旗台不加带；平台大小、间距、地刺时序、基础速度和跳跃参数不变，仅落地时受传送带推力，跳起立即脱离。
+  固定机架缓存、远景减少细节，深度方向切分宽滚轴 / 底座并先画橡胶底层，避免履带和角色被大面误遮挡；无需增加网络消息。
+  17 组机关包括错相双摆锤、机关拳、横向整排升降尖刺、低旋转杆，以及替换重复位置的横推墙、滚筒、末段落槌。
+  **机关模型打磨**：拳套分出指节、拇指、袖口与伸缩杆，左右装置用 180° 旋转保持表面朝外，拳心跟随引擎命中中心。
+  摆锤补上吊杆 / 门架 / 包边；地刺使用开槽底座；推墙、滚筒、落槌与旋转杆补上支架、轴承、液压杆和状态灯。
+  协助铃抬起滚筒 / 横杆时支柱一同伸长；传送带箭头沿实际推送方向循环移动，翻转板留铰链和下折板，移动浮台加金属角件。
+  拳套等机关模型打磨只改绘制：17 组机关的位置、碰撞范围、预警时长、运动周期保持原值。静态支架及拳套局部模型缓存，运动时仅平移。
+  本轮打磨不加密机关，不改平台大小、路线、速度和跳跃参数；地刺加长横排并给出更长预警 / 较短升起窗口。
+  3 个中途旗台设协助铃：靠近后 F / HELP，使刚通过那关的出口机关安全 2.2s，帮助后方角色；
+  全员共享该铃 10s 冷却，恢复前有 0.35s 安全预警。不要求组队开门，AI 也会通过相同输入偶尔敲铃。
+  真实跳跃高度与落地检测，0.1s 边缘容错、0.12s 跳跃缓存，长按不连跳，短按输入排队避免漏键。
+  玩家不互相阻挡；掉落 1s 后回到最近安全旗点，三段中途存档，短暂无敌离开安全岛即取消。
+  移动浮台带动脚下角色；传送带仅影响落地角色；低横杆可跳，摆锤与拳套不能靠跳跃免伤。
+  机关共享时间轴，翻转板 / 拳套 / 尖刺 / 推墙 / 落槌有灯光预警，撞击有击退、火花、抖屏与音效。
+  `scrambleAudio.js` 使用同一机关状态生成就近的机械预警 / 摆锤风声 / 活塞 / 地刺 / 滚筒 / 落槌声；
+  增加软落地、坠落、复活、存档与协助铃音色，按距离衰减并限制声部。暂停 / 静音 / 失焦 / 离开会停止当前及排队音符，恢复不补播旧声音。
+  跳跃改为压缩 / 回弹 / 收尾的多层弹性音，命中叠加软体撞击和击飞滑音；存档改为独立上行确认旋律，与协助铃区分。
+  跳跃 / 落地 / 命中 / 存档 / 复活使用更清晰的前景混音；触发时机关声降为最多 1 个并压低音量。
+  SOLO 与联机共用相同音效；读事件计数并保留高水位，服务器确认 / 快照回放不重复播放；实际浏览器离线音频输出已检测。
+  翻转板 5.4s 周期（3.5s 实体、0.7s 预警、1.2s 开放）；低横杆 / 尖刺可跳过，高摆锤 / 拳套无法免伤。
+  最长 180s；首位冲线启动 20s 收尾（不超过总时限）；冲线后 Q/E / 左右按钮观赛。
+  按完成用时排序，未完成者按旗点和当前进度排序。电脑 / 手机横屏界面沿用现有像素面板与字体。
+  透视场景进行近远裁切、深度排序、可见范围剔除；脚下大面切成小格避免穿帮，身后角色淡出、已过的门架退隐避免挡住镜头。
+  `scrambleCourse.js` 存路线与动态机关，`scramble.js` 为纯引擎，`scrambleRenderer.js` 管理跟随镜头 / 场景，
+  `scrambleMechanisms.js` 集中绘制七类机关和传送带模型，读取共享机关状态和传送带速度；
+  `scrambleApp.js` / `scramble.html` / `scramble.css` 保留独立练习；正式联机接入 `server.js` / `app.js` 注册表与公共房间流程。
+  使用 `roundPrediction.js` 的即时预测 / ACK 回放 / 远端高度插值，复用引擎 120Hz 子步；机关命中、旗点、协助铃、复活和积分由服务器确认。
+  `inputMode:'scramble'` 在短网络空隙中保留轴向移动，跳跃 / F / R 只消费一次，超时与失焦释放；不增加客户端行走速度。
+  冲线后观赛、首位冲线后 20s 收尾、按名次加派对积分、READY / 下一轮与总榜都已接入；坠落仍为存档重试，不切观赛。
+  离开房间的角色标记 `left` 并退出运动与观赛候选，未完赛者排序在仍连接者后；短断线重连保持原角色。
+  石台缓存局部几何 / 法线 / 光照，移动浮台只平移缓存，远景省略矿物颗粒 / 倒角细节，雾色分桶缓存；保留石质外观。
+  镜头与音效用稳定 `networkRoundKey`，防止每次网络视图新对象导致镜头反复重置 / 音效重播；复活不插值穿越地图。
+  尚无专属背景音乐，仅合成音效。Scramble 共 57 项引擎 / 渲染 / 音频 / 预测 / 实际房间测试（2 项需 `DEMO_TEST_URL`）；
+  机关模型 4 项覆盖左右拳套表面朝向、活塞连接、全机关相位 / 协助状态有效几何、动画缓存复用；
+  传送带新增 4 项覆盖第一关推力 / 跳起脱离、回转环连续性 / 同速同向、30/60/120 FPS 联机预测一致和渲染 / 缓存边界。
+  音效新增 2 项覆盖真实引擎跳跃 / 击飞 / 经过存档后的提示、快照去重与机关声避让；镜头断言覆盖抬高后角色比例和落脚点可见范围。
+  8 个真实 WebSocket 客户端已完整跑完一局：7 人通关、3 处协助铃同步、20s 收尾、积分 / 重连 / READY / 旧输入隔离通过。
+  困难路线 2/4/8 AI 都能正常冲线，AI 使用真实跳跃与机关碰撞，会失败并重试；并非保证全员完赛。
+  旧版已实机完整通关，本版追加验证第三人称连续小平台、第一旗点、窄桥与存档复活，手机保持横屏操作。
+- **Slime Sumo 第一版 SOLO Demo**（2026-10-27）：右下角 SOLO → `SLIME SUMO · DEMO`，
+  或 `/sumo`；第 07 格显示可进入的 SOLO 预览，尚未注册成联机房间游戏。
+  开局可选 2–8 个角色（玩家 + 1–7 个 AI），保留名字 / 颜色 / 帽子。独立页面沿用现有像素面板，
+  手机横屏摇杆 + 长按蓄力按钮；WASD 移动并决定朝向，按住 Shift 减速至 38% 蓄力，
+  松手按面朝方向弹射，最长蓄力 1.3s、速度 8.5→15、恢复 1.15s。
+  撞空后打滑 0.65s；真实身体碰撞经过多轮求解，支持连锁撞击、击退 / 蓄力中断、KO 归属。
+  浮空圆形棋盘擂台从 12s 起持续缩小，30s 起每 12s 有 2s 风向预警、4s 阵风。
+  90s 上限、掉落淘汰、最后存活者胜；同一步双双掉落为平局，避免按玩家顺序发胜利。
+  淘汰自动观赛，Q/E 或左右按钮切换；暂停 / 失焦 / 触摸取消会丢弃蓄力，避免误发射。
+  镜头改为 1.6 倍近景，平滑跟随自己 / 当前观战角色，模型与配饰再放大 18%；
+  仅调整 Sumo 视觉，碰撞半径不变。倒计时 / HUD 固定，缩圈不改变倍率，换局与屏幕变化重置取景。
+  挤扁、弹射拖影、撞击火花 / 抖屏 / 怒气记号、掉落动画与蓄力 / 冲撞音效已接入。
+  战斗 BGM 使用用户豆包分享的《弹弹擂台笑》（2026-10-27，64s AAC 原音轨，`sumo-bgm.m4a`），
+  正式开局以 12% 音量循环播放，观战继续；暂停 / 失焦时暂停，恢复续播，重开归零、结算 / 退出停止。
+  SFX 开关仍只控制蓄力 / 碰撞等音效，与背景音乐独立。
+  AI 会侧身躲开蓄力轨迹，所有角色共享同一套速度 / 冲撞物理，没有作弊加成。
+  逻辑在 `sumo.js`，视觉在 `sumoRenderer.js`，页面 / 输入在 `sumoApp.js` / `sumo.html` / `sumo.css`。
+  `test/sumo.test.js` 覆盖出生、蓄力释放、碰撞链、帧率一致、缩圈风场、最终决斗及观赛，
+  并验证电脑 / 手机近景、30/60/120 FPS 跟随、观战目标死亡回退与镜头重置。
+  后续如做联机，需要单独接入注册表 / 预测与按住释放协议；当前 Demo 不修改已有六款联机玩法。
 - **Slime Rally 联机与单人版**（2026-10-26）：游戏架第 06 格，2–8 人房间 / 派对队列 / READY / 领奖台；
   右下角 SOLO → `SLIME RALLY · DEMO` 继续打开独立 `/rally` 页面，玩家 + 3 个机器人。
   使用用户自己的 main 版本；Dean 临时服务器已停止，新猜谜游戏未合并。
@@ -38,11 +114,19 @@
   普通转向角速度从 1.95 降为 1.35 rad/s（降低约 31%），漂移维持 2.35 rad/s，鼓励漂移过弯。
   `rallyTrack.START_FINISH` 共用于出生区棋盘线、地图和物理判定：按顺序过检查点后，
   必须正向穿过棋盘线的赛道范围才计圈 / 冲线，最终车位停在实际越线点。
-  **漏计圈修复**：弯道最近路段投影切换会让累计 `progress` 偏移；曾用 ±48 单位门槛
-  二次拦截冲线，导致正常变换走线也卡在 15/31 检查点。现以已通过检查点 + 实际正向过线
-  为准，每次有效计圈校准 `progress`。宽走线完整两圈和 ±250 单位估算偏差有回归检查。
+  **漏计圈修复（2026-10-27 补强）**：弯道最近路段投影切换会让累计 `progress` 偏移。
+  之前只修了终点线，普通检查点仍依赖累计估算，落后超过一个区间会漏登记并阻止计圈。
+  现以顺序穿过实际检查点平面为准，每过一点都校准 `progress`，不再用估算距离决定是否过点。
+  普通检查点覆盖路面和可行驶草肩；圈线保持原棋盘线 / 正向 / 路面范围要求。
+  复位和大幅位置修正不当作开车过点，逆行和跳过前面检查点不会计入。
+  回归包含普通点落后超过一个区间、虚高估算、实际输入完整两圈、原宽走线与最终 10 秒结算。
+  该次复验：默认 316 项中 305 通过、11 项联机检查按配置跳过；另单独实跑 8 个 WebSocket
+  客户端，全部完成 32 个检查点 / 两圈，64.765s 首位冲线、74.765s 结算，完整 10 秒不变。
   `rallyAudio.js` 为单人及联机共用的持续轮胎摩擦声 / 氮气喷射声，本地预测即时触发，
   松开、氮气结束、静音、暂停、离开和冲线都停止，不重叠堆积。
+  战斗 BGM 已接入用户豆包分享的《彩园飞驰》（2026-10-27，90s AAC 原音轨，`rally-bgm.m4a`），
+  联机与独立 `/rally` Demo 正式开局以 12% 音量循环播放，观赛继续，结算 / 离开停止；
+  Demo 暂停 / 失焦时暂停音乐，恢复从原位置继续，重开从头播放。SFX 开关仍只控制驾驶等音效。
   R 复位到最近通过的检查点之前 55 单位处，消耗 15 氮气、2 秒 CD，不增加检查点。
   每圈必须依次经过 16 个检查点，
   逆行 / 横穿地图不能跳圈。每车两圈；无人冲线时 120 秒结束，有人冲线后固定完整 10 秒再结算
@@ -68,11 +152,13 @@
   200ms RTT / 抖动 / 丢包 / 重放 / 插值 / 持续按键 / 积分；`test/rally-online.test.js` 实际
   使用 8 个 WebSocket 客户端完成比赛与重连。本次漏计圈修复复验加入变换走线的车手，
   所有客户端均收到第二圈更新、8 车均完成两圈并停在棋盘线：63.366s 首位冲线、73.366s 结算。
-  另有 12 种不同走线均完成两圈；当前默认测试 283 项通过、11 项联机检查按配置跳过。
+  另有 12 种不同走线均完成两圈；该次回归为 283 项通过、11 项联机检查按配置跳过。
   `test/rally-audio.test.js` 检查持续发声复用、漂移 / 氮气的区别及静音 / 暂停 / 结束停声。
 - **Laser Hop 联机已完成**（2026-10-24）：游戏架第 05 格、2–8 人房间、随机派对队列、
   READY、积分累计、最终领奖台和同房重开全部接入；SOLO 保留。相同横坐标竖排出生，
   自由移动 / 跳跃，激光逐波加速、缩短发射间隔；胜负、碰撞、积分由服务器判定。
+  战斗 BGM 已接入用户豆包分享的《跃动追光》（2026-10-27，85s AAC 原音轨，`laserhop-bgm.m4a`），
+  单人 / 联机正式开局循环播放，音量 12%，结算 / 退出练习停止，与现有音效独立。
 - **六款小游戏统一低延迟同步**：新增 `ws` 运行依赖，更新后先 `npm ci`。
   服务器固定 60 Hz 物理 / 30 Hz 快照；双向长连接传输入，各游戏共享 `stepPlayer` 做本地预测，
   按服务器确认序号校正并重放未确认操作。其他玩家使用约 40 ms 插值，不再叠加旧渲染平滑。
@@ -120,14 +206,14 @@ npm start
 # http://localhost:4173/      名字/形象 → 建房或加入
 
 npm test
-# 当前基线：294 项，283 通过、11 项联机测试默认跳过
+# 当前基线：343 项，332 通过、11 项联机测试默认跳过
 
 # 手机联机：用局域网地址启动
 HOST=0.0.0.0 npm start
 
 # 完整验证（服务须已启动，约 140 秒）：
 DEMO_TEST_URL=http://localhost:4173 npm test
-# 预期 294 项全部执行且通过
+# 预期 343 项全部执行且通过
 ```
 
 2026-10-26 完整网络验证：286 项全部执行且通过，覆盖六款游戏。Coin Dash 与 Slime Rally
@@ -262,6 +348,7 @@ DEMO_TEST_URL=http://localhost:4173 npm test
 | `public/potato.js`、`potatoRenderer.js` | Hot Potato 引擎与渲染（落日市集场景） |
 | `public/colorRush.js`、`colorRushRenderer.js` | Color Rush 引擎与渲染（Solo 可用） |
 | `public/coin.js`、`coinMap.js`、`coinRenderer.js`、`coinSprite.js`、`coinFeedback.js`、`coinEvents.js`、`coinAudio.js` | Coin Dash 规则、地图碰撞 / 寻路与花园高台渲染（Solo / 联机） |
+| `public/scramble.js` / `scrambleCourse.js` / `scrambleMechanisms.js` / `scrambleRenderer.js` / `scrambleApp.js` | Slime Scramble 四段机关跑酷、机关模型、存档复活、正式房间联机、SOLO 及观赛 |
 | `public/renderer.js` | 共用 `sprite()`、`hatImage()`、`cameraFor()`、`drawTile()`、`sky()`、`fallTrail()`；帽子微调用 `HAT_DY` 表 |
 | `public/waitingRoom.js` / `waitingRoomRenderer.js` / `waitingRoom.css` | 创建房间后的独立联机候场大厅、跑酷、排队主题 UI |
 | `public/waitingPrediction.js` / `lobbySync.js` | 大厅本地预测、顺序输入确认/重放、服务器时间预算（仅大厅） |
@@ -281,3 +368,55 @@ DEMO_TEST_URL=http://localhost:4173 npm test
   `POINTS`，并列共享名次，不能因全员 alive 而给所有人第一名积分。
 - 提交前 `npm test` 必须全绿；改过服务器/引擎要重启服务再验证。
 - 提交信息用英文一行说明，推到 `main` 前先 `git pull --rebase`。
+
+## 2026-10-29 — Rules + actual gameplay introductions
+
+- `public/gameIntro.js` / `gameIntro.css`: all eight games have concise rules and
+  actual ~5s gameplay footage, left rules / right video on desktop and phone
+  landscape. Videos are local silent H.264 MP4s plus WebP posters in `public/intro/`.
+- Room integration uses authoritative `introduction.active`, `holdLeft` and
+  `roundId`. YES requires five seconds of visible playback, then an explicit READY
+  from every player before 3–2–1. NO skips both introduction and readiness gate.
+- Selected clips preload in the waiting room. Videos loop until everyone is
+  ready and pause on end/leave/background. Late/new clients must watch five local
+  seconds; hidden or blocked playback does not count. Autoplay rejection offers
+  a play button.
+- `introMediaServer.js` exposes only the eight versioned MP4/poster pairs, with
+  HEAD, byte-range and invalid-range handling; no recording endpoint is deployed.
+- Sumo remains a solo demo, with the same rules/video on its ready screen. This
+  change does not add Sumo networking or change game engines/rules.
+- Local capture/preview tooling: `node scripts/intro-capture-server.mjs`; open
+  localhost:4175 to regenerate, `/preview` for responsive cards, `?gallery` to
+  inspect all clips. Keep capture foreground. Scripted scenes use real physics,
+  pickups, hits and deposits; recording metadata checks successful core actions.
+- Tests: eight real-engine scene tests; asset/controller/hold/range unit tests;
+  opt-in live tests cover every room game's intro hold, skip, HEAD/206/416 and
+  restricted media paths. See README's regeneration steps.
+
+### Scramble standalone introduction follow-up
+
+The `/scramble` solo ready screen now uses the shared rules/video component too,
+matching its existing online introduction. Starting, pausing and results hide
+and pause the preview; leaving disposes it. `solo-intro` supplies the responsive
+ready-card styling shared with Sumo. Verified actual MP4 autoplay and stopping
+on start in the browser; all 14 introduction tests pass.
+
+### All-player introduction READY gate (2026-10-29)
+
+- `introductionGate.js` owns the round-scoped wait and READY set. The simulation
+  remains at countdown -3 even after the five-second minimum expires. Only all
+  current participants' `/api/intro-ready` votes release it. Scoreboard READY NEXT
+  remains separate. Rejects premature/stale votes and clears old inputs on release.
+- Room snapshots expose `introduction: {active, watchLeft, ready}`. Reconnecting
+  retains the server vote; leaving/session expiry removes that player and can
+  release an otherwise-ready room. Every new mini-game starts a fresh vote set.
+- The shared card shows player names, readiness count, a mandatory-watch state,
+  then READY. After confirming, the player keeps watching the loop while waiting.
+  Failures can be retried; in-flight/accepted votes cannot be double-submitted.
+- Embedded solo practice and standalone Rally/Scramble/Sumo require the same five
+  seconds and READY; bots are ready automatically. A new solo run resets the gate.
+  Mobile ready cards use the full viewport so the button is never below the arena.
+- Verified all seven online games, no-intro skip, eight-player reconnect/host
+  transfer/leavers/next-round reset, HTTP/SSE compatibility and Laser multi-round
+  scoring. Browser checks cover two real players, mandatory-watch/READY/wait/start,
+  and the three standalone pages in phone landscape.

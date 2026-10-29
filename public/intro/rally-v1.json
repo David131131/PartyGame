@@ -1,0 +1,14 @@
+{
+  "duration": 5.003067,
+  "width": 720,
+  "height": 480,
+  "mime": "video/mp4;codecs=avc1.42001E",
+  "bytes": 913534,
+  "renders": 602,
+  "metrics": {
+    "driftSeen": true,
+    "nitroSeen": true,
+    "distance": 973.7455776010197,
+    "driving": true
+  }
+}

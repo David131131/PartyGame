@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,needsStart,angleDelta,TRACK,RULES} from '../public/rally.js';
+import {createGame,createPlayer,start,step,resolveCollisions,recover,standings,finishRemaining,needsStart,angleDelta,botInput,TRACK,RULES} from '../public/rally.js';
 import {pointAt,nearestRoad,arcDelta,roadWidthAt,START_FINISH} from '../public/rallyTrack.js';
 import {POINTS} from '../public/engine.js';
 import {followCamera,perspectiveView,projectPoint} from '../public/rallyRenderer.js';
@@ -156,6 +156,41 @@ test('Earned checkpoints plus a forward stripe crossing survive substantial dist
     if(checkpoint===15){assert.equal(p.finishTime,null);assert.ok(Math.abs(p.progress-TRACK.length)<30,'crossing rebases the estimate for the next lap');}
     else{assert.notEqual(p.finishTime,null);assert.equal(p.progress,TRACK.length*2);}
   }
+});
+test('Physical checkpoint crossings survive a distance estimate more than a sector behind',()=>{
+  const sector=TRACK.length/RULES.gates;
+  for(const next of [1,7,15,17,23,31]){
+    const g=race(),p=g.players[0];place(p,next*sector-5,0,440);
+    p.checkpoint=next-1;p.lap=next<=16?1:2;p.progress-=sector+150;
+    run(g,.05);
+    assert.equal(p.checkpoint,next,'a crossed gate must not be lost to accumulated road-projection error');
+    assert.ok(Math.abs(p.progress-next*sector)<30,'each real gate restores the local distance estimate');
+  }
+});
+test('An overestimated distance cannot award checkpoints that the kart has not crossed',()=>{
+  const g=race(),p=g.players[0],sector=TRACK.length/RULES.gates;
+  place(p,sector-5,0,440);p.progress=sector*5;
+  run(g,.05);assert.equal(p.checkpoint,1);assert.ok(p.progress<sector*1.1);
+});
+test('Intermediate gates reject reverse crossings, skipped sectors and recovery teleports',()=>{
+  const sector=TRACK.length/RULES.gates;
+  const reverse=race(),p=reverse.players[0],at=pointAt(7*sector+3);
+  place(p,7*sector+3,0,440);p.checkpoint=6;p.angle+=Math.PI;p.vx=-at.tx*440;p.vy=-at.ty*440;
+  run(reverse,.05);assert.equal(p.checkpoint,6);
+  const shortcut=race(),q=shortcut.players[0];place(q,3*sector-5,0,440);q.progress=5*sector;
+  run(shortcut,.05);assert.equal(q.checkpoint,0,'crossing a later sector cannot skip the pending first gate');
+  const reset=race(),r=reset.players[0];place(r,8*sector,0,440);r.checkpoint=5;
+  run(reset,.1,{recover:true});assert.equal(r.checkpoint,5);assert.ok(r.progress<5*sector);assert.equal(r.finishTime,null);
+});
+test('A solo driver still completes both laps and starts the finish window after projection drift',()=>{
+  const g=race(),p=g.players[0];let disturbed=false;
+  for(let tick=0;tick<90*60&&p.finishTime===null;tick++){
+    step(g,1/60,{p0:botInput(g,p)});
+    if(!disturbed&&p.checkpoint===8){p.progress-=1200;disturbed=true;}
+  }
+  assert.equal(disturbed,true);assert.notEqual(p.finishTime,null);assert.equal(p.checkpoint,32);
+  assert.equal(g.firstFinishAt,p.finishTime);assert.ok(finishRemaining(g)>9.9);
+  run(g,10.1);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,['p0']);
 });
 test('Recovery returns behind the last checkpoint, costs nitro and has a cooldown',()=>{
   const g=race(),p=g.players[0];p.checkpoint=5;place(p,TRACK.length*5.8/RULES.gates,120,300);p.nitro=70;

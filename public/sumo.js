@@ -1,7 +1,7 @@
 // Slime Sumo demo — fixed-step intent, physical bodies and momentum transfer.
 import {COLORS,createPlayer as basePlayer,awardPoints} from './engine.js';
 export {COLORS};
-export const RULES=Object.freeze({duration:90,countdown:3,moveSpeed:3.15,bodyRadius:.55,
+export const RULES=Object.freeze({duration:90,countdown:3,moveSpeed:3.15,bodyRadius:.68,
   chargeMax:1.3,chargeSlow:.38,launchMin:8.5,launchMax:15,launchTime:.22,
   launchExtra:.1,recovery:1.15,slipTime:.65,edgeGrace:.1,windStart:30,windPeriod:12});
 const EPS=1e-9,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -48,8 +48,20 @@ export function botInput(g,p,index=0){
   const target=rivals.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
   if(!target)return {};
   if(distance>g.radius-1.25)return {x:-p.x/Math.max(.01,distance),y:-p.y/Math.max(.01,distance),cancelCharge:true};
+  const threat=rivals.find(q=>{
+    if(q.dashLeft<=0&&(!q.charging||q.charge<.23))return false;
+    const dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy);
+    return d<4.8&&q.facingX*dx+q.facingY*dy>d*.75;
+  });
+  if(threat&&p.dashLeft<=0){
+    // Dodge across the attack line rather than feeding a single-file train.
+    const a={x:-threat.facingY,y:threat.facingX},b={x:-a.x,y:-a.y};
+    const side=p.x*a.x+p.y*a.y<p.x*b.x+p.y*b.y?a:b;
+    return {x:side.x-p.x*.06,y:side.y-p.y*.06,cancelCharge:true};
+  }
   const dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy),ready=g.time>=p.readyAt;
-  const charge=p.charging?p.charge<p.botChargeTarget:ready&&d<4.6;
+  const opportunity=Math.sin(g.time*.9+index*2.3)>.15;
+  const charge=p.charging?p.charge<p.botChargeTarget:ready&&d<4.6&&opportunity;
   // Close in on a slightly different line; never use a speed or knockback bonus.
   const orbit=charge?0:Math.sin(g.time*.8+index*2.2)*.2;
   return {x:dx/Math.max(.01,d)-dy/Math.max(.01,d)*orbit,y:dy/Math.max(.01,d)+dx/Math.max(.01,d)*orbit,charge};
@@ -96,7 +108,7 @@ function hit(g,p,by,strength){
 export function resolveCollisions(g){
   const list=g.players.filter(p=>p.alive).sort((a,b)=>a.id.localeCompare(b.id));
   // Repeated contact passes propagate an impulse through a whole slime pile.
-  for(let pass=0;pass<4;pass++)for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+  for(let pass=0;pass<6;pass++)for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
     const a=list[i],b=list[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),diameter=g.bodyRadius*2;
     if(d>=diameter-.00001)continue;
     const nx=d>EPS?dx/d:1,ny=d>EPS?dy/d:0,overlap=(diameter-d)/2+.0001;

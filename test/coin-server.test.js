@@ -31,6 +31,7 @@ test('coin online: two clients collect and bank race to 80 with an airdrop, shar
     assert.equal(held.game.duration,300);assert.equal(held.game.targetBank,80);assert.equal(held.game.dropInterval,30);assert.equal(held.game.spawnInterval,6.5);assert.equal(held.game.bankDuration,1.5);
     for(const p of held.game.players)assert.equal(held.game.map.surfaces[Math.floor(p.y)][Math.floor(p.x)],'depot');
     await wait(200);assert.equal((await snap(guest.token)).game.time,-3,'intro holds the authoritative countdown');
+    await wait(held.holdLeft+50);for(const c of clients)await post('intro-ready',{token:c.token,roundId:held.roundId});
     let ended,usedDash=false,intercepted=false,interrupted=false,holdingSeen=false,returning=false,warningSeen=false,cardSeen=false,route=[],routeKey=null,coinTarget=null;
     const deadline=Date.now()+325000;
     while(Date.now()<deadline){

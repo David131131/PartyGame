@@ -1,0 +1,21 @@
+.scramble-shell{grid-template-rows:76px minmax(0,1fr) 104px}.scramble-stage{border-color:#8d779b;background:#b8e0ed}
+.scramble-stage canvas{width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;outline:none}
+#stage-label{margin-left:auto;font:900 11px PartyBody,sans-serif;color:#94719b;white-space:nowrap}
+#scramble-clock{font:400 32px PartyDisplay,sans-serif;color:#77528b;min-width:87px;text-align:center}
+.scramble-progress{flex:1;min-width:95px}.scramble-progress>div:first-child{display:flex;justify-content:space-between;gap:8px;font:900 10px PartyBody,sans-serif;color:#8e7299;margin-bottom:6px}
+.scramble-progress .nitro-track i{width:0;background:linear-gradient(90deg,#acd68e,#d1c0e7);box-shadow:inset 0 2px #e9f2cc}
+.scramble-progress small{display:block;margin-top:5px;font:900 10px PartyBody,sans-serif;color:#957e9b;white-space:nowrap}
+.jump-button{min-width:145px;min-height:68px;flex-direction:column;gap:3px}.jump-button strong{font:400 27px PartyDisplay,sans-serif}.jump-button small,.reset-button small{font:900 9px PartyBody,sans-serif}
+.jump-button:before{filter:hue-rotate(110deg) saturate(.6)}.reset-button{min-width:100px;min-height:55px;flex-direction:column;gap:4px;font-size:15px}.reset-button:before{filter:hue-rotate(260deg) saturate(.5)}
+.help-button{min-width:95px;min-height:55px;flex-direction:column;gap:4px}.help-button strong{font:400 18px PartyDisplay,sans-serif}.help-button small{font:900 8px PartyBody,sans-serif}.help-button:before{filter:hue-rotate(45deg) saturate(.7)}
+.scramble-card{width:min(480px,94%)}.scramble-card .primary{display:flex;justify-content:center;margin:auto;width:100%}.scramble-card .rally-results{max-height:235px;overflow:auto}
+.scramble-bottom .sumo-movement{min-width:170px}.scramble-bottom .sumo-playing{gap:18px}
+@media(max-height:650px){
+ .scramble-shell{grid-template-rows:48px minmax(0,1fr) 76px;gap:4px}.scramble-heading{font-size:16px}
+ #stage-label{font-size:8px}#scramble-clock{font-size:24px;min-width:65px}.scramble-top{gap:9px}
+ .scramble-bottom{padding:7px 13px}.scramble-bottom .sumo-playing{gap:11px}.scramble-bottom .sumo-movement{min-width:130px}.jump-button{min-width:118px;min-height:55px}.jump-button strong{font-size:23px}.reset-button{min-width:83px;min-height:48px;font-size:12px}
+ .scramble-progress>div:first-child{font-size:9px}.scramble-progress small{font-size:8px}.scramble-card{width:min(660px,94%)}.scramble-card>.rally-eyebrow{display:none}.scramble-card .race-guide{padding:7px 0}.scramble-card .race-guide b{font-size:12px}.scramble-card .race-guide span{font-size:8px}.scramble-card .sumo-roster-pick{margin-bottom:7px}.scramble-card p{font-size:10px}.scramble-card .rally-note{display:none}
+ .help-button{min-width:80px;min-height:48px}.help-button strong{font-size:16px}
+}
+@media(max-width:750px){.scramble-bottom .sumo-movement{min-width:60px}.scramble-bottom .sumo-keys{display:none}.reset-button{min-width:70px;font-size:10px}.jump-button{min-width:100px}.scramble-progress>div:first-child{font-size:8px}.scramble-progress small{font-size:7px}.rally-heading h1{font-size:16px}#stage-label{display:none}}
+@media(orientation:portrait){.scramble-shell{visibility:hidden}}

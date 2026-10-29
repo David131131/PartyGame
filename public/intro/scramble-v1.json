@@ -1,0 +1,13 @@
+{
+  "duration": 5.004567,
+  "width": 720,
+  "height": 480,
+  "mime": "video/mp4;codecs=avc1.42001E",
+  "bytes": 891772,
+  "renders": 601,
+  "metrics": {
+    "jumped": true,
+    "saved": true,
+    "retried": true
+  }
+}

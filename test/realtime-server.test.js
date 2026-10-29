@@ -32,7 +32,11 @@ test('realtime: all five games synchronize actions, positions and acknowledgment
       const start=first.game.players.find(p=>p.id===clients[0].id),sent=performance.now();
       links[0].send({type:'input',roundId:first.roundId,frames:[{seq:1,x:1,y:0,jump:true,dash:true}]});
       const moved=await links[1].until(s=>s.game?.players.find(p=>p.id===clients[0].id)?.ackSeq===1);
-      const p=moved.game.players.find(p=>p.id===clients[0].id);assert.ok(p.x>start.x);assert.equal(p.hat,17);assert.equal(p.color,4);
+      const p=moved.game.players.find(p=>p.id===clients[0].id);
+      // Laser Hop's current engine fixes the starting column; its replicated
+      // action is the jump, whereas the other games also accept walking axes.
+      if(id==='laser'){assert.equal(p.x,start.x);assert.ok(p.jump>0);}else assert.ok(p.x>start.x,id+' movement');
+      assert.equal(p.hat,17);assert.equal(p.color,4);
       const responseMs=performance.now()-sent;assert.ok(responseMs<1000);
       if(id==='potato')assert.equal(p.dashCharges,1);if(id==='coin')assert.ok(p.dashReadyAt>first.game.time+1);
       links[0].send({type:'input',roundId:first.roundId,frames:[{seq:1,x:-1,jump:true,dash:true}]});
@@ -58,6 +62,7 @@ test('laser online: shared results, READY, stale-round protection, reconnect bas
     links.push(connect(clients[0]),connect(clients[1]));await Promise.all(links.map(l=>l.until(s=>s.lobby?.players.length===2)));
     await post('start',{token:clients[0].token});const hold=await links[0].until(s=>s.game?.phase==='countdown');
     assert.ok(hold.holdLeft>4500);assert.equal(hold.game.time,-3);await wait(150);assert.equal(links[1].state.game.time,-3);
+    await links[0].until(s=>s.introduction.watchLeft===0);for(const c of clients)await post('intro-ready',{token:c.token,roundId:hold.roundId});
     const first=await links[0].until(s=>s.game?.phase==='playing');let seq=0;
     const drive=setInterval(()=>{
       const g=links[0].state?.game;if(g?.phase!=='playing')return;
@@ -75,6 +80,7 @@ test('laser online: shared results, READY, stale-round protection, reconnect bas
     assert.equal(next.queueIndex,1);assert.ok(next.game.players.every(p=>p.ackSeq===0&&p.alive&&p.jump===0));
     links[0].send({type:'input',roundId:first.roundId,frames:[{seq:9999,x:1,jump:true}]});
     links[0].send({type:'release',roundId:first.roundId});
+    await reconnected.until(s=>s.introduction.watchLeft===0);for(const c of clients)await post('intro-ready',{token:c.token,roundId:next.roundId});
     await reconnected.until(s=>s.game?.phase==='playing');assert.ok(reconnected.state.game.players.every(p=>p.ackSeq===0&&p.x===next.game.spawnX));
     const final=await reconnected.until(s=>s.game?.phase==='ended',10000);assert.equal(final.partyDone,true);assert.deepEqual(final.game.winners,[]);
     assert.equal(final.players.find(p=>p.id===clients[0].id).score,15);assert.equal(final.players.find(p=>p.id===clients[1].id).score,10);

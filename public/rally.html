@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Party Game · Slime Rally</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/partyUI.css"><link rel="stylesheet" href="/rally.css">
+  <title>Party Game · Slime Rally</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/partyUI.css"><link rel="stylesheet" href="/rally.css"><link rel="stylesheet" href="/gameIntro.css">
 </head>
 <body data-ui="party" data-screen="rally">
+  <audio id="race-bgm" src="/rally-bgm.m4a" loop preload="auto" hidden></audio>
   <main class="rally-shell">
     <header class="rally-top panel">
       <a href="/" class="rally-brand" aria-label="Back to Party Game"><img src="/title.webp" alt="Party Game" width="815" height="508"></a>
@@ -28,7 +29,7 @@
           <span class="rally-eyebrow" id="card-eyebrow">A LITTLE JELLY. A LOT OF HORSEPOWER.</span>
           <h2 id="card-title">Slime Rally</h2>
           <p id="card-description">Two laps through Jelly Gardens.<br>Three rivals. One checkered flag.</p>
-          <div id="race-guide" class="race-guide"><div><b>A / D · ← / →</b><span>Steer · auto accelerate</span></div><div><b>HOLD SHIFT</b><span>Drift · release for a mini turbo</span></div><div><b>SPACE</b><span>Nitro boost · refill by drifting</span></div><div><b>S / ↓ · R</b><span>Brake · recover to last checkpoint</span></div></div>
+          <div id="race-guide" class="game-intro solo-intro" hidden></div>
           <ol id="results" class="rally-results" hidden></ol>
           <button id="race-action" class="rally-button primary">START RACE · 3 2 1 ↗</button>
           <button id="restart" class="rally-link" hidden>RESTART RACE</button>
