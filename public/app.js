@@ -126,9 +126,10 @@ resetPreview();
 try{$('nickname').value=sessionStorage.getItem('partygame-name')||'';}catch{}
 const portrait=$('slime-preview').getContext('2d');portrait.imageSmoothingEnabled=false;
 function drawSlimePreview(){
-  portrait.clearRect(0,0,360,260);
-  portrait.fillStyle='#89bdc64a';portrait.fillRect(124,191,112,12);
-  sprite(portrait,180,170,COLORS[myColor],6,1,0,false,hatImage(myHat));
+  portrait.clearRect(0,0,portrait.canvas.width,portrait.canvas.height);
+  portrait.fillStyle='#89bdc64a';portrait.fillRect(124,244,112,12);
+  // Reserve headroom for the tallest accessory in the shared sprite bounds.
+  sprite(portrait,180,220,COLORS[myColor],6,1,0,false,hatImage(myHat));
 }
 /* Color swatches + accessory grid in the profile studio. */
 const swatchBox=$('color-swatches'),hatBox=$('hat-grid');

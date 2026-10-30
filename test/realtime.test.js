@@ -8,8 +8,9 @@ test('realtime input: fixed frames deduplicate packets and consume action presse
   enqueueRound(controllers,'me',[null,{seq:1,x:9,y:NaN,jump:true},{seq:1,x:-1},{seq:2,x:1}],0);
   const a=roundInputs(g,controllers,{},0);assert.equal(a.me.x,1);assert.equal(a.me.y,0);assert.equal(a.me.jump,true);assert.equal(g.players[0].ackSeq,1);
   const b=roundInputs(g,controllers,{},16);assert.equal(b.me.jump,false);assert.equal(g.players[0].ackSeq,2);
-  assert.deepEqual(roundInputs(g,controllers,{},32),{});
-  enqueueRound(controllers,'me',[{seq:1,jump:true},{seq:2,jump:true}],33);assert.deepEqual(roundInputs(g,controllers,{},34),{});
+  const held={me:{x:1,y:0,jump:false,action:false,dash:false,interact:false}};
+  assert.deepEqual(roundInputs(g,controllers,{},32),held);
+  enqueueRound(controllers,'me',[{seq:1,jump:true},{seq:2,jump:true}],33);assert.deepEqual(roundInputs(g,controllers,{},34),held);
 });
 test('realtime input: flood cannot grant extra simulation time and old intent is bounded/discarded',()=>{
   const g={players:[{id:'me',ackSeq:0}]},controllers={};
@@ -19,6 +20,33 @@ test('realtime input: flood cannot grant extra simulation time and old intent is
   assert.ok(Math.abs(moved-3.75*.1)<1e-9);assert.equal(g.players[0].ackSeq,480);
   enqueueRound(controllers,'me',[{seq:481,x:1,jump:true}],100);
   assert.deepEqual(roundInputs(g,controllers,{},500),{});assert.equal(g.players[0].ackSeq,481);
+});
+test('realtime input: every game bridges packet gaps, honors release, and never repeats edge abilities',()=>{
+  for(const mode of [undefined,'potato','colorrush','coin','laser','rally','scramble','sumo']){
+    const g={inputMode:mode,players:[{id:'me',ackSeq:0}]},controllers={};
+    enqueueRound(controllers,'me',[{seq:1,x:1,jump:true,action:true,dash:true,interact:true}],0,mode);
+    const first=roundInputs(g,controllers,{},0).me;assert.equal(first.jump,true);
+    for(const now of [17,33,67,100,200,350]){
+      const held=roundInputs(g,controllers,{},now).me;
+      assert.equal(held.x,1,`${mode}: movement survives a short gap`);
+      assert.equal(held.jump,false);assert.equal(held.interact,false);
+      assert.equal(held.action,mode==='rally');assert.equal(held.dash,mode==='rally'||mode==='sumo');
+      assert.equal(g.players[0].ackSeq,1,'holding never acknowledges nonexistent frames');
+    }
+    enqueueRound(controllers,'me',[{seq:2}],351,mode);
+    assert.equal(roundInputs(g,controllers,{},351).me.x,0,'an explicit key-up stops immediately');
+    enqueueRound(controllers,'me',[{seq:3,x:1}],360,mode);roundInputs(g,controllers,{},360);
+    assert.deepEqual(roundInputs(g,controllers,{},711),{},'lost connections cannot leave movement stuck');
+  }
+});
+test('realtime input: queue trimming preserves a single ability press in every game',()=>{
+  for(const mode of [undefined,'potato','coin','laser','scramble']){
+    const controllers={},g={inputMode:mode,players:[{id:'me'}]};
+    enqueueRound(controllers,'me',Array.from({length:12},(_,i)=>({seq:i+1,x:1,jump:i===0,dash:i===0,interact:i===0})),0,mode);
+    let jumps=0,dashes=0,interactions=0;
+    for(let i=0;i<12;i++){const input=roundInputs(g,controllers,{},i*INPUT_DT*1000).me;jumps+=+input.jump;dashes+=+input.dash;interactions+=+input.interact;}
+    assert.equal(jumps,1);assert.equal(dashes,1);assert.equal(interactions,1);
+  }
 });
 test('realtime input: blur/release clears old movement without reusing an action; legacy buttons are one-shot',()=>{
   const g={players:[{id:'me',ackSeq:0,dx:1,dy:0}]},controllers={},legacy={me:{x:1,jump:true,dash:true,at:0}};

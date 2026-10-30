@@ -71,6 +71,25 @@ test('prediction: remote interpolation is separate from local control and snaps 
   b.players[0].alive=false;b.players[0].score=5;b.players[1].score=10;b.phase='ended';b.winners=['other'];p.receive(copy(b),'me','laser',1,66);
   assert.equal(p.advance(INPUT_DT,{x:1,jump:true}),false);assert.equal(p.view(1000).players[0].alive,false);assert.deepEqual(p.view(1000).winners,['other']);
 });
+test('prediction: bursty arrivals adapt only remote buffering, never rewind it, and recover after jitter',()=>{
+  const p=new RoundPrediction(),g=fixture('laser');
+  p.receive(copy(g),'me','laser',1,0);
+  let lastRender=-Infinity,peak=0;
+  for(let i=1;i<=90;i++){
+    g.time+=1/30;g.players[1].x+=.05;
+    const now=i*1000/30+(i<35&&i%4===0?75:0);
+    // WebSockets preserve packet order, but packets can arrive together.
+    const arrival=Math.max(p.receivedAt+1,now);
+    g.players[0].ackSeq=p.seq;
+    p.receive(copy(g),'me','laser',1,arrival);p.advance(INPUT_DT,{jump:true});
+    p.view(arrival);assert.ok(p.renderAt>=lastRender);lastRender=p.renderAt;
+    peak=Math.max(peak,p.jitter);assert.ok(p.local.jump>0,'local control remains immediate');
+    assert.ok(arrival-p.renderAt<=120+1e-7,'remote delay has a hard cap');
+  }
+  assert.ok(peak>15,'buffer responds to real arrival variation');assert.ok(p.jitter<1,'buffer settles after stable delivery');
+  g.players[1].alive=false;g.players[1].fallAt=g.time;p.receive(copy(g),'me','laser',1,p.receivedAt+1);
+  assert.equal(p.view(p.receivedAt).players[1].alive,false,'elimination bypasses interpolation');
+});
 test('prediction: room/round changes discard actions, bounded outage buffers resend, and new baselines restore state',()=>{
   const p=new RoundPrediction(),g=fixture('laser');p.receive(g,'me','laser',1,0);
   for(let i=0;i<1000;i++)p.advance(INPUT_DT,{x:1});assert.equal(p.pending.length,120);assert.ok(p.batch().length<=6);

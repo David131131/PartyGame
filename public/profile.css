@@ -1,0 +1,52 @@
+/* The studio needs physical room for a whole slime, including tall headwear.
+   Setup can scroll when browser chrome, zoom or a short window uses that room. */
+body[data-ui="party"][data-screen="profile"] #welcome-screen{
+  display:block;width:100%;max-width:1320px;min-height:0;max-height:none;
+  overflow-y:auto;overflow-x:hidden;padding:12px 4px 24px;scrollbar-gutter:stable;
+}
+body[data-ui="party"][data-screen="profile"] .entry-heading{margin-bottom:18px}
+body[data-ui="party"][data-screen="profile"] .profile-layout{
+  height:auto;max-width:none;margin:0;gap:20px;
+  grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);align-items:stretch;
+}
+body[data-ui="party"][data-screen="profile"] .slime-studio{
+  display:grid;min-height:0;grid-template-columns:minmax(140px,.9fr) minmax(200px,1fr);
+  grid-template-rows:auto minmax(310px,1fr);align-items:center;
+}
+body[data-ui="party"][data-screen="profile"] .slime-studio>.card-label{grid-column:1/-1;grid-row:1;align-self:start}
+body[data-ui="party"][data-screen="profile"] .slime-preview{
+  grid-column:1;grid-row:2;align-self:center;align-content:center;
+  min-width:0;min-height:260px;padding:12px 8px 22px;overflow:visible;
+}
+body[data-ui="party"][data-screen="profile"] .slime-preview canvas{
+  display:block;width:100%;max-width:360px;height:auto;max-height:none;
+  aspect-ratio:360/320;object-fit:contain;margin:auto;
+}
+body[data-ui="party"][data-screen="profile"] #preview-name{margin-top:-18px;max-width:100%}
+body[data-ui="party"][data-screen="profile"] .studio-bottom{
+  grid-column:2;grid-row:2;min-width:0;max-height:none;overflow:visible;
+  padding:16px 20px 22px;text-align:left;
+}
+body[data-ui="party"][data-screen="profile"] .studio-bottom p{display:block;font-size:12px}
+body[data-ui="party"][data-screen="profile"] .hat-grid{
+  grid-template-columns:repeat(4,minmax(0,1fr));max-height:260px;gap:7px;padding:3px 5px 5px 3px;
+}
+body[data-ui="party"][data-screen="profile"] .profile-form{min-height:0;overflow:visible;justify-content:center;padding:24px}
+body[data-ui="party"][data-screen="profile"] .profile-form h2{font-size:clamp(24px,2.5vw,32px)}
+@media (min-height:601px) and (max-width:1000px){
+  body[data-ui="party"][data-screen="profile"] .profile-layout{grid-template-columns:minmax(0,1fr);max-width:760px;margin:auto}
+  body[data-ui="party"][data-screen="profile"] .profile-form{display:grid;align-content:center}
+}
+@media (orientation:landscape) and (max-height:600px){
+  body[data-ui="party"][data-screen="profile"] #welcome-screen{padding-top:6px}
+  body[data-ui="party"][data-screen="profile"] .entry-heading{margin-bottom:10px}
+  body[data-ui="party"][data-screen="profile"] .profile-layout{gap:12px;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr)}
+  body[data-ui="party"][data-screen="profile"] .slime-studio{grid-template-columns:minmax(120px,.85fr) minmax(190px,1fr);grid-template-rows:auto minmax(240px,1fr)}
+  body[data-ui="party"][data-screen="profile"] .slime-preview{min-height:210px;padding:8px 6px 18px}
+  body[data-ui="party"][data-screen="profile"] .slime-preview canvas{max-width:240px}
+  body[data-ui="party"][data-screen="profile"] .studio-bottom{max-height:270px;overflow-y:auto;padding:8px 12px 14px}
+  body[data-ui="party"][data-screen="profile"] .studio-bottom p{font-size:10px;margin:4px 0 8px}
+  body[data-ui="party"][data-screen="profile"] .hat-grid{gap:5px;max-height:none}
+  body[data-ui="party"][data-screen="profile"] .profile-form{padding:14px 20px}
+  body[data-ui="party"][data-screen="profile"] .profile-form .muted{font-size:11px;margin-bottom:12px}
+}

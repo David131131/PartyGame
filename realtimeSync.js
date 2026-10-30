@@ -10,7 +10,8 @@ export function enqueueRound(controllers,id,frames,now,mode=null){
   }
   if(state.queue.length>6){
     const skipped=state.queue.splice(0,state.queue.length-6);state.skipped=skipped.at(-1).seq;
-    if(mode==='rally'||mode==='scramble')for(const key of mode==='scramble'?['jump','action','interact']:['jump','interact'])if(skipped.some(frame=>frame[key]))state.queue[0][key]=true;
+    const edges=mode==='rally'?['jump','interact']:mode==='sumo'?['jump','action','interact']:['jump','action','dash','interact'];
+    for(const key of edges)if(skipped.some(frame=>frame[key]))state.queue[0][key]=true;
   }
   return state.received;
 }
@@ -24,10 +25,10 @@ export function roundInputs(g,controllers,legacy,now){
       const frame=state.queue.shift();
       if(frame){
         p.ackSeq=frame.seq;inputs[p.id]=frame;
-        if(g.inputMode==='rally')state.held={x:frame.x,y:frame.y,action:frame.action,dash:frame.dash,jump:false,interact:false};
-        if(g.inputMode==='sumo')state.held={x:frame.x,y:frame.y,action:false,dash:frame.dash,jump:false,interact:false};
-        if(g.inputMode==='scramble')state.held={x:frame.x,y:frame.y,action:false,dash:false,jump:false,interact:false};
-      }else if(['rally','scramble','sumo'].includes(g.inputMode)&&state.held)inputs[p.id]={...state.held};
+        // Packet arrivals are irregular; a missing packet is not a key release.
+        // Hold axes for at most 350 ms, but never repeat a one-shot ability.
+        state.held={x:frame.x,y:frame.y,jump:false,action:g.inputMode==='rally'&&frame.action,dash:['rally','sumo'].includes(g.inputMode)&&frame.dash,interact:false};
+      }else if(state.held)inputs[p.id]={...state.held};
     }else if(legacy[p.id]&&now-legacy[p.id].at<350){
       inputs[p.id]={...legacy[p.id]};
       // HTTP compatibility path also treats buttons as one-shot events.

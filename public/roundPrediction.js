@@ -12,15 +12,20 @@ const BUTTONS=['jump','action','dash','interact'];
 const changed=(a,b)=>a.alive!==b.alive||a.fallAt!==b.fallAt||a.teleportedAt!==b.teleportedAt||a.hitSerial!==b.hitSerial||a.frozenUntil!==b.frozenUntil||a.recoverAt!==b.recoverAt||a.finishTime!==b.finishTime||a.respawnSerial!==b.respawnSerial||a.status!==b.status||a.connected!==b.connected;
 export class RoundPrediction{
   constructor(){this.reset();}
-  reset(){this.snapshot=null;this.local=null;this.id=null;this.key=null;this.seq=0;this.sentSeq=0;this.pending=[];this.acc=0;this.history=[];this.receivedAt=0;this.offset={x:0,y:0,at:0};this.drawn=null;}
+  reset(){this.snapshot=null;this.local=null;this.id=null;this.key=null;this.seq=0;this.sentSeq=0;this.pending=[];this.acc=0;this.history=[];this.jitter=0;this.renderAt=-Infinity;this.receivedAt=0;this.offset={x:0,y:0,at:0};this.drawn=null;}
   receive(snapshot,id,gameId,roundId,now){
     const p=snapshot?.players.find(p=>p.id===id);if(!p)return;
     const key=id+':'+roundId+':'+gameId;
     if(this.key!==key){this.reset();this.key=key;this.id=id;this.gameId=gameId;}
     const old=this.local,ack=p.ackSeq||0;
     this.seq=Math.max(this.seq,ack);this.pending=this.pending.filter(f=>f.seq>ack);
+    const previous=this.history.at(-1);
+    if(previous&&snapshot.time>previous.g.time){
+      const variation=Math.abs((now-previous.at)-(snapshot.time-previous.g.time)*1000);
+      this.jitter+=(Math.min(150,variation)-this.jitter)*.12;
+    }
     this.snapshot=snapshot;this.receivedAt=now;this.history.push({g:snapshot,at:now});
-    if(this.history.length>6)this.history.shift();
+    if(this.history.length>12)this.history.shift();
     this.local={...p};this.simTime=snapshot.time;
     if(snapshot.phase==='playing')for(const frame of gameId==='rally'?this.pending.slice(-30):this.pending)this.predict(frame);
     else{this.pending=[];this.acc=0;}
@@ -78,7 +83,10 @@ export class RoundPrediction{
     const g=this.snapshot,active=g.phase==='playing',kart=this.gameId==='rally',parkour=this.gameId==='scramble';
     const deadline=(kart||parkour)&&g.firstFinishAt!==null?Math.min(parkour?g.duration:Infinity,g.firstFinishAt+g.finishGrace):g.duration;
     const time=active?Math.min(deadline,g.time+Math.min(.1,Math.max(0,(now-this.receivedAt)/1000))):g.time;
-    const renderAt=now-(kart||parkour?70:40);
+    // Buffer remote poses a little more when packets arrive in bursts. Local
+    // input stays predicted immediately, and growing the buffer never rewinds.
+    const delay=Math.min(120,(kart||parkour?70:40)+this.jitter*2);
+    const renderAt=this.renderAt=Math.max(this.renderAt,now-delay);
     let a=this.history[0],b=a;
     for(const sample of this.history){if(sample.at<=renderAt)a=sample;else{b=sample;break;}b=sample;}
     const k=b.at>a.at?Math.max(0,Math.min(1,(renderAt-a.at)/(b.at-a.at))):1;
