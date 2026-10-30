@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "entry": {
+    "home": "public/home.html",
+    "staticHome": "public/index.html",
+    "party": "public/party.html",
+    "client": "public/app.js",
+    "server": "server.js"
+  },
+  "games": [
+    {
+      "id": "skywalker",
+      "name": "SkyWalker",
+      "engine": "public/engine.js",
+      "renderer": "public/renderer.js",
+      "code": [],
+      "assets": [
+        "public/game-bgm.m4a",
+        "public/intro/skywalker-v1.mp4",
+        "public/intro/skywalker-v1.webp",
+        "public/intro/skywalker-v1.json"
+      ],
+      "tests": [
+        "test/engine.test.js",
+        "test/skywalker-tiles.test.js",
+        "test/camera.test.js"
+      ],
+      "controls": "WASD / arrows / joystick move; Space / JUMP jumps.",
+      "rules": "Keep moving: a touched tile disappears after one second. Falling eliminates a player. Last survivor wins; the round is capped at 120 seconds."
+    },
+    {
+      "id": "potato",
+      "name": "Hot Potato",
+      "engine": "public/potato.js",
+      "renderer": "public/potatoRenderer.js",
+      "code": [],
+      "assets": [
+        "public/hotpotato-bgm.m4a",
+        "public/intro/potato-v1.mp4",
+        "public/intro/potato-v1.webp",
+        "public/intro/potato-v1.json"
+      ],
+      "tests": [
+        "test/potato.test.js",
+        "test/potato-renderer.test.js",
+        "test/server.test.js"
+      ],
+      "controls": "WASD / arrows / joystick move; E / PASS transfers the bomb; Shift / DASH dashes; F / tunnel action enters a nearby tunnel while carrying the bomb.",
+      "rules": "Pass the bomb before its 20-second fuse expires. Transfers have a 1.5-second cooldown. The carrier moves at 1.2× normal speed. Each explosion restores two dashes to survivors. Bomb-only tunnels share a five-second cooldown; boosts last two seconds."
+    },
+    {
+      "id": "colorrush",
+      "name": "Color Rush",
+      "engine": "public/colorRush.js",
+      "renderer": "public/colorRushRenderer.js",
+      "code": [],
+      "assets": [
+        "public/colorrush-bgm.m4a",
+        "public/intro/colorrush-v1.mp4",
+        "public/intro/colorrush-v1.webp",
+        "public/intro/colorrush-v1.json"
+      ],
+      "tests": [
+        "test/color-rush.test.js",
+        "test/color-rush-renderer.test.js"
+      ],
+      "controls": "WASD / arrows / joystick move to the called color. No jump or dash advantage.",
+      "rules": "Reach the called color within three seconds. Wrong tiles disappear, and falling players lose. Safe tiles decrease to one by round 15. The palette has 18 colors, players block each other, and survivors receive 1.5 seconds to react after falls."
+    },
+    {
+      "id": "coin",
+      "name": "Coin Dash",
+      "engine": "public/coin.js",
+      "renderer": "public/coinRenderer.js",
+      "code": [
+        "public/coinMap.js",
+        "public/coinEvents.js",
+        "public/coinSprite.js",
+        "public/coinFeedback.js",
+        "public/coinAudio.js"
+      ],
+      "assets": [
+        "public/coindash-bgm.m4a",
+        "public/coin-spin.png",
+        "public/coin-pickup.wav",
+        "public/intro/coin-v1.mp4",
+        "public/intro/coin-v1.webp",
+        "public/intro/coin-v1.json"
+      ],
+      "tests": [
+        "test/coin.test.js",
+        "test/coin-events.test.js",
+        "test/coin-sprite.test.js",
+        "test/coin-feedback.test.js",
+        "test/coin-renderer.test.js",
+        "test/coin-audio.test.js",
+        "test/coin-server.test.js"
+      ],
+      "controls": "WASD / arrows / joystick move; Shift / DASH attacks. Stay in the shared bank for 1.5 seconds to deposit.",
+      "rules": "Collect coins and return to the shared bank. Hits interrupt deposits and spill half the carried coins, rounded up. The first to bank 80 wins; otherwise highest banked total at five minutes wins. Peripheral airdrops appear every 30 seconds and take three uninterrupted seconds to open."
+    },
+    {
+      "id": "laser",
+      "name": "Laser Hop",
+      "engine": "public/laser.js",
+      "renderer": "public/laserRenderer.js",
+      "code": [],
+      "assets": [
+        "public/laserhop-bgm.m4a",
+        "public/intro/laser-v1.mp4",
+        "public/intro/laser-v1.webp",
+        "public/intro/laser-v1.json"
+      ],
+      "tests": [
+        "test/laser.test.js",
+        "test/realtime-server.test.js"
+      ],
+      "controls": "Space / JUMP jumps; players remain in the shared starting column.",
+      "rules": "Jump over irregular right-to-left singles and occasional doubles. One timed jump clears a double (0.22–0.32 seconds apart); groups retain landing time. Speed ramps from 3.2 to 24 tiles/s. Last survivor wins, with a 90-second limit. One authoritative round seed gives all clients the same pattern."
+    },
+    {
+      "id": "rally",
+      "name": "Slime Rally",
+      "engine": "public/rally.js",
+      "renderer": "public/rallyRenderer.js",
+      "code": [
+        "public/rallyTrack.js",
+        "public/rallyKart.js",
+        "public/rallySpectator.js",
+        "public/rallyAudio.js",
+        "public/rallyApp.js",
+        "public/rally.html",
+        "public/rally.css",
+        "public/rallyKartPreview.js",
+        "public/rallyKart.html",
+        "scripts/export-rally-kart.mjs"
+      ],
+      "assets": [
+        "public/rally-bgm.m4a",
+        "Models/slime-rally-kart.glb",
+        "Models/README.md",
+        "public/intro/rally-v1.mp4",
+        "public/intro/rally-v1.webp",
+        "public/intro/rally-v1.json"
+      ],
+      "tests": [
+        "test/rally.test.js",
+        "test/rally-network.test.js",
+        "test/rally-online.test.js",
+        "test/rally-spectator.test.js",
+        "test/rally-kart.test.js",
+        "test/rally-audio.test.js"
+      ],
+      "controls": "Auto acceleration; A/D or left/right steer; hold Shift to drift; Space boosts; S/down brakes; R recovers; Q/E switches spectator targets.",
+      "rules": "Complete two laps through all 16 ordered checkpoints per lap, then cross the painted start/finish line forward. The first finish starts a full ten-second finish window. Remaining drivers rank by actual progress. Without a finish, the race is capped at 120 seconds. Online and standalone /rally are available."
+    },
+    {
+      "id": "sumo",
+      "name": "Slime Sumo",
+      "engine": "public/sumo.js",
+      "renderer": "public/sumoRenderer.js",
+      "code": [
+        "public/sumoApp.js",
+        "public/sumo.html",
+        "public/sumo.css"
+      ],
+      "assets": [
+        "public/sumo-bgm.m4a",
+        "public/intro/sumo-v1.mp4",
+        "public/intro/sumo-v1.webp",
+        "public/intro/sumo-v1.json"
+      ],
+      "tests": [
+        "test/sumo.test.js",
+        "test/sumo-network.test.js",
+        "test/sumo-server.test.js"
+      ],
+      "controls": "WASD / joystick move and aim; hold Shift / CHARGE, then release to ram. Q/E switches spectator targets after elimination.",
+      "rules": "Knock other slimes off the shrinking ring. A longer charge is stronger, but missing leaves you sliding. Bodies collide and can chain knockbacks. Wind warns before blowing. Last survivor wins; the round is capped at 90 seconds. Online and standalone /sumo are available."
+    },
+    {
+      "id": "scramble",
+      "name": "Slime Scramble",
+      "engine": "public/scramble.js",
+      "renderer": "public/scrambleRenderer.js",
+      "code": [
+        "public/scrambleCourse.js",
+        "public/scrambleMechanisms.js",
+        "public/scrambleAudio.js",
+        "public/scrambleApp.js",
+        "public/scramble.html",
+        "public/scramble.css"
+      ],
+      "assets": [
+        "public/intro/scramble-v1.mp4",
+        "public/intro/scramble-v1.webp",
+        "public/intro/scramble-v1.json"
+      ],
+      "tests": [
+        "test/scramble.test.js",
+        "test/scramble-network.test.js",
+        "test/scramble-server.test.js",
+        "test/scramble-mechanisms.test.js",
+        "test/scramble-conveyor.test.js",
+        "test/scrambleAudio.test.js"
+      ],
+      "controls": "W/up or stick up moves forward; A/D strafes; Space jumps; R retries from the saved flag; F rings a nearby checkpoint help bell; Q/E spectates after finishing.",
+      "rules": "Race through four stone-platform obstacle trials. Falling respawns at the latest checkpoint. Bells temporarily help trailing runners. The first finish starts a 20-second finish window, capped at three minutes overall. Unfinished players rank by checkpoint and course progress. Online and standalone /scramble are available. Mechanical/action SFX are present; a dedicated BGM track is not connected."
+    }
+  ],
+  "shared": {
+    "rooms": [
+      "server.js",
+      "lobbySync.js",
+      "public/waitingRoom.js",
+      "public/waitingPrediction.js",
+      "public/waitingRoomRenderer.js",
+      "public/waitingRoom.css"
+    ],
+    "network": [
+      "realtimeSync.js",
+      "public/netProtocol.js",
+      "public/realtime.js",
+      "public/roundPrediction.js"
+    ],
+    "scoring": [
+      "public/scoring.js"
+    ],
+    "introduction": [
+      "introductionGate.js",
+      "introMediaServer.js",
+      "public/gameIntro.js",
+      "public/gameIntro.css",
+      "scripts/introScenes.js",
+      "scripts/introCapture.js",
+      "scripts/intro-capture-server.mjs",
+      "scripts/record-intros.html",
+      "scripts/preview-intros.html"
+    ],
+    "ui": [
+      "public/partyUI.js",
+      "public/partyUI.css",
+      "public/profile.css",
+      "public/style.css",
+      "public/joystick.js",
+      "public/orientation.js",
+      "public/landscape.css",
+      "public/gameCovers.js"
+    ]
+  }
+}
+

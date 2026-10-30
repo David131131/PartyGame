@@ -1,7 +1,7 @@
 # Party UI — shared game skin
 
 The approved Solo Coin Dash skin now covers the complete setup flow, waiting
-room, all five mini-games in solo and hosted play, spectating and results.
+room, all eight mini-games in solo and hosted play, spectating and results.
 Home artwork and its entrance animation remain, with the shared rules panel.
 
 ## Assets

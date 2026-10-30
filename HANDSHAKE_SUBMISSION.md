@@ -1,61 +1,48 @@
-# PartyGame — Handshake submission draft
+# PartyGame — prepared submission
 
-Checked on 2026-10-29. The browser form has been filled but has **not** been published.
+Updated 2026-10-30. Prepared materials and a saved draft do **not** mean the project has been published. The user completes the final contest entry manually.
+
+## Required fields
 
 - Mission: https://app.joinhandshake.com/learn/create-a-multiplayer-game-8d7d59b5
-- Form: https://app.joinhandshake.com/learn/create-a-multiplayer-game-8d7d59b5/submit
-- Project title: **PartyGame**
-- Project URL: **https://partygame-slime-arcade.amplepika131.chatgpt.site** — filled in the browser after public multiplayer verification.
-- Cover uploaded: `artifacts/coin-dash-party-ui-desktop.png` (actual gameplay, 1440 × 1000).
-- Description: updated for all eight online games; under 500 characters.
+- Submission page: https://app.joinhandshake.com/learn/create-a-multiplayer-game-8d7d59b5/submit
+- Title: **PartyGame**
+- Playable URL: **https://partygame-slime-arcade.amplepika131.chatgpt.site**
+- Cover: actual Coin Dash gameplay, 1440 × 1000. Source capture: `artifacts/coin-dash-party-ui-desktop.png`; prepared copy: `release/PartyGame-submission-2026-10-30/project-cover.jpg`.
+- Description: **478/500 characters**, matching the saved draft:
 
-> PartyGame is a pixel-art slime party game for 2–8 players. Join with a room code and compete across eight online mini-games, from disappearing-tile survival and coin delivery to racing and obstacle courses. No login or install is needed. Built with ChatGPT and Codex, the project grew through repeated playtesting, with a focus on responsive controls, synchronized gameplay, and short video tutorials. Next: add more maps and expand mobile playtesting.
+> PartyGame is a pixel-art slime party arcade for 2–8 players. Join by room code and compete in eight online mini-games: survival, color matching, coin delivery, laser jumping, racing, sumo and obstacle courses. Round placement earns points; the highest total wins. No login or install needed. Built with ChatGPT and Codex, I learned to refine real-time sync, controls and fair tie scoring through playtesting. Looping video guides help newcomers. Next: more maps and playtesting.
 
-## Verified requirements
+The existing **Share to Showcase** checkbox is selected. Handshake says this publicly displays the project and enters the monthly challenge. The saved form was reloaded and verified on October 30; no Publish confirmation has been observed.
 
-At least two players on separate devices, understandable rules, and a live game that other people can reach. Publishing guidance lists ChatGPT Sites, Netlify and Vercel as recommendations, not an exclusive required platform. The submission form asks for title, playable URL, gameplay cover and a description of up to 500 characters. Its existing Share to Showcase checkbox was left selected; no final Publish action was taken.
+## Deadline and final step
 
-The official rules PDF gives the contest deadline as **2026-10-30 11:59 PM Pacific**, equivalent to **2026-10-31 2:59 AM America/New_York**, although the mission overview says October 31. Use the earlier stated deadline when planning.
+The official contest PDF states **October 30, 2026, 11:59 PM Pacific**, equivalent to **October 31, 2026, 2:59 AM America/New_York**. The mission overview's shorter October 31 label should not be read as the end of October 31.
 
-- Official rules: https://go.joinhandshake.com/rs/390-ZTF-353/images/%5BAI_Skills_Studio_Challenge%5D_Contest_Official_Rules.pdf?version=0
-- Submission help: https://support.joinhandshake.com/hc/en-us/articles/43389244796823-Submit-Your-Project-from-a-Mission
+[Official rules](https://go.joinhandshake.com/rs/390-ZTF-353/images/%5BAI_Skills_Studio_Challenge%5D_Contest_Official_Rules.pdf?version=0), checked 2026-10-30. The rules require title, cover, description and project link, and restrict automated entries. Eligibility and final acceptance are for the entrant to review. The last Publish/contest entry is manual.
 
-## Public hosting fit
+[Submission help](https://support.joinhandshake.com/hc/en-us/articles/43389244796823-Submit-Your-Project-from-a-Mission) says a successful submission shows **Project submitted** and a project tile. Verify that visible result after clicking; a filled form alone is not submitted.
 
-The current game runs a Node.js HTTP/WebSocket/SSE server with in-memory room state. A continuously running Node web service with **one instance** can preserve this implementation. Render's Node Web Services support WebSockets; the repo already has `render.yaml`. ChatGPT Sites uses Workers for hosted server code, so a direct static-folder upload does not run the existing backend.
+## Reviewer quick start
 
-The user selected **ChatGPT Sites** on 2026-10-29. The independent frontend and
-gateway source is in `../sites/partygame`; gameplay remains on the original Node server.
-Sites project ID: `appgprj_6ae3ca5734848191bc0b4f0ad067e674`.
-Expected origin: `https://partygame-slime-arcade.amplepika131.chatgpt.site`.
-The full game is deployed with public access and **public multiplayer verified**.
-The Sites production runtime did not provide
-the configured Durable Object room namespaces. The capability check and room
-creation both returned 503; deployment success alone does not establish room
-compatibility. The public UI can open without ChatGPT login. Google login is no
-longer needed, and no Google-account interaction was performed.
-The local port passed shared seven-game introductions, eight-player reconnect,
-Laser Hop results, Scramble HTTP/SSE fallback and media range checks.
+1. Open the public URL; click to enter, then START.
+2. Enter a nickname and customize a slime.
+3. Create a room, choose games and whether to show introductions.
+4. Another browser/device opens the same URL and joins with the six-digit code.
+5. Explore the waiting terminal; the host starts the party.
+6. With introductions enabled, watch 5s, then every player presses READY.
+7. Play, see placement points, READY NEXT; highest cumulative total wins.
 
-The user approved a Sites frontend with an independently hosted Node.js game
-server. Render is live at `https://partygame-m0zi.onrender.com`, with Node 24,
-Free compute, one Virginia instance and `/healthz` returning 200 with `{"ok":true}`.
-Service: `srv-dbhtrifb9u1s73avvb00`; deployment: `dep-dbhtrivb9u1s73avvccg`.
-Only `David131131/PartyGame` was authorized for the Render GitHub app.
-Deployment branch: `codex/partygame-sites-backend`; source: `787b21b626ebb55be6b65cd817121567d4d02c00`.
-Sites `GAME_SERVER_ORIGIN` is configured and environment revision 1 is deployed.
-Sites deployment: `appgdep_6ae3e2407e408191918e73bcc2a848c0` (succeeded).
+Phones use landscape orientation. No game account, payment or installation is needed. SOLO allows a reviewer to practice without a second player. Free backend wake-up can take around a minute after idle.
 
-All four public live suites passed: seven-game introduction/READY gates, eight-player
-reconnect and host transfer, Laser Hop results/scoring, and Scramble HTTP/SSE input.
-Two real browser clients also joined one public room, watched a looping decoded
-video, waited for both READY buttons and reached the same final standings.
-See `artifacts/sites-public-live-tests.log`, `artifacts/sites-public-waiting-room.png`
-and `artifacts/sites-public-introduction.png`.
+## Prepared local delivery
 
-The project link is filled and Publish is enabled. No final Publish was clicked.
-Ready-to-submit screenshot: `artifacts/handshake-ready-to-publish.png`.
-The contest rules state that entry accepts
-the rules and prohibit automated entries; the final contest submission should be
-completed manually by the entrant.
+Run `python3 scripts/prepare_submission.py` after checks. It creates:
 
+- `PartyGame-source.zip`: runnable Node source, runtime assets, all game guides, tests and font licenses.
+- `project-cover.jpg`, `description.txt`, `project-url.txt`, `SUBMIT.md`.
+- `manifest.json` and `SHA256SUMS.txt` for inventory/integrity.
+
+Handshake's form uses the playable link and cover; the source ZIP is a prepared handoff/backup, not a substitute for the URL. The private GitHub repository remains private.
+
+Current file organization: [docs/FILE_INDEX.md](docs/FILE_INDEX.md). Verification scope and caveats: [docs/VERIFICATION.md](docs/VERIFICATION.md).

@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "SkyWalker — a pixel-art multiplayer party game demo",
+  "description": "Eight online pixel-art slime party mini-games for 2\u20138 players",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check:files": "node scripts/check-project-files.mjs"
   },
   "engines": {
     "node": ">=22"
