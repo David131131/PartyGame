@@ -465,6 +465,7 @@ function updateUI(g){
   $('touch-pass').hidden=gameId!=='potato'&&gameId!=='rally';
   $('touch-tunnel').hidden=gameId!=='potato'&&gameId!=='rally';
   $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin'&&gameId!=='rally'&&gameId!=='sumo';
+  if(gameId!=='sumo')$('touch-dash').removeAttribute('aria-label');
   $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser'&&gameId!=='rally'&&gameId!=='sumo';
   if(gameId==='rally'){
     const nitro=Math.round(self?.nitro||0),driving=Boolean(playing&&self?.alive&&!rallyFinished),ready=Boolean(driving&&nitro>=35&&self.boostLeft<=0&&!self.offroad);
