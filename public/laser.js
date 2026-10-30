@@ -1,17 +1,18 @@
 import {resetResults} from './scoring.js';
-// Laser Hop — freely move and jump over full-height right-to-left beams.
+// Laser Hop — time jumps over irregular right-to-left singles and doubles.
 import {COLORS,awardPoints,createPlayer as basePlayer} from './engine.js';
 export {COLORS};
 
 export const RULES=Object.freeze({cols:18,countdown:3,duration:90,spawnX:5.4,spawnGap:1.6,spawnMargin:1.2,minRows:6,
-  startSpeed:3.2,speedStep:.65,maxSpeed:12.3,moveSpeed:3.75,edgeMargin:.5,
-  firstGap:1.8,minGap:1.25,gapStep:.04,beamWarning:.4,
+  startSpeed:3.2,speedStep:.8,maxSpeed:24,moveSpeed:3.75,edgeMargin:.5,
+  firstGap:1.7,minGap:1.08,gapStep:.025,gapVariation:.65,restChance:.16,
+  doubleChance:.36,doubleGapMin:.22,doubleGapMax:.32,beamWarning:.4,
   jumpDuration:.8,jumpPeak:1.2,clearance:.3,bodyRadius:.23,beamWidth:.12});
 const EPS=1e-9;
 export function speedForWave(wave){return Math.min(RULES.maxSpeed,RULES.startSpeed+Math.max(0,wave-1)*RULES.speedStep);}
 export function gapForWave(wave){return Math.max(RULES.minGap,RULES.firstGap-Math.max(0,wave-1)*RULES.gapStep);}
 export function createPlayer(id,name,bot=false,color=null,hat=0){return basePlayer(id,name,bot,color,hat);}
-export function createGame(players){
+export function createGame(players,{seed=Math.floor(Math.random()*0x100000000)}={}){
   // Everyone stands in one vertical column at the same x: the beams cross the
   // whole height, so a shared column keeps every jump timing identical. The
   // deck grows downward instead of squeezing bodies together for 6-8 players.
@@ -20,6 +21,7 @@ export function createGame(players){
   const yFor=i=>n<=1?rows/2:margin+(rows-margin*2)*(i/(n-1));
   const g={...RULES,rows,phase:'countdown',time:-RULES.countdown,
     wave:0,speed:RULES.startSpeed,cleared:0,lasers:[],nextLaserAt:0,winners:[],endReason:null,
+    randomState:seed>>>0,burstId:0,pendingBurst:null,
     players:players.map((p,i)=>({...p,x:RULES.spawnX,y:yFor(i),alive:true,dx:0,dy:0,face:1,
       jump:0,jumpAt:null,jumpHeld:false,fallAt:null,eliminatedAt:null,hitWave:null,
       cleared:0,botWave:0}))};
@@ -30,27 +32,50 @@ export function jumpHeight(p,at){
   const age=(at-p.jumpAt)/RULES.jumpDuration;
   return age>0&&age<1?4*RULES.jumpPeak*age*(1-age):0;
 }
+function random(g){
+  // Only the authoritative simulation advances this serialized round seed.
+  // Reconnects and local prediction never reroll the room's beam pattern.
+  g.randomState=(Math.imul(g.randomState,1664525)+1013904223)>>>0;
+  return g.randomState/0x100000000;
+}
 function launch(g){
-  g.wave++;g.speed=speedForWave(g.wave);
+  let burst=g.pendingBurst;
+  if(burst)g.pendingBurst=null;
+  else{
+    const size=g.wave>=2&&random(g)<g.doubleChance?2:1;
+    burst={id:++g.burstId,size,index:0,speed:speedForWave(g.wave+1),
+      gap:size===2?g.doubleGapMin+random(g)*(g.doubleGapMax-g.doubleGapMin):0};
+  }
+  g.wave++;g.speed=burst.speed;
   const x=g.cols+.5;
-  g.lasers.push({id:g.wave,x,speed:g.speed,moveAt:g.time+g.beamWarning,cleared:false,passed:[]});
-  // Emit before the previous beam leaves. Compensate for the faster next beam
-  // so even at the far left they retain a jumpable gap instead of catching up.
+  g.lasers.push({id:g.wave,x,speed:g.speed,moveAt:g.time+g.beamWarning,cleared:false,passed:[],
+    burstId:burst.id,burstSize:burst.size,burstIndex:burst.index,burstGap:burst.gap});
+  if(burst.size===2&&burst.index===0){
+    // A pair shares one speed, so its one-jump clearance window never closes.
+    g.pendingBurst={...burst,index:1};g.nextLaserAt=g.time+burst.gap;return;
+  }
+  const gap=g.wave===1?g.minGap+random(g)*.5:
+    g.minGap+random(g)*(gapForWave(g.wave)+g.gapVariation-g.minGap)
+      +(random(g)<g.restChance ? .35+random(g)*.5 : 0);
+  // Measure recovery after the LAST beam of the group. Compensating for the
+  // next group's faster speed at the far-left edge prevents it catching up
+  // anywhere on the deck, including before it reaches the shared column.
   const travel=x-g.edgeMargin+g.bodyRadius+g.beamWidth/2;
-  g.nextLaserAt=g.time+gapForWave(g.wave)+travel/g.speed-travel/speedForWave(g.wave+1);
+  g.nextLaserAt=g.time+gap+travel/g.speed-travel/speedForWave(g.wave+1);
 }
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // Bots share the column and only time jumps; per-bot error makes them fallible.
 function botInput(g,p,index){
   if(p.jump>EPS)return {jump:false};
-  let soonest=Infinity;
+  let soonest=Infinity,next=null;
   for(const beam of g.lasers){
     const until=(beam.x-p.x)/beam.speed+Math.max(0,(beam.moveAt??0)-g.time);
-    if(Number.isFinite(until)&&until>=0)soonest=Math.min(soonest,until);
+    if(Number.isFinite(until)&&until>=0&&until<soonest){soonest=until;next=beam;}
   }
   if(!Number.isFinite(soonest))return {jump:false};
-  const error=Math.sin((g.wave+1)*2.39+index*4.17)*(.025+(g.wave+1)*.018*(1+index*.12));
-  const jump=soonest<=g.jumpDuration/2-error+EPS;
+  const error=Math.sin((g.wave+1)*2.39+index*4.17)*Math.min(.24,.018+(g.wave+1)*.009*(1+index*.12));
+  const lead=g.jumpDuration/2-(next.burstIndex===0?next.burstGap/2:0);
+  const jump=soonest<=lead-error+EPS;
   if(jump)p.botWave=g.wave+1;
   return {jump};
 }

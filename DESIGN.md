@@ -393,14 +393,17 @@ codebase to tune.
   to 14 rows, still one clean column (no squeezing). Space or JUMP uses the
   0.8s jump arc. No dash, pushing or midair double jump. Hats, colors and rainbow
   skins are retained.
-- **Beam**: a full-height pink laser sweeps from right to left. Speed starts at
-  **3.2 tiles/s**, rises **0.65 per wave**, and caps at **12.3 tiles/s (3.84×)**.
-  Beams now launch while previous beams are still crossing the board. The first
-  launch interval is about 2.76 seconds (previously 5.03), shrinking toward 1.25
-  seconds. Faster trailing beams have a compensated launch interval so stationary
-  crossing gaps remain at least 1.25 seconds throughout the map, including the
-  left edge. Each launch has a 0.4-second emitter warning, a sound and a visible
-  countdown so players near the right edge can anticipate the beam.
+- **Beam (2026-10-30)**: a full-height pink laser sweeps from right to left.
+  Speed starts at **3.2 tiles/s**, rises **0.8 per wave**, and caps at
+  **24 tiles/s (7.5×)**. After two opening singles, each group has a 36% chance
+  of being a double: two equal-speed beams 0.22–0.32s apart, clearable with one
+  well-timed jump. Between groups, the interval varies randomly with occasional
+  longer rests. Measured after the final beam of a group, crossing gaps stay at
+  least 1.08s even at the left edge; faster trailing groups cannot catch up.
+  The first launch interval is 2.22–2.72s. Each launch retains its 0.4s emitter
+  warning, sound and visible countdown; doubles are labeled DOUBLE. A serialized
+  round seed belongs to the authoritative simulation, so every online player
+  and reconnect sees the same pattern; each new round rolls a new seed.
 - **Jump**: 0.8-second parabolic arc, equal on keyboard and touch. A fresh press
   jumps; holding cannot automatically repeat or queue through landing. Contact
   while below the clearance height eliminates the player. Collision checks the
@@ -417,10 +420,11 @@ codebase to tune.
   starting queue, wave/speed HUD, per-player jump shadows and hit bursts. Launch,
   jump and elimination use existing synthesized SFX and obey the SFX switch.
 - **Validation**: `test/laser.test.js` covers 2–8 starts, cosmetics/reset, countdown,
-  movement speed/bounds, air control, relative swept collisions, landing hits,
+  fixed starting positions, swept collisions, landing hits,
   simultaneous finals, single-winner timing, per-player crossing counts, warning
-  timing, shorter wave spacing, full 90-second survival at both map edges and
-  fallible practice bots.
+  timing, seeded irregular singles/doubles, a higher speed cap, one-jump pair
+  clearance, full 90-second survival across eight seeds, three positions and
+  30/60/120 FPS, landing recovery, and fallible practice bots.
 
 
 ## 12. Shared low-latency multiplayer (2026-10-24)

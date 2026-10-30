@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame,createPlayer,step,jumpHeight,speedForWave,RULES} from '../public/laser.js';
-const fixture=(n=2)=>{
-  const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i,false,i)));
+const fixture=(n=2,seed=12345)=>{
+  const g=createGame(Array.from({length:n},(_,i)=>createPlayer('p'+i,'P'+i,false,i)),{seed});
   g.phase='playing';g.time=0;g.nextLaserAt=Infinity;return g;
 };
 const run=(g,seconds,inputs={},dt=1/60)=>{
@@ -10,6 +10,11 @@ const run=(g,seconds,inputs={},dt=1/60)=>{
 };
 const airborne=(p,age)=>{p.jumpAt=-age;p.jump=RULES.jumpDuration-age;};
 const beam=(g,x,speed=RULES.maxSpeed)=>{g.lasers=[{id:1,x,speed,cleared:false}];};
+const timedInputs=g=>Object.fromEntries(g.players.map(p=>{
+  const b=g.lasers.find(b=>b.x>=p.x);
+  const lead=g.jumpDuration/2-(b?.burstIndex===0?b.burstGap/2:0);
+  return [p.id,{jump:!!b&&(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time)<=lead&&p.jump<=0}];
+}));
 
 test('laser: 2–8 players share one start column with distinct vertical positions, preserving cosmetics and score',()=>{
   for(let n=2;n<=8;n++){
@@ -95,28 +100,29 @@ test('laser: final survivor is decided at the first elimination, before a later 
     assert.equal(JSON.stringify(g),settled,'no subsequent hit or duplicate points after the round ends');
   }
 });
-test('laser: wave speed rises to a finite cap, with enough time for identical jumps on every wave',()=>{
+test('laser: faster waves reach the raised cap while random singles and doubles remain jumpable',()=>{
   assert.equal(speedForWave(1),RULES.startSpeed);
   assert.ok(speedForWave(2)>speedForWave(1));
   assert.equal(speedForWave(100),RULES.maxSpeed);
+  assert.ok(RULES.maxSpeed>12.3*1.8);
   const g=fixture();g.nextLaserAt=0;
   // Perfect midpoint timing is available to both human controls and bots.
   const crossings=[];let lastWave=0;
   for(let i=0;i<90*120&&g.phase!=='ended';i++){
-    const inputs={};
-    for(const p of g.players){
-      const b=g.lasers.find(b=>b.x>=p.x);
-      inputs[p.id]={jump:!!b&&(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time)<=.4&&p.jump<=0};
-    }
-    step(g,1/120,inputs);
+    step(g,1/120,timedInputs(g));
     if(g.wave!==lastWave){
-      const b=g.lasers.at(-1);crossings.push(g.time+(b.x-g.spawnX)/b.speed);lastWave=g.wave;
+      const b=g.lasers.at(-1);crossings.push({at:b.moveAt+(b.x-g.spawnX)/b.speed,burst:b.burstId});lastWave=g.wave;
     }
   }
   assert.ok(g.wave>=15);assert.equal(g.time,RULES.duration);
   assert.equal(g.endReason,'time');assert.ok(g.players.every(p=>p.alive));
   assert.equal(g.winners.length,2);
-  for(let i=1;i<crossings.length;i++)assert.ok(crossings[i]-crossings[i-1]>=RULES.minGap-1e-6);
+  assert.equal(g.speed,RULES.maxSpeed);
+  for(let i=1;i<crossings.length;i++){
+    const gap=crossings[i].at-crossings[i-1].at;
+    if(crossings[i].burst===crossings[i-1].burst)assert.ok(gap>=RULES.doubleGapMin-1e-6&&gap<=RULES.doubleGapMax+1e-6);
+    else assert.ok(gap>=RULES.minGap-1e-6);
+  }
 });
 test('laser: practice bots jump through early waves and can be eliminated as speed increases',()=>{
   const g=createGame(Array.from({length:4},(_,i)=>createPlayer('p'+i,'Bot'+i,true,i)));
@@ -206,13 +212,55 @@ test('laser: shorter gaps stay jumpable at both map edges for the entire speed r
   for(const x of [RULES.edgeMargin,RULES.cols-RULES.edgeMargin]){
     const g=fixture();g.nextLaserAt=0;for(const p of g.players)p.x=x;
     for(let i=0;i<90*120&&g.phase!=='ended';i++){
-      const inputs={};
-      for(const p of g.players){
-        const b=g.lasers.find(b=>b.x>=p.x);
-        inputs[p.id]={jump:!!b&&(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time)<=.4&&p.jump<=0};
-      }
-      step(g,1/120,inputs);
+      step(g,1/120,timedInputs(g));
     }
     assert.equal(g.time,RULES.duration);assert.ok(g.players.every(p=>p.alive));
+  }
+});
+
+test('laser: round seeds replay the same irregular pattern and different rounds vary it',()=>{
+  function pattern(seed){
+    const g=fixture(2,seed),result=[];g.nextLaserAt=0;let wave=0;
+    for(let i=0;i<90*60&&g.phase!=='ended';i++){
+      step(g,1/60,timedInputs(g));
+      if(g.wave!==wave){const b=g.lasers.at(-1);result.push({wave:g.wave,at:b.moveAt,burst:b.burstId,size:b.burstSize,index:b.burstIndex,speed:b.speed,gap:b.burstGap});wave=g.wave;}
+    }
+    return {result,g};
+  }
+  const a=pattern(42),b=pattern(42),c=pattern(43);
+  assert.deepEqual(a.result,b.result);assert.notDeepEqual(a.result,c.result);
+  assert.ok(a.result.some(b=>b.size===1));assert.ok(a.result.some(b=>b.size===2));
+  const starts=a.result.filter(b=>b.index===0),gaps=starts.slice(1).map((b,i)=>(b.at-starts[i].at).toFixed(2));
+  assert.ok(new Set(gaps).size>12,'group spacing varies throughout the round');
+  for(const first of a.result.filter(b=>b.size===2&&b.index===0)){
+    const second=a.result.find(b=>b.wave===first.wave+1);
+    if(!second)continue;
+    assert.equal(second.burst,first.burst);assert.equal(second.speed,first.speed);
+    assert.ok(Math.abs(second.at-first.at-first.gap)<1e-7);
+  }
+  const json=JSON.parse(JSON.stringify(a.g));assert.equal(json.randomState,a.g.randomState);
+});
+
+test('laser: a single timed jump clears both beams at every speed and double spacing extreme',()=>{
+  for(const speed of [RULES.startSpeed,7,12.3,RULES.maxSpeed])for(const gap of [RULES.doubleGapMin,RULES.doubleGapMax]){
+    const g=fixture(),x=g.spawnX+speed*(g.jumpDuration/2-gap/2);
+    g.lasers=[{id:1,x,speed,passed:[]},{id:2,x:x+speed*gap,speed,passed:[]}];
+    step(g,1/60,Object.fromEntries(g.players.map(p=>[p.id,{jump:true}])));run(g,1);
+    assert.ok(g.players.every(p=>p.alive&&p.cleared===2),`pair is clearable at ${speed}, ${gap}`);
+  }
+});
+
+test('laser: many random rounds have landing time between groups at 30/60/120 FPS and both map edges',()=>{
+  for(const seed of [0,1,2,42,314,12345,0xffffffff,0xdeadbeef])for(const x of [RULES.edgeMargin,RULES.spawnX,RULES.cols-RULES.edgeMargin])for(const fps of [30,60,120]){
+    const g=fixture(2,seed);g.nextLaserAt=0;for(const p of g.players)p.x=x;
+    let jumpAt=null;
+    for(let i=0;i<90*fps&&g.phase!=='ended';i++){
+      step(g,1/fps,timedInputs(g));
+      const current=g.players[0].jumpAt;
+      if(jumpAt!==null&&current!==jumpAt)assert.ok(current-jumpAt>=g.jumpDuration+.05-1e-6,'landing and fresh-press recovery');
+      jumpAt=current;
+    }
+    assert.equal(g.time,g.duration,`seed ${seed}, x ${x}, ${fps}FPS`);
+    assert.ok(g.players.every(p=>p.alive),'no impossible pair or group transition');
   }
 });

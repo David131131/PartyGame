@@ -16,7 +16,7 @@ function seeded(make){const original=Math.random;let seed=48193;Math.random=()=>
 const roster=(e,n=2)=>Array.from({length:n},(_,i)=>e.createPlayer(i?'rival'+i:'me',i?'JELLY '+i:'YOU',false,i?3+i:0));
 function toward(p,target,tolerance=.08){const x=target.x-p.x,y=target.y-p.y,d=Math.hypot(x,y);return d<=tolerance?{}:{x:x/d,y:y/d};}
 function route(p,points,memory){while(memory.i<points.length&&Math.hypot(p.x-points[memory.i][0],p.y-points[memory.i][1])<.12)memory.i++;return memory.i<points.length?toward(p,{x:points[memory.i][0],y:points[memory.i][1]}):{};}
-function jumpBeam(g,p){let soon=Infinity;for(const b of g.lasers){const t=(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time);if(t>=0)soon=Math.min(soon,t);}return {jump:p.jump<1e-8&&soon<.34};}
+function jumpBeam(g,p){let soon=Infinity,next=null;for(const b of g.lasers){const t=(b.x-p.x)/b.speed+Math.max(0,(b.moveAt??0)-g.time);if(t>=0&&t<soon){soon=t;next=b;}}const lead=g.jumpDuration/2-(next?.burstIndex===0?next.burstGap/2:0);return {jump:p.jump<1e-8&&soon<lead};}
 export function createIntroScene(id){
  let engine,g,controls,caption,verify;const metrics={};
  if(id==='skywalker'){
@@ -55,7 +55,7 @@ export function createIntroScene(id){
   caption=t=>!metrics.picked?'COLLECT COINS':g.players[0].bankProgress>0?'HOLD 1.5s TO BANK':g.players[0].banked>0?'COINS BANKED!':'RETURN TO THE SHARED BANK';
   verify=()=>({picked:metrics.picked===true,banked:g.players[0].banked,carried:g.players[0].carried,depositSeen:metrics.depositSeen===true});
  }else if(id==='laser'){
-  engine=laser;g=engine.createGame(roster(engine,3));g.phase='playing';g.time=0;
+  engine=laser;g=seeded(()=>engine.createGame(roster(engine,3)));g.phase='playing';g.time=0;
   while(g.time<8){engine.step(g,1/60,Object.fromEntries(g.players.map(p=>[p.id,jumpBeam(g,p)])));if(g.lasers.some(b=>b.x>g.spawnX&&b.x<g.spawnX+2.5))break;}
   controls=()=>({me:jumpBeam(g,g.players[0]),rival1:{},rival2:jumpBeam(g,g.players[2])});
   caption=t=>t<2.4?'SPACE · JUMP THE BEAM':'JUMP AGAIN · WAVES GET FASTER';

@@ -80,12 +80,12 @@ export class Renderer{
     if(charging){
       rect(c,x0+w-5,y0,5,h,'#efba69');
       drawPartyPanel(c,x0+w-152,y0-59,152,28,'panel',8);
-      text(c,'BEAM IN '+(charging.moveAt-g.time).toFixed(1)+'s',x0+w-76,y0-40,14,'#a75c75');
+      text(c,(charging.burstSize===2?'DOUBLE IN ':'BEAM IN ')+(charging.moveAt-g.time).toFixed(1)+'s',x0+w-76,y0-40,14,'#a75c75');
     }
     drawPartyPanel(c,292,18,392,100,'panel',14);
     text(c,'LASER HOP',488,51,32);
     text(c,'WAVE '+String(wave).padStart(2,'0')+'     SPEED '+speed.toFixed(2)+'×',488,80,20,'#89628d');
-    text(c,'JUMP OVER THE PINK BEAM',488,104,15,'#6c8162');
+    text(c,'RANDOM RHYTHM · WATCH FOR DOUBLES',488,104,15,'#6c8162');
     drawPartyPanel(c,compact?130:280,597,compact?700:530,34,'panel',9);
     const status=!self?.alive?'YOU ARE OUT · WATCH THE LAST SLIMES':self.jump>0?'AIRBORNE · CLEARING THE BEAM':'STAND YOUR LANE · SPACE / JUMP: HOP';
     text(c,status,compact?480:545,620,15,'#6b557d');

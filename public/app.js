@@ -578,7 +578,7 @@ function updateUI(g){
   }else if(gameId==='laser'){
     $('dash-status').textContent='WAVE '+Math.max(1,g.wave)+' · '+(g.speed/g.startSpeed).toFixed(2)+'×';
     $('dash-status').classList.toggle('ready',Boolean(playing&&self?.alive&&self.jump<=0));
-    canvas.setAttribute('aria-label','Laser Hop arena — wave '+Math.max(1,g.wave)+' — speed '+(g.speed/g.startSpeed).toFixed(2)+' times — '+alive+' alive — cleared '+(self?.cleared||0)+' beams — '+(self?.alive?(self.jump>0?'airborne':'ready to jump'):'eliminated, spectating')+' — position '+self?.x.toFixed(1)+', '+self?.y.toFixed(1)+' — shared starting column; move freely with WASD, arrows or joystick; Space or JUMP to jump; pink lasers sweep from right to left');
+    canvas.setAttribute('aria-label','Laser Hop arena — wave '+Math.max(1,g.wave)+' — speed '+(g.speed/g.startSpeed).toFixed(2)+' times — '+alive+' alive — cleared '+(self?.cleared||0)+' beams — '+(self?.alive?(self.jump>0?'airborne':'ready to jump'):'eliminated, spectating')+' — position '+self?.x.toFixed(1)+', '+self?.y.toFixed(1)+' — shared starting column; stay in your lane; Space or JUMP clears random single and double lasers sweeping from right to left');
   }else if(gameId==='colorrush'){
     $('dash-status').textContent='R'+g.round+'/'+g.maxRounds+' · SAFE '+g.safeCount;
     $('dash-status').classList.toggle('ready',Boolean(playing&&g.stage==='cue'));
