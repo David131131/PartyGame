@@ -1,3 +1,4 @@
+import {placeLabel} from './scoring.js';
 import {TRACK,COLORS,standings,angleDelta} from './rally.js';
 import {pointAt,nearestRoad,roadWidthAt,gridSlot,START_FINISH} from './rallyTrack.js';
 import {sprite,hatImage} from './renderer.js';
@@ -373,11 +374,11 @@ export class Renderer{
     }
     c.restore();
     this.minimap(g,self.id,w,h);
-    const list=standings(g),place=list.findIndex(p=>p.id===self.id)+1;
-    drawPartyPanel(c,16,16,150,99,'panel',12);text(c,String(place).padStart(2,'0'),66,67,42,'#75438a');text(c,'/ '+g.players.length,121,66,21,'#9a849d');text(c,'LAP '+self.lap+' / '+g.laps,91,95,17);
+    const list=standings(g),place=self.place??list.findIndex(p=>p.id===self.id)+1;
+    drawPartyPanel(c,16,16,150,99,'panel',12);text(c,placeLabel(place,self.tied).padStart(2,'0'),66,67,42,'#75438a');text(c,'/ '+g.players.length,121,66,21,'#9a849d');text(c,'LAP '+self.lap+' / '+g.laps,91,95,17);
     if(h>460){
       drawPartyPanel(c,16,128,150,Math.max(128,list.length*27+20),'panel',11);
-      list.forEach((p,i)=>{rect(c,29,146+i*27,8,8,COLORS[p.color??i]);text(c,(i+1)+'. '+(p.id===me?'YOU':p.name.slice(0,9)),46,155+i*27,15,p.id===self.id?'#536e38':'#8a718c','left');});
+      list.forEach((p,i)=>{rect(c,29,146+i*27,8,8,COLORS[p.color??i]);text(c,placeLabel(p.place??i+1,p.tied)+'. '+(p.id===me?'YOU':p.name.slice(0,9)),46,155+i*27,15,p.id===self.id?'#536e38':'#8a718c','left');});
     }
     // Shared-arena extras: the solo page owns DOM nitro/countdown widgets, the
     // party canvas does not, so paint both here.

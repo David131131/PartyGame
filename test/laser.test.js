@@ -82,7 +82,7 @@ test('laser: pressing exactly at contact is too late; landing while the beam ove
 test('laser: exact simultaneous final hits are a draw, with no artificial roster-order winner',()=>{
   const g=fixture();beam(g,g.spawnX+.3);run(g,.1);
   assert.equal(g.phase,'ended');assert.deepEqual(g.winners,[]);
-  assert.ok(g.players.every(p=>!p.alive&&p.score===5));
+  assert.ok(g.players.every(p=>!p.alive&&p.score===7.5));
   assert.equal(g.players[0].eliminatedAt,g.players[1].eliminatedAt);
 });
 test('laser: final survivor is decided at the first elimination, before a later contact in the same tick',()=>{

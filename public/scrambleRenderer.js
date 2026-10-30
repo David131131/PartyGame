@@ -1,3 +1,4 @@
+import {placeLabel} from './scoring.js';
 import {COLORS,CHECKPOINTS,standings,assistInteraction} from './scramble.js';
 import {DECKS,HAZARDS,ASSIST_SWITCHES,STAGES,deckAt,floorAt} from './scrambleCourse.js';
 import {sprite,hatImage} from './renderer.js';
@@ -287,7 +288,7 @@ export class Renderer{
     // HUD is anchored to the screen, not projected onto the course.
     const roster=standings(g),rw=small?105:126,row=small?17:22;
     drawPartyPanel(c,10,10,rw,31+row*roster.length,'panel',9);text(c,'THE RACE',10+rw/2,30,small?11:14);
-    roster.forEach((p,i)=>{const y=47+i*row;rect(c,20,y-7,5,5,COLORS[p.color??i%8]);text(c,(i+1)+'. '+(p.id===me?'YOU':p.name.slice(0,5)),31,y,small?9:11,p.id===me?'#6b8b43':INK,'left');text(c,p.connected===false?'LEFT':p.finishTime!==null?'✓':p.status==='falling'?'↻':String(p.checkpoint+1),rw,y,10,'#9a7b9f','right');});
+    roster.forEach((p,i)=>{const y=47+i*row;rect(c,20,y-7,5,5,COLORS[p.color??i%8]);text(c,placeLabel(p.place??i+1,p.tied)+'. '+(p.id===me?'YOU':p.name.slice(0,5)),31,y,small?9:11,p.id===me?'#6b8b43':INK,'left');text(c,p.connected===false?'LEFT':p.finishTime!==null?'✓':p.status==='falling'?'↻':String(p.checkpoint+1),rw,y,10,'#9a7b9f','right');});
     const mw=small?205:260,mx=w-mw-10,my=10;drawPartyPanel(c,mx,my,mw,small?52:62,'panel',9);
     text(c,STAGES[Math.min(3,watched.checkpoint)],mx+mw/2,my+19,small?11:14);
     const lx=mx+13,lw=mw-26;for(let i=0;i<4;i++){const helped=ASSIST_SWITCHES.some(b=>b.stage===i&&g.assists.some(s=>s.id===b.id&&g.time<s.until));rect(c,lx+i*lw/4,my+31,lw/4-3,6,helped?'#76cab5':PALETTES[i][0]);}

@@ -7,6 +7,7 @@ import * as rallyEngine from './rally.js';
 import * as scrambleEngine from './scramble.js';
 import * as sumoEngine from './sumo.js';
 import {COLORS,HATS} from './engine.js';
+import {ranking,compareScore,compareNumber,formatPoints,placeLabel} from './scoring.js';
 import {Renderer as SkyRenderer,sprite,hatImage} from './renderer.js';
 import {Renderer as PotatoRenderer} from './potatoRenderer.js';
 import {Renderer as ColorRushRenderer} from './colorRushRenderer.js';
@@ -92,14 +93,38 @@ function confettiBurst(){
     confetti.push({x:cx,y:cy,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp-1.2,g:.06+Math.random()*.03,life:1,fade:.004+Math.random()*.004,size:3+Math.random()*4,rot:Math.random()*6.3,color:palette[Math.floor(Math.random()*palette.length)]});
   }
 }
+function standingsRows(entries,round=false){
+  return entries.map(({player:p,place,tied})=>{
+    const row=document.createElement('div'),medal=['gold','silver','bronze'][place-1];
+    row.className='st-row'+(p.id===(mode==='online'?room.id:'me')?' you':'')+(medal?' '+medal:'');
+    row.style.setProperty('--c',COLORS[p.color??0]);
+    const badge=document.createElement('span');badge.className='st-medal';badge.textContent=placeLabel(place,tied);
+    const avatar=document.createElement('span');avatar.className='avatar'+(p.skin==='rainbow'?' rainbow':'');
+    const name=document.createElement('span');name.className='st-name';name.textContent=(place===1?'♛ ':'')+p.name;
+    const score=document.createElement('b');score.textContent=round?'+'+formatPoints(p.roundPoints)+' · '+formatPoints(p.score)+' total':formatPoints(p.score)+' pts';
+    row.append(badge,avatar,name,score);return row;
+  });
+}
 function drawPodium(clock){
   const c=$('podium-canvas').getContext('2d');c.imageSmoothingEnabled=false;
   c.clearRect(0,0,640,400);
-  if(podiumImg.complete&&podiumImg.naturalWidth)c.drawImage(podiumImg,0,0,640,400);
+  const shared=lastTop3.some(p=>p.partyTied);
+  if(!shared&&podiumImg.complete&&podiumImg.naturalWidth)c.drawImage(podiumImg,0,0,640,400);
+  const spots=lastTop3.map((p,i)=>({...PODIUM_SPOTS[i],y:shared?PODIUM_SPOTS[Math.min(2,p.partyPlace-1)].y:PODIUM_SPOTS[i].y}));
+  if(shared){
+    c.fillStyle='#52365e';c.fillRect(74,362,492,22);c.fillStyle='#aa86b8';c.fillRect(80,362,480,10);
+    lastTop3.forEach((p,i)=>{
+      const spot=spots[i],top=spot.y+28,x=spot.x-74,height=362-top;
+      c.fillStyle='#52365e';c.fillRect(x-5,top-5,158,height+5);
+      c.fillStyle=['#f0c957','#b6adc6','#dca66a'][Math.min(2,p.partyPlace-1)];c.fillRect(x,top,148,height);
+      c.fillStyle='#fff2b5';c.fillRect(x+5,top+5,138,9);
+      c.font=partyFont(62);c.textAlign='center';c.fillStyle='#6a4276';c.fillText(String(p.partyPlace),spot.x,top+Math.min(95,height-12));
+    });
+  }
   lastTop3.forEach((p,i)=>{
-    const spot=PODIUM_SPOTS[i],sc=2.6;
+    const spot=spots[i],sc=2.6;
     sprite(c,spot.x,spot.y-4*sc,COLORS[p.color!=null?p.color:0],sc,1,0,false,hatImage(p.hat),p.skin,clock);
-    const label=['1ST','2ND','3RD'][i]+' · '+p.name.slice(0,9)+' · '+(p.score||0);
+    const label=placeLabel(p.partyPlace,p.partyTied)+' · '+p.name.slice(0,9)+' · '+formatPoints(p.score);
     c.font=partyFont(11);c.textAlign='center';
     // Keep nameplates below the feet, leaving hats clear above each step.
     c.fillStyle='#fff9ebee';c.fillRect(spot.x-65,spot.y+8,130,18);
@@ -410,10 +435,10 @@ function updatePlayers(g,me,waiting=false){
       const row=document.createElement('div');row.className='player-row'+(p.alive===false?' dead':'')+(p.id===me?' is-you':'');row.style.setProperty('--c',COLORS[p.color??i%8]);
       const avatar=document.createElement('span');avatar.className='avatar'+(p.skin==='rainbow'?' rainbow':'');
       const face=document.createElement('canvas');face.width=face.height=64;face.setAttribute('aria-hidden','true');face.dataset.player=p.id;avatar.appendChild(face);
-      const name=document.createElement('span');name.className='player-name';name.textContent=(i===0&&value(p)>0?'♛ ':'')+p.name;
+      const name=document.createElement('span');name.className='player-name';name.textContent=(compareNumber(value(p),value(list[0]))===0&&value(p)>0?'♛ ':'')+p.name;
       const tag=document.createElement('small');tag.textContent=waiting?(p.id===room.host?'HOST':p.id===me?'YOU':'HERE'):p.alive===false?'OUT':p.id===me?'YOU':p.bot?'BOT':'LIVE';
       const dot=document.createElement('span');dot.className='player-dot';
-      const score=document.createElement('b');score.className='player-score';score.textContent=String(value(p));
+      const score=document.createElement('b');score.className='player-score';score.textContent=formatPoints(value(p));
       row.append(avatar,name,tag,dot,score);return row;
     }));
   }
@@ -601,12 +626,15 @@ function updateUI(g){
       stopGameBgm();
       const win=g.winners.includes(me),draw=g.winners.length!==1;
       const isParty=!!(mode==='online'&&room.queue),final=isParty&&room.partyDone;
-      const sorted=(mode==='online'?room.players:g.players).slice().sort((a,b)=>(b.score||0)-(a.score||0));
+      const partyRanking=ranking(g.players,compareScore),sorted=partyRanking.map(r=>r.player);
       const leader=sorted[0];
       if(final){
         // Podium finale: slimes on the steps + confetti, instead of the card.
         $('end-screen').hidden=true;$('podium-screen').hidden=false;
-        lastTop3=sorted.slice(0,3);confetti.length=0;confettiActive=true;lastBurstAt=0;confettiBurst();
+        lastTop3=partyRanking.slice(0,3).map(r=>({...r.player,partyPlace:r.place,partyTied:r.tied}));
+        const champions=partyRanking.filter(r=>r.place===1);
+        $('podium-summary').textContent=(champions.length>1?'SHARED CHAMPIONS: ':'CHAMPION: ')+champions.map(r=>r.player.name).join(' · ')+' — '+formatPoints(champions[0]?.player.score)+' pts';
+        $('podium-standings').replaceChildren(...standingsRows(partyRanking));confetti.length=0;confettiActive=true;lastBurstAt=0;confettiBurst();
         $('podium-again').disabled=mode==='online'&&room.host!==room.id;
         $('podium-again').textContent=$('podium-again').disabled?'WAITING FOR HOST':'CHOOSE GAMES ↗';
         beep(1047,.25);lastPhase=g.phase;return;
@@ -622,17 +650,17 @@ function updateUI(g){
       }
       if(gameId==='rally'&&!final){
         const best=game.players.find(p=>p.id===game.winners[0]);
-        const place=game.players.filter(p=>p.place&&self?.place&&p.place<self.place).length+1;
-        $('result-title').textContent=win?'YOU TOOK THE CHECKERED FLAG!':'RACE COMPLETE!';
+        const place=placeLabel(self.place,self.tied);
+        $('result-title').textContent=draw?'SHARED FIRST PLACE':win?'YOU TOOK THE CHECKERED FLAG!':'RACE COMPLETE!';
         $('result-detail').textContent='P'+place+' of '+game.players.length+' · '+game.players.find(p=>p.id===me)?.lap+' of '+game.laps+' laps · Winner: '+(best?.name||'—')+(game.endReason==='time'?' · Time limit reached.':'');
       }
       if(gameId==='sumo'&&!final){
-        $('result-title').textContent=draw?'A DOUBLE SPLAT!':win?'THE RING IS YOURS!':'BONKED INTO THE CLOUDS!';
+        $('result-title').textContent=draw?(g.winners.length?'SHARED SURVIVAL':'A DOUBLE SPLAT!'):win?'THE RING IS YOURS!':'BONKED INTO THE CLOUDS!';
         $('result-detail').textContent=(draw?'Nobody takes the crown. ':'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'—')+' · ')+Math.floor(g.time)+' seconds · '+(self?.knockouts||0)+' KOs';
       }
       if(gameId==='scramble'&&!final){
-        const place=scrambleEngine.standings(g).findIndex(p=>p.id===me)+1;
-        $('result-title').textContent=win?'FIRST TO THE FLAG!':'SCRAMBLE COMPLETE!';
+        const place=placeLabel(self.place,self.tied);
+        $('result-title').textContent=draw?'SHARED FIRST PLACE':win?'FIRST TO THE FLAG!':'SCRAMBLE COMPLETE!';
         $('result-detail').textContent='P'+place+' / '+g.players.length+' · '+(self?.finishTime!==null?'Finished in '+self.finishTime.toFixed(1)+'s':'Reached trial '+Math.min(4,(self?.checkpoint||0)+1))+' · '+(self?.deaths||0)+' retries';
       }
       if(gameId==='coin'&&!final){
@@ -640,8 +668,11 @@ function updateUI(g){
         $('result-title').textContent=draw?'SHARED FIRST PLACE':win?'YOU BANKED THE MOST!':'THE MINT IS CLOSED!';
         $('result-detail').textContent=(g.endReason==='departure'?'Last courier remaining. ':g.endReason==='target'?g.targetBank+'-coin goal reached! ':'5 minutes are up. ')+(draw?'Tied at '+(best?.banked||0)+' coins':(best?.name||'Winner')+' banked '+(best?.banked||0)+' coins')+' · You banked '+(self?.banked||0)+' in '+Math.floor(g.time)+' seconds.';
       }
-      // Party scoreboard between rounds; medals for the top three.
-      $('standings').replaceChildren(...sorted.map((p,i)=>{const medal=i<3&&(p.score||0)>0?['gold','silver','bronze'][i]:'';const row=document.createElement('div');row.className='st-row'+(p.id===me?' you':'')+(medal?' '+medal:'');row.style.setProperty('--c',COLORS[p.color!=null?p.color:0]);const av=document.createElement('span');av.className='avatar'+(p.skin==='rainbow'?' rainbow':'');if(medal){const m=document.createElement('span');m.className='st-medal';m.textContent=['1ST','2ND','3RD'][i];row.append(m);}const nm=document.createElement('span');nm.className='st-name';nm.textContent=(i===0&&(p.score||0)>0?'♛ ':'')+p.name;const sc=document.createElement('b');sc.textContent=String(p.score||0);row.append(av,nm,sc);return row;}));
+      // Show this round's placement and gain separately from cumulative totals.
+      const roundRanking=ranking(g.players,(a,b)=>compareNumber(a.place,b.place)),top=roundRanking.filter(r=>r.place===1);
+      if(draw)$('result-detail').textContent=top.map(r=>r.player.name).join(' · ')+' share first place. Only tied positions split their points.';
+      $('result-detail').textContent+=' · You: '+placeLabel(self.place,self.tied)+' / '+g.players.length+' · +'+formatPoints(self.roundPoints)+' pts';
+      $('standings').replaceChildren(...standingsRows(roundRanking,true));
       if(isParty&&!final){
         const readyCount=(room.ready||[]).length,alreadyReady=(room.ready||[]).includes(room.id);
         $('again').textContent=alreadyReady?'WAITING FOR OTHERS…':'READY NEXT ↗';

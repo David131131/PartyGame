@@ -43,7 +43,7 @@ test('color rush: wrong floors disappear exactly at three seconds; all missed pl
     assert.equal(g.stage,'drop');assert.ok(g.players.every(p=>Math.abs(p.fallAt-3)<1e-8));
     assert.equal(solidAt(g,.5,.5),true);assert.equal(solidAt(g,1.5,1.5),false);
     advance(g,.6);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,[]);
-    assert.ok(g.players.every(p=>!p.alive&&p.score===5));
+    assert.ok(g.players.every(p=>!p.alive&&p.score===7.5));
   }
 });
 test('color rush: a matching player wins after the other fall resolves and scores only once',()=>{
@@ -171,7 +171,7 @@ test('color rush: round 15 waits for a late fall to finish instead of freezing a
   advance(g,.4);assert.equal(g.phase,'playing','the final drop must not skip a pending fall');
   assert.equal(p.alive,true);assert.equal(q.alive,false);
   advance(g,.2);assert.equal(g.phase,'ended');assert.ok(g.players.every(player=>!player.alive));
-  assert.deepEqual(g.winners,[]);assert.equal(g.round,15);
+  assert.deepEqual(g.winners,['p0']);assert.equal(g.players[0].place,1);assert.equal(g.round,15);
 });
 
 test('color rush: three countdown tones follow cue seconds and stay silent outside the cue',()=>{

@@ -761,3 +761,26 @@ confirm; only then does the ordinary 3–2–1 run. READY votes are round-scoped
 reconnect safely, and exclude departed players. No introduction or readiness wait
 is added when the host skips it. All standalone ready screens and embedded solo
 practice share the watch-then-READY flow, with bots ready automatically.
+
+
+## Placement and tie scoring audit (2026-10-30)
+
+All eight games use the placement table in `public/scoring.js`. A true tie shares
+the arithmetic mean of the points for the occupied places; the following place
+skips the occupied slots (1, 1, 3, 4). Four players with two earlier eliminations
+and a simultaneous final double fall receive 4, 6, 9, 9, respectively. A two-player
+mutual elimination gives 7.5 each. Shared survivors, equal bank totals, equal race
+finish times and equal unfinished checkpoint/progress use this same policy.
+
+SkyWalker records support loss within the movement frame and keeps that timestamp
+through its fall animation. A unique latest fall ranks first; only a genuinely
+simultaneous final fall is a draw. Sumo retains edge-grace expiration times; Laser
+Hop retains its swept collision times. Retrying in Scramble does not break an
+otherwise equal progress tie. Race finish windows and gameplay limits stay intact.
+
+Every player receives `place`, `tied`, `tieSize` and `roundPoints`; settlement is
+idempotent. The next round resets those fields while preserving cumulative score.
+Leaving after elimination or settlement cannot overwrite an earned result. UI
+shows tied ranks, per-round gains and cumulative totals; equal party totals share
+the champion title. Fractions remain numeric internally and display up to two
+decimal places.

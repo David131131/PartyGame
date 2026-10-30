@@ -261,7 +261,7 @@ test('A leader crossing near the time limit still grants the full finish window'
 test('The time limit ends an unfinished race using actual forward progress',()=>{
   const g=race(2);g.duration=1;run(g,1.1);
   assert.equal(g.phase,'ended');assert.equal(g.endReason,'time');assert.equal(g.firstFinishAt,null);
-  assert.deepEqual(g.winners,[standings(g)[0].id]);
+  assert.deepEqual(g.winners,['p0','p1']);assert.ok(g.players.every(p=>p.place===1&&p.roundPoints===7.5));
 });
 test('Rally camera follows the nose even while stationary or drifting sideways',()=>{
   const p={x:100,y:200,angle:-Math.PI/2,vx:600,vy:0};

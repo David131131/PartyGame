@@ -1,3 +1,4 @@
+import {placeLabel,formatPoints} from './scoring.js';
 import {createGame,createPlayer,start,step,standings,spectatorView,finishRemaining,cameraInput,assistInteraction,CHECKPOINTS,COLORS} from './scramble.js';
 import {STAGES} from './scrambleCourse.js';
 import {Renderer} from './scrambleRenderer.js';
@@ -63,11 +64,11 @@ function input(){
   return {...cameraInput(move.x||move.y?move:keyboard),jump:!watching&&(pendingJump||touchJump||keys.has('Space')),reset:!watching&&pendingReset,interact:!watching&&pendingHelp,cancel};
 }
 function results(){
-  shownResults=true;clear();const list=standings(game),p=game.players[0],place=list.indexOf(p)+1;
-  $('scramble-overlay').hidden=false;$('card-eyebrow').textContent='CLOUDTOP TRIALS · RUN COMPLETE';$('card-title').textContent=place===1?'Top of the clouds!':'What a scramble!';
-  $('card-description').textContent='You placed '+place+' / '+game.players.length+' · '+(p.finishTime!==null?'Finished in '+p.finishTime.toFixed(1)+'s':'Reached trial '+Math.min(4,p.checkpoint+1))+' · '+p.deaths+' retr'+(p.deaths===1?'y':'ies');
+  shownResults=true;clear();const list=standings(game),p=game.players[0],place=p.place;
+  $('scramble-overlay').hidden=false;$('card-eyebrow').textContent='CLOUDTOP TRIALS · RUN COMPLETE';$('card-title').textContent=p.tied&&place===1?'Shared first place!':place===1?'Top of the clouds!':'What a scramble!';
+  $('card-description').textContent='You placed '+placeLabel(place,p.tied)+' / '+game.players.length+' · '+(p.finishTime!==null?'Finished in '+p.finishTime.toFixed(1)+'s':'Reached trial '+Math.min(4,p.checkpoint+1))+' · '+p.deaths+' retr'+(p.deaths===1?'y':'ies');
   gameIntro.hide();$('roster-pick').hidden=false;$('results').hidden=false;$('restart').hidden=true;$('scramble-action').textContent='SCRAMBLE AGAIN ↗';$('card-note').textContent='Finish order first. Unfinished runners rank by checkpoint and current progress.';
-  $('results').replaceChildren(...list.map((p,i)=>{const li=document.createElement('li');if(p.id==='me')li.className='is-you';const n=document.createElement('b'),name=document.createElement('span'),info=document.createElement('small');n.textContent=String(i+1);name.textContent=p.name+(p.id==='me'?' · YOU':'');info.textContent=p.finishTime!==null?p.finishTime.toFixed(1)+'s':'TRIAL '+Math.min(4,p.checkpoint+1);li.append(n,name,info);return li;}));$('scramble-action').focus();
+  $('results').replaceChildren(...list.map((p,i)=>{const li=document.createElement('li');if(p.id==='me')li.className='is-you';const n=document.createElement('b'),name=document.createElement('span'),info=document.createElement('small');n.textContent=placeLabel(p.place,p.tied);name.textContent=p.name+(p.id==='me'?' · YOU':'');info.textContent='+'+formatPoints(p.roundPoints)+' pts · '+(p.finishTime!==null?p.finishTime.toFixed(1)+'s':'TRIAL '+Math.min(4,p.checkpoint+1));li.append(n,name,info);return li;}));$('scramble-action').focus();
 }
 function update(){
   $('scramble-action').hidden=game.phase==='ready';

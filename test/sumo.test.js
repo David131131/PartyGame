@@ -124,7 +124,7 @@ test('sumo: the last survivor wins once; a genuinely simultaneous final double f
     const final=JSON.stringify(g);run(g,2,{p1:{charge:true,x:-1}});assert.equal(JSON.stringify(g),final);
   }
   const g=fixture();g.players[0].x=-g.radius-2;g.players[1].x=g.radius+2;run(g,.2);
-  assert.equal(g.phase,'ended');assert.deepEqual(g.winners,[]);assert.equal(g.players[0].eliminatedAt,g.players[1].eliminatedAt);assert.ok(g.players.every(p=>p.score===5));
+  assert.equal(g.phase,'ended');assert.deepEqual(g.winners,[]);assert.equal(g.players[0].eliminatedAt,g.players[1].eliminatedAt);assert.ok(g.players.every(p=>p.score===7.5));
 });
 test('sumo: a recent pusher earns the knockout, fallen bodies stop colliding and restarting clears mechanics',()=>{
   const g=fixture(3),[a,b,c]=g.players;a.x=0;b.x=g.radius+2;c.x=-2;b.lastHitBy=a.id;b.lastHitAt=0;

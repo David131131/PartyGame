@@ -1,3 +1,4 @@
+import {placeLabel,formatPoints} from './scoring.js';
 import {createGame,createPlayer,start,step,standings,spectatorView,COLORS} from './sumo.js';
 import {Renderer} from './sumoRenderer.js';
 import {createJoystick} from './joystick.js';
@@ -92,15 +93,15 @@ function input(){
 function results(){
   stopMusic(true);clear();const list=standings(game),win=game.winners.includes('me'),draw=game.winners.length!==1;
   $('sumo-overlay').hidden=false;$('card-eyebrow').textContent='SKY DOHYO · ROUND COMPLETE';
-  $('card-title').textContent=draw?'A double splat!':win?'The ring is yours!':'Bonked into the clouds!';
+  $('card-title').textContent=draw?(game.winners.length?'Shared survival!':'A double splat!'):win?'The ring is yours!':'Bonked into the clouds!';
   const winner=game.players.find(p=>p.id===game.winners[0]);
-  $('card-description').textContent=(draw?'Nobody gets the crown this time.':(winner?.name||'Winner')+' is the last slime standing.')+' '+Math.floor(game.time)+' seconds · '+game.players[0].knockouts+' KO'+(game.players[0].knockouts===1?'':'s');
+  $('card-description').textContent=(draw?'The tied leaders split their placement points.':(winner?.name||'Winner')+' is the last slime standing.')+' '+Math.floor(game.time)+' seconds · '+game.players[0].knockouts+' KO'+(game.players[0].knockouts===1?'':'s');
   gameIntro.hide();$('roster-pick').hidden=false;$('results').hidden=false;$('restart').hidden=true;
   $('sumo-action').textContent='ANOTHER ROUND ↗';$('card-note').textContent='Try a shorter charge near the edge. Q / E switches spectators.';
   $('results').replaceChildren(...list.map((p,i)=>{
     const li=document.createElement('li');if(p.id==='me')li.className='is-you';
     const rank=document.createElement('b'),label=document.createElement('span'),detail=document.createElement('small');
-    rank.textContent=String(i+1);label.textContent=p.name+(p.id==='me'?' · YOU':'');detail.textContent=p.knockouts+' KO'+(p.knockouts===1?'':'s');li.append(rank,label,detail);return li;
+    rank.textContent=placeLabel(p.place,p.tied);label.textContent=p.name+(p.id==='me'?' · YOU':'');detail.textContent='+'+formatPoints(p.roundPoints)+' pts · '+p.knockouts+' KO'+(p.knockouts===1?'':'s');li.append(rank,label,detail);return li;
   }));tone(win?700:260,win?1400:120,.3,.05);$('sumo-action').focus();
 }
 function update(){

@@ -1,4 +1,5 @@
-import {createPlayer as basePlayer,COLORS,POINTS} from './engine.js';
+import {resetResults,settlePlacements,compareNumber} from './scoring.js';
+import {createPlayer as basePlayer,COLORS} from './engine.js';
 import {TRACK,pointAt,nearestRoad,arcDelta,gridSlot,crossStartFinish,crossCheckpoint} from './rallyTrack.js';
 export {TRACK,COLORS};
 export const RULES=Object.freeze({laps:2,duration:120,countdown:3,speed:440,acceleration:245,
@@ -8,7 +9,7 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export function createPlayer(id,name,bot=false,color=null,hat=0){return basePlayer(id,name,bot,color,hat);}
 export function createGame(players){
-  return {...RULES,inputMode:'rally',phase:'ready',time:-RULES.countdown,winners:[],firstFinishAt:null,endReason:null,
+  return resetResults({...RULES,inputMode:'rally',phase:'ready',time:-RULES.countdown,winners:[],firstFinishAt:null,endReason:null,
     players:players.map((p,i)=>{
       const start=gridSlot(i,players.length);
       return {...p,x:start.x,y:start.y,angle:start.angle,vx:0,vy:0,gridLane:start.lane,gridRow:start.row,
@@ -16,13 +17,14 @@ export function createGame(players){
         nitro:70,boostLeft:0,miniBoost:0,nitroHeld:false,drifting:false,driftCharge:0,
         driftAward:0,offroad:false,slip:0,hitAt:-10,hitSerial:0,recoverAt:-10,
         lapStartedAt:0,lastLap:null,bestLap:null};
-    })};
+    })});
 }
-export function standings(g){return [...g.players].sort((a,b)=>{
-  if(a.finishTime!==null||b.finishTime!==null)return (a.finishTime??Infinity)-(b.finishTime??Infinity);
+export function compareRacers(a,b){
+  if(a.finishTime!==null||b.finishTime!==null)return compareNumber(a.finishTime??Infinity,b.finishTime??Infinity);
   if(a.alive!==b.alive)return a.alive?-1:1;
-  return b.progress-a.progress;
-});}
+  return compareNumber(b.checkpoint,a.checkpoint)||compareNumber(b.progress,a.progress);
+}
+export function standings(g){return [...g.players].sort(compareRacers);}
 export function finishRemaining(g){return g.firstFinishAt===null?null:Math.max(0,g.firstFinishAt+g.finishGrace-g.time);}
 export function start(g){if(g.phase==='ready')g.phase='countdown';}
 // Party rooms call this after the intro hold; solo calls start() from its button.
@@ -159,8 +161,9 @@ function progress(g,p,from,dt,before){
   p.lap=Math.min(g.laps,1+Math.floor(p.checkpoint/g.gates));
 }
 function finish(g,reason){
-  g.phase='ended';g.endReason=reason;const ranked=standings(g);g.winners=[ranked[0].id];
-  ranked.forEach((p,i)=>{p.place=i+1;p.roundPoints=(POINTS[g.players.length]||POINTS[8])[i]??0;p.score=(p.score||0)+p.roundPoints;p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;});
+  g.phase='ended';g.endReason=reason;const ranked=settlePlacements(g,compareRacers);
+  g.winners=ranked.filter(r=>r.place===1&&(r.player.alive||r.player.finishTime!==null)).map(r=>r.player.id);
+  for(const p of g.players){p.vx=p.vy=p.speed=0;p.drifting=false;p.boostLeft=p.miniBoost=0;}
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ready'||g.phase==='ended')return;

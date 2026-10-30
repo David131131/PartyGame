@@ -1,3 +1,4 @@
+import {resetResults} from './scoring.js';
 // Laser Hop — freely move and jump over full-height right-to-left beams.
 import {COLORS,awardPoints,createPlayer as basePlayer} from './engine.js';
 export {COLORS};
@@ -22,7 +23,7 @@ export function createGame(players){
     players:players.map((p,i)=>({...p,x:RULES.spawnX,y:yFor(i),alive:true,dx:0,dy:0,face:1,
       jump:0,jumpAt:null,jumpHeld:false,fallAt:null,eliminatedAt:null,hitWave:null,
       cleared:0,botWave:0}))};
-  return g;
+  return resetResults(g);
 }
 export function jumpHeight(p,at){
   if(p.jumpAt===null)return 0;

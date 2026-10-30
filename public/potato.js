@@ -1,3 +1,4 @@
+import {resetResults} from './scoring.js';
 // Hot Potato — chase & pass the bomb on a two-level arena with obstacles.
 // Same engine interface as SkyWalker.
 import {COLORS,awardPoints} from './engine.js';
@@ -85,7 +86,7 @@ export function createGame(players){
   const mx=cx+.5,my=cy+.5,left=mx-6,right=mx+6,top=my-4,bottom=my+4;
   const starts=[[left,top],[right,bottom],[right,top],[left,bottom],[mx,top],[mx,bottom],[left,my],[right,my]];
   g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,dx:0,dy:0,jump:0,passLock:0,lastSafe:{x:starts[i%8][0],y:starts[i%8][1]},eliminatedAt:null,dashCharges:RULES.dashMax,dashLeft:0,dashX:1,dashY:0,dashHeld:false,moveX:1,moveY:0,terrain:'normal',boostUntil:0,tunnelHeld:false,teleportedAt:null,tunnelFrom:null});});
-  return g;
+  return resetResults(g);
 }
 export function wallAt(g,x,y){
   const tx=Math.floor(x),ty=Math.floor(y);

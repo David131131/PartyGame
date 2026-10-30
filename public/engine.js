@@ -1,9 +1,12 @@
+import {resetResults,awardSurvival} from './scoring.js';
+export {POINTS} from './scoring.js';
+export const awardPoints=awardSurvival;
 export const RULES = Object.freeze({baseCols:17,baseRows:13,collapse:1,speed:3.4,jumpDuration:0.48,fallTime:0.55,duration:120,countdown:3});
 export const COLORS=['#a9ec67','#ac9bff','#ffbe70','#ff89b4','#6fd7ef','#ffe58a','#f28b78','#bcd5ff'];
 /* Curated accessory ids (halo, bow, backwards cap, flower crown and headphones
    were cut for looking off). 17 = the NYU baseball cap. 0 = no accessory. */
 export const HATS=[1,2,3,4,5,6,7,8,9,13,14,17];
-export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:0,score:0,eliminatedAt:null};}
+export function createPlayer(id,name,bot=false,color=null,hat=0){return {id,name,bot,color,hat,alive:true,x:0,y:0,dx:0,dy:0,face:1,jump:0,cooldown:0,fallAt:null,score:0,eliminatedAt:null};}
 /* Map scales with the party: 3 players or fewer keep the base 17×13 arena;
    every player beyond the third adds one outer ring (4 → 19×15, 8 → 27×23). */
 export function createGame(players){
@@ -12,20 +15,20 @@ export function createGame(players){
   const g={...RULES,cols,rows,phase:'countdown',time:-RULES.countdown,tiles:Array(cols*rows).fill(null),players:players.map(p=>({...p})),winners:[],round:1};
   const c0=3.5,c1x=cols-3.5,c1y=rows-3.5,mx=(cols-1)/2+.5,my=(rows-1)/2+.5;
   const starts=[[c0,c0],[c1x,c1y],[c1x,c0],[c0,c1y],[mx,c0],[mx,c1y],[c0,my],[c1x,my]];
-  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,jump:0,cooldown:0,dx:0,dy:0,fallAt:0,eliminatedAt:null,target:null});});
-  return g;
+  g.players.forEach((p,i)=>{[p.x,p.y]=starts[i%8];Object.assign(p,{alive:true,jump:0,cooldown:0,dx:0,dy:0,fallAt:null,eliminatedAt:null,target:null});});
+  return resetResults(g);
 }
 export function tileIndex(g,x,y){const c=Math.floor(x),r=Math.floor(y);return c<0||r<0||c>=g.cols||r>=g.rows?-1:r*g.cols+c;}
 export function exists(g,x,y,at=g.time){const i=tileIndex(g,x,y);return i>=0&&(g.tiles[i]===null||g.tiles[i]>at);}
 /* Forgiving hitbox: while the slime's center is only slightly past the edge of
    a hole, a solid neighbor tile still supports it. Committed steps past the
    support radius (and walking off the map) fall. */
-function supported(g,p){
+function supported(g,p,at=g.time){
   if(tileIndex(g,p.x,p.y)<0)return false;                 // off the map: never supported
   const x=Math.floor(p.x),y=Math.floor(p.y);
   for(const [nx,ny] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){
     const i=tileIndex(g,nx,ny);
-    if(i<0||!(g.tiles[i]===null||g.tiles[i]>g.time))continue;
+    if(i<0||!(g.tiles[i]===null||g.tiles[i]>at))continue;
     if(Math.max(Math.abs(p.x-(nx+.5)),Math.abs(p.y-(ny+.5)))<=.68)return true;
   }
   return false;
@@ -61,13 +64,22 @@ function botInput(g,p){
   const dx=p.target[0]-p.x,dy=p.target[1]-p.y,d=Math.hypot(dx,dy);
   return {x:d?dx/d:0,y:d?dy/d:0,jump:false};
 }
+// Locate the support loss within this movement frame, rather than grouping
+// distinct edge crossings at the same frame-end timestamp.
+function lostSupportAt(g,p,x0,y0,x1,y1,from,to){
+  const safe=at=>{const k=to>from?(at-from)/(to-from):1,q={...p,x:x0+(x1-x0)*k,y:y0+(y1-y0)*k};return exists(g,q.x,q.y,at)||supported(g,q,at);};
+  if(!safe(from))return from;
+  let a=from,b=to;for(let i=0;i<20;i++){const mid=(a+b)/2;if(safe(mid))a=mid;else b=mid;}
+  return b;
+}
 export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
   if(!p.alive)return;
   // Falling: no control; death is declared when the fall ends.
-  if(p.fallAt){if(!predict&&g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=g.time;}return;}
+  if(p.fallAt!==null){if(!predict&&g.time+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt;}return;}
+  const from=Math.max(0,g.time-dt),oldX=p.x,oldY=p.y,oldJump=p.jump;
   let dx=Number.isFinite(input.x)?Math.max(-1,Math.min(1,input.x)):0,dy=Number.isFinite(input.y)?Math.max(-1,Math.min(1,input.y)):0;
   const length=Math.hypot(dx,dy);if(length>1){dx/=length;dy/=length;}
-  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=lostSupportAt(g,p,oldX,oldY,p.x,p.y,from,g.time);p.dx=p.dy=0;return;}
   if(p.jump<=0){const s=steppedTile(g,p);if(!predict&&s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;}
   // No cooldown: any grounded press jumps again right away.
   if(input.jump&&p.jump<=0){p.jump=g.jumpDuration;}
@@ -76,16 +88,19 @@ export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
   // Axis-split grounded movement: resolve X then Y so diagonal steps can't
   // clip a hole corner; supported() forgives steps that barely cross an edge.
   p.x+=dx*speed*dt;
-  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+  if(p.jump<=0&&!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=lostSupportAt(g,p,oldX,oldY,p.x,p.y,from,g.time);p.dx=p.dy=0;return;}
   p.y+=dy*speed*dt;p.jump=Math.max(0,p.jump-dt);
   if(p.jump<=0){
-    if(!exists(g,p.x,p.y)&&!supported(g,p)){p.fallAt=g.time;p.dx=p.dy=0;return;}
+    if(!exists(g,p.x,p.y)&&!supported(g,p)){
+      p.fallAt=oldJump>0?lostSupportAt(g,p,p.x,p.y,p.x,p.y,from+Math.min(oldJump,dt),g.time):lostSupportAt(g,p,oldX,oldY,p.x,p.y,from,g.time);
+      p.dx=p.dy=0;return;
+    }
     const s=steppedTile(g,p);if(!predict&&s>=0&&g.tiles[s]===null)g.tiles[s]=g.time+g.collapse;
   }
 }
 export function step(g,dt,inputs={}){
-  if(g.phase==='ended')return;
-  dt=Math.min(Math.max(dt,0),.05);g.time+=dt;
+  if(g.phase==='ended'||!Number.isFinite(dt)||dt<=0)return;
+  dt=Math.min(dt,.05,Math.max(0,g.duration-g.time));g.time+=dt;
   if(g.time<0)return;
   g.phase='playing';
   // Outer rings warn for three seconds, beginning at 45s. Never overwrite earlier cracks.
@@ -94,23 +109,9 @@ export function step(g,dt,inputs={}){
   }}
   for(const p of g.players)stepPlayer(g,p,dt,p.bot?botInput(g,p):(inputs[p.id]||{}));
   const alive=g.players.filter(p=>p.alive);
-  if(alive.length<=1||g.time>=g.duration){g.phase='ended';g.winners=alive.map(p=>p.id);awardPoints(g);}
-}
-/* Party scoring by placement: 1st always 10; 2nd never exceeds 8.
-   Tie groups (simultaneous falls, shared survival) take the best position
-   in their group; if nobody survived, nobody takes first-place points. */
-export const POINTS={2:[10,5],3:[10,7,4],4:[10,8,6,4],5:[10,8,6,4,2],6:[10,8,6,5,3,2],7:[10,8,6,5,3,2,1],8:[10,8,6,5,4,3,2,1]};
-export function awardPoints(g){
-  const pts=POINTS[g.players.length]||POINTS[8];
-  const noWinner=g.winners.length===0;
-  const order=[...g.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||((b.eliminatedAt??Infinity)-(a.eliminatedAt??Infinity)));
-  let pos=0;
-  while(pos<order.length){
-    const p=order[pos];let end=pos+1;
-    while(end<order.length&&order[end].alive===p.alive&&order[end].eliminatedAt===p.eliminatedAt)end++;
-    const idx=noWinner?1:pos;
-    const value=pts[Math.min(idx,pts.length-1)];
-    for(let i=pos;i<end;i++)order[i].score=(order[i].score||0)+value;
-    pos=end;
+  const falling=alive.some(p=>p.fallAt!==null);
+  if(!falling&&alive.length<=1||g.time>=g.duration){
+    for(const p of alive)if(p.fallAt!==null){p.alive=false;p.eliminatedAt=p.fallAt;}
+    g.phase='ended';awardPoints(g);
   }
 }

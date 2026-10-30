@@ -83,7 +83,7 @@ test('laser online: shared results, READY, stale-round protection, reconnect bas
     await reconnected.until(s=>s.introduction.watchLeft===0);for(const c of clients)await post('intro-ready',{token:c.token,roundId:next.roundId});
     await reconnected.until(s=>s.game?.phase==='playing');assert.ok(reconnected.state.game.players.every(p=>p.ackSeq===0&&p.x===next.game.spawnX));
     const final=await reconnected.until(s=>s.game?.phase==='ended',10000);assert.equal(final.partyDone,true);assert.deepEqual(final.game.winners,[]);
-    assert.equal(final.players.find(p=>p.id===clients[0].id).score,15);assert.equal(final.players.find(p=>p.id===clients[1].id).score,10);
+    assert.equal(final.players.find(p=>p.id===clients[0].id).score,17.5);assert.equal(final.players.find(p=>p.id===clients[1].id).score,12.5);
   }finally{for(const l of links)l.close();for(const c of clients)await post('leave',{token:c.token});}
 });
 test('realtime: upgrade authenticates the room and origin; unexpected/oversized binary payloads are rejected',{skip:!base,timeout:8000},async()=>{

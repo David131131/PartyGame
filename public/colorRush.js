@@ -1,3 +1,4 @@
+import {resetResults} from './scoring.js';
 // Color Rush: three seconds to claim a matching tile. Solo demo engine.
 import {COLORS,awardPoints} from './engine.js';
 export {COLORS};
@@ -88,7 +89,7 @@ export function createGame(players){
   const cx=Math.floor(g.cols/2),cy=Math.floor(g.rows/2);
   const starts=[[2,2],[g.cols-3,g.rows-3],[g.cols-3,2],[2,g.rows-3],[cx,2],[cx,g.rows-3],[2,cy],[g.cols-3,cy]];
   g.players.forEach((p,i)=>{const [x,y]=starts[i%starts.length];Object.assign(p,{x:x+.5,y:y+.5,alive:true,dx:0,dy:0,face:1,jump:0,fallAt:null,eliminatedAt:null});});
-  shuffleFloor(g);return g;
+  shuffleFloor(g);return resetResults(g);
 }
 export function solidAt(g,x,y){
   const i=tileIndex(g,x,y);
@@ -147,7 +148,7 @@ function botInput(g,p){
 export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
   if(!p.alive)return;
   if(p.fallAt!==null){
-    if(!predict&&g.time+dt+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt+g.fallTime;}
+    if(!predict&&g.time+dt+1e-9>=p.fallAt+g.fallTime){p.alive=false;p.eliminatedAt=p.fallAt;}
     return;
   }
   if(g.stage==='recover'){p.dx=p.dy=0;return;}

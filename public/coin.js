@@ -1,5 +1,6 @@
+import {resetResults,settlePlacements,compareNumber} from './scoring.js';
 // Coin Dash — a shared exchange, dense central loot, and coin showers over gardens.
-import {COLORS,POINTS} from './engine.js';
+import {COLORS} from './engine.js';
 import {buildMap,walkableAt,moveBody,pathTo,lineClear,coinSites,movementSpeed} from './coinMap.js';
 import {spawnDrops,openDrops} from './coinEvents.js';
 export {COLORS};
@@ -33,7 +34,7 @@ export function createGame(players){
       navPath:[],navTarget:null,navRepathAt:0});
     g.spawns.push({id:p.id,x,y,color:p.color??i%COLORS.length});
   });
-  for(let i=0;i<g.initialCoins;i++)mint(g,0,false);return g;
+  for(let i=0;i<g.initialCoins;i++)mint(g,0,false);return resetResults(g);
 }
 const cellOf=(g,c)=>Math.floor(c.y)*g.cols+Math.floor(c.x);
 function mint(g,bornAt,airborne,recycledId=null){
@@ -118,12 +119,11 @@ function spill(g,victim,count){
     g.coins.push({id:g.nextCoinId++,x,y,bornAt:g.time,pickupAt:g.time+g.dropPickupDelay,kind:'spill',fromX:victim.x,fromY:victim.y});
   }
 }
+export const compareCouriers=(a,b)=>Number(b.alive)-Number(a.alive)||compareNumber(b.banked,a.banked);
+export function standings(g){return [...g.players].sort(compareCouriers);}
 function finish(g,reason){
-  g.endReason=reason;
-  g.phase='ended';const order=[...g.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||b.banked-a.banked),points=POINTS[g.players.length]||POINTS[8];
-  g.winners=order.filter(p=>p.alive&&p.banked===order[0]?.banked).map(p=>p.id);let rank=0;
-  while(rank<order.length){let end=rank+1;while(end<order.length&&order[end].alive===order[rank].alive&&order[end].banked===order[rank].banked)end++;
-    for(let i=rank;i<end;i++)order[i].score=(order[i].score||0)+(points[rank]??points.at(-1));rank=end;}
+  g.endReason=reason;g.phase='ended';const list=settlePlacements(g,compareCouriers);
+  g.winners=list.filter(r=>r.place===1&&r.player.alive).map(r=>r.player.id);
 }
 export function stepPlayer(g,p,dt,input={}){
   const before=g.time-dt;

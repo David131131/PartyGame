@@ -1,3 +1,4 @@
+import {resetResults,compareSurvival} from './scoring.js';
 // Slime Sumo — fixed-step intent, physical bodies and momentum transfer.
 import {COLORS,createPlayer as basePlayer,awardPoints} from './engine.js';
 export {COLORS};
@@ -18,7 +19,7 @@ export function createGame(players,{seed=7319}={}){
         launchPower:0,hitAt:-10,hitSerial:0,hitStrength:0,lastHitBy:null,lastHitAt:-10,
         knockouts:0,botChargeTarget:.45+(i%4)*.2};
     })};
-  g.wind=windAt(g,g.time);return g;
+  g.wind=windAt(g,g.time);return resetResults(g);
 }
 export function start(g){if(g.phase==='ready')g.phase='countdown';}
 export const needsStart=g=>g.phase==='ready';
@@ -141,7 +142,7 @@ export function resolveCollisions(g){
     }
   }
 }
-export function standings(g){return [...g.players].sort((a,b)=>Number(b.alive)-Number(a.alive)||(b.eliminatedAt??Infinity)-(a.eliminatedAt??Infinity)||b.knockouts-a.knockouts);}
+export function standings(g){return [...g.players].sort((a,b)=>compareSurvival(a,b));}
 function finish(g,reason){
   g.phase='ended';g.endReason=reason;g.winners=g.players.filter(p=>p.alive).map(p=>p.id);awardPoints(g);
   for(const p of g.players){p.vx=p.vy=p.dx=p.dy=0;p.charging=false;p.charge=0;p.dashLeft=0;}
@@ -159,7 +160,7 @@ function advance(g,dt,inputs){
   // Batch simultaneous exits before deciding the final survivor. A genuine
   // double fall is a draw, never a winner chosen by roster iteration order.
   for(const p of falling){
-    p.alive=false;p.eliminatedAt=p.fallAt=g.time;p.fallX=p.x;p.fallY=p.y;p.fallVX=p.vx;p.fallVY=p.vy;
+    p.alive=false;p.eliminatedAt=p.fallAt=g.time-Math.max(0,p.edgeTime-g.edgeGrace);p.fallX=p.x;p.fallY=p.y;p.fallVX=p.vx;p.fallVY=p.vy;
     p.charging=false;p.charge=0;p.dashLeft=0;p.vx=p.vy=p.dx=p.dy=0;event(g,'fall',p);
     if(g.time-p.lastHitAt<4){const by=g.players.find(q=>q.id===p.lastHitBy&&q.id!==p.id);if(by)by.knockouts++;}
   }

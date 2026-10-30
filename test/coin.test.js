@@ -12,7 +12,7 @@ const cell=(g,c)=>Math.floor(c.y)*g.cols+Math.floor(c.x);
 const uniqueGround=g=>assert.equal(new Set(grounded(g).map(c=>cell(g,c))).size,grounded(g).length);
 
 test('coin: large gardens scale for 2–8 players, with a common spawn depot, one bank and serializable costumes',()=>{
-  assert.deepEqual(Object.keys(coin).sort(),['COLORS','RULES','createGame','createPlayer','step','stepPlayer']);
+  assert.deepEqual(Object.keys(coin).sort(),['COLORS','RULES','compareCouriers','createGame','createPlayer','standings','step','stepPlayer']);
   for(let n=2;n<=8;n++){
     const players=Array.from({length:n},(_,i)=>({...createPlayer('p'+i,'P'+i,false,i,17),score:12,skin:i===0?'rainbow':null}));
     const g=createGame(players),rings=Math.max(0,Math.ceil((n-4)/2));
@@ -128,12 +128,12 @@ test('coin: everyone shares the spawn bank and must hold a full 1.5s to deposit'
 });
 test('coin: banked ranks still use shared placement points and end once at 300s',()=>{
   const g=fixture(4),banks=[8,5,5,1];g.players.forEach((p,i)=>{p.banked=banks[i];p.score=3;});
-  g.time=299.99;step(g,.05);assert.equal(g.time,300);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,['p0']);assert.deepEqual(g.players.map(p=>p.score),[13,11,11,7]);
+  g.time=299.99;step(g,.05);assert.equal(g.time,300);assert.equal(g.phase,'ended');assert.deepEqual(g.winners,['p0']);assert.deepEqual(g.players.map(p=>p.score),[13,10,10,7]);
   const ended=JSON.stringify(g);step(g,.05,{p0:{dash:true}});assert.equal(JSON.stringify(g),ended);
 });
 test('coin: same banked totals share first, carried coins never break ties, and last-tick deposits count',()=>{
   const g=fixture(4),banks=[6,6,2,1];g.players.forEach((p,i)=>p.banked=banks[i]);g.players[0].carried=4;g.players[1].dropCount=9;g.time=299.99;step(g,.01);
-  assert.deepEqual(g.winners,['p0','p1']);assert.deepEqual(g.players.map(p=>p.score),[10,10,6,4]);
+  assert.deepEqual(g.winners,['p0','p1']);assert.deepEqual(g.players.map(p=>p.score),[9,9,6,4]);
   const last=fixture();last.players[0].carried=1;last.players[0].x=last.bank.x;last.players[0].y=last.bank.y;last.players[0].bankProgress=1.49;last.time=299.99;step(last,.05);assert.deepEqual(last.winners,['p0']);
 });
 test('coin: bots navigate obstacle gardens, bank at the shared exchange and conserve currency for full rounds',()=>{

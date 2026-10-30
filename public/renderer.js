@@ -242,18 +242,18 @@ export class Renderer{
       this.positions.set(p.id,pos);
       const px=ox+pos.x*size,base=oy+pos.y*size;let py=base;
       // Falling (either mid-fall or already eliminated) shares the same drop animation.
-      const fallStart=p.fallAt||(p.eliminatedAt??g.time);
-      if(!p.alive||p.fallAt){
+      const falling=p.fallAt!=null,fallStart=p.fallAt??p.eliminatedAt??g.time;
+      if(!p.alive||falling){
         const age=effectTime-fallStart;
         fallTrail(c,px,base,age,color,zoom);
         if(age>.6)return;
         py+=age*age*240*zoom;c.globalAlpha=Math.max(0,1-age/.6);
       }
-      const jumpHeight=p.jump>0&&!p.fallAt?Math.sin(p.jump/g.jumpDuration*Math.PI)*32*zoom:0;
-      if(p.alive&&!p.fallAt){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
+      const jumpHeight=p.jump>0&&!falling?Math.sin(p.jump/g.jumpDuration*Math.PI)*32*zoom:0;
+      if(p.alive&&!falling){c.fillStyle='#18283e66';c.fillRect(Math.round(px-14*zoom),Math.round(base+5*zoom),28*zoom,7*zoom);}
       py-=jumpHeight;
-      const walk=p.jump>0||p.fallAt?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
-      sprite(c,px,py,p.alive&&!p.fallAt?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null,p.skin,clock);
+      const walk=p.jump>0||falling?-1:preview?0:Math.abs(p.dx)+Math.abs(p.dy)>.1?Math.floor(clock*12)%2:0;
+      sprite(c,px,py,p.alive&&!falling?color:'#9aa3ad',2*zoom, p.face,walk,false,p.hat?hatImage(p.hat):null,p.skin,clock);
       c.globalAlpha=p.alive?1:c.globalAlpha;c.font=partyFont(10*zoom);c.textAlign='center';
       const text=p.id===me?'YOU':p.bot?p.name:p.name.slice(0,12);const width=c.measureText(text).width+12*zoom;
       drawPartyPanel(c,px-width/2-3*zoom,py-50*zoom,width+6*zoom,19*zoom,'panel',5*zoom);c.fillStyle=p.id===me?'#547b35':'#654073';c.fillText(text,Math.round(px),Math.round(py-37*zoom));

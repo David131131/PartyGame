@@ -1,4 +1,5 @@
-import {COLORS,POINTS,createPlayer as basePlayer} from './engine.js';
+import {resetResults,settlePlacements,compareNumber} from './scoring.js';
+import {COLORS,createPlayer as basePlayer} from './engine.js';
 import {CHECKPOINTS,DECKS,HAZARDS,ASSIST_SWITCHES,WAYPOINTS,deckAt,floorAt,contains,hazardAt,waypointAt} from './scrambleCourse.js';
 export {COLORS,CHECKPOINTS};
 export const RULES=Object.freeze({duration:180,countdown:3,finishGrace:20,speed:4.9,radius:.36,
@@ -25,7 +26,7 @@ export function createGame(roster){
   for(const p of g.players)spawn(g,p);
   // Ready/countdown never consumes a participant's initial protection.
   for(const p of g.players)p.protectedUntil=g.spawnProtection;
-  return g;
+  return resetResults(g);
 }
 export function start(g){if(g.phase==='ready')g.phase='countdown';}
 export const needsStart=g=>g.phase==='ready';
@@ -35,11 +36,12 @@ export function disconnect(g,id){
   if(p.finishTime===null){p.status='left';p.progress=p.checkpoint;}
 }
 export function finishRemaining(g){return g.firstFinishAt===null?null:Math.max(0,Math.min(g.duration,g.firstFinishAt+g.finishGrace)-g.time);}
-export function standings(g){return [...g.players].sort((a,b)=>{
-  if(a.finishTime!==null||b.finishTime!==null)return (a.finishTime??Infinity)-(b.finishTime??Infinity);
-  if(a.connected===false||b.connected===false)return Number(b.connected!==false)-Number(a.connected!==false)||a.id.localeCompare(b.id);
-  return b.checkpoint-a.checkpoint||b.progress-a.progress||a.deaths-b.deaths||a.id.localeCompare(b.id);
-});}
+export function compareRunners(a,b){
+  if(a.finishTime!==null||b.finishTime!==null)return compareNumber(a.finishTime??Infinity,b.finishTime??Infinity);
+  if(a.connected===false||b.connected===false)return Number(b.connected!==false)-Number(a.connected!==false);
+  return compareNumber(b.checkpoint,a.checkpoint)||compareNumber(b.progress,a.progress);
+}
+export function standings(g){return [...g.players].sort(compareRunners);}
 export function spectatorView(g,me,current=null,direction=0){
   const self=g.players.find(p=>p.id===me)||g.players[0],active=g.phase==='playing'&&self.finishTime!==null;
   if(!active)return {active:false,target:self,candidates:[]};
@@ -153,6 +155,7 @@ function drive(g,p,dt,input,previousTime,predict=false){
   if(p.jumpBufferedUntil+EPS>=g.time&&(p.grounded||g.time-p.lastGrounded<=g.coyote+EPS)&&p.vz<=0){
     p.vz=g.jumpSpeed;p.grounded=false;p.jumpBufferedUntil=-10;p.jumpSerial++;if(!predict)emit(g,p,'jump');
   }
+  const beforeMove={x:p.x,y:p.y};
   const move=direction(input),control=g.time-p.hitAt<.18?.45:1;
   const belt=p.grounded&&floor?.kind==='belt'?floor:null;
   p.vx=move.x*g.speed*control+p.knockX+(belt?.beltX||0);p.vy=move.y*g.speed*control+p.knockY+(belt?.beltY||0);
@@ -173,13 +176,14 @@ function drive(g,p,dt,input,previousTime,predict=false){
     floor=floorAt(p.x,p.y,g.time);if(floor)p.groundId=floor.id;else p.grounded=false;
   }
   if(predict)return; // Flags, bells, impacts, respawns and scoring remain server decisions.
-  hazards(g,p);
+  hazards(g,p);if(p.status!=='running')return;
   const next=CHECKPOINTS[p.checkpoint+1],base=next&&DECKS.find(d=>d.id===next.deck);
   if(next&&p.x>=next.x&&contains(base,p.x,p.y)){
     p.checkpoint++;emit(g,p,'checkpoint');
     if(p.bot)p.botWaitUntil=g.time+1.8+(g.players.indexOf(p)%3)*.4;
     if(p.checkpoint===4){
-      p.finishTime=g.time;p.status='finished';p.vx=p.vy=p.knockX=p.knockY=0;p.z=p.vz=0;p.grounded=true;
+      const fraction=p.x>beforeMove.x?clamp((next.x-beforeMove.x)/(p.x-beforeMove.x),0,1):1;
+      p.finishTime=previousTime+dt*fraction;p.status='finished';p.vx=p.vy=p.knockX=p.knockY=0;p.z=p.vz=0;p.grounded=true;
       if(g.firstFinishAt===null||p.finishTime<g.firstFinishAt)g.firstFinishAt=p.finishTime;emit(g,p,'finish');
     }
   }
@@ -193,8 +197,9 @@ export function stepPlayer(g,p,dt,input={},options={}){
   while(left>EPS){const slice=Math.min(left,1/120);time+=slice;left-=slice;drive({...g,time},p,slice,input,time-slice,options.predict===true);}
 }
 function finish(g,reason){
-  g.phase='ended';g.endReason=reason;const ranked=standings(g);g.winners=[ranked[0].id];
-  ranked.forEach((p,i)=>{p.place=i+1;p.roundPoints=(POINTS[g.players.length]||POINTS[8])[i]??0;p.score=(p.score||0)+p.roundPoints;p.vx=p.vy=0;});
+  g.phase='ended';g.endReason=reason;const ranked=settlePlacements(g,compareRunners);
+  g.winners=ranked.filter(r=>r.place===1&&(r.player.connected!==false||r.player.finishTime!==null)).map(r=>r.player.id);
+  for(const p of g.players)p.vx=p.vy=0;
 }
 export function step(g,dt,inputs={}){
   if(g.phase==='ready'||g.phase==='ended'||!Number.isFinite(dt)||dt<=0)return;

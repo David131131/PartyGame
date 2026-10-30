@@ -1,3 +1,4 @@
+import {placeLabel,formatPoints} from './scoring.js';
 import {createGame,createPlayer,start,step,standings,finishRemaining,RULES,TRACK} from './rally.js';
 import {spectatorView} from './rallySpectator.js';
 import {RallyDrivingSound} from './rallyAudio.js';
@@ -88,13 +89,13 @@ function input(){
   return {steer:Number(right)-Number(left),brake:keys.has('KeyS')||keys.has('ArrowDown')||held.has('brake'),drift:keys.has('ShiftLeft')||keys.has('ShiftRight')||held.has('drift'),nitro:keys.has('Space')||held.has('nitro'),recover:keys.has('KeyR')};
 }
 function results(){
-  stopMusic(true);clear();const list=standings(game),self=list.find(p=>p.id==='me'),place=list.indexOf(self)+1;
-  $('race-overlay').hidden=false;$('card-eyebrow').textContent='JELLY GARDENS · CHECKERED FLAG';$('card-title').textContent=place===1?'What a finish!':'Race complete!';
-  $('card-description').textContent='You placed '+place+' / '+game.players.length+(self.finishTime!==null?' · '+format(self.finishTime):game.endReason==='time'?' · Time limit reached':' · Finish window closed');
+  stopMusic(true);clear();const list=standings(game),self=list.find(p=>p.id==='me'),place=self.place;
+  $('race-overlay').hidden=false;$('card-eyebrow').textContent='JELLY GARDENS · CHECKERED FLAG';$('card-title').textContent=self.tied&&place===1?'Shared first place!':place===1?'What a finish!':'Race complete!';
+  $('card-description').textContent='You placed '+placeLabel(place,self.tied)+' / '+game.players.length+(self.finishTime!==null?' · '+format(self.finishTime):game.endReason==='time'?' · Time limit reached':' · Finish window closed');
   gameIntro.hide();$('results').hidden=false;$('restart').hidden=true;$('race-action').textContent='RACE AGAIN ↗';
   $('card-note').textContent=game.endReason==='finish'?'Final order at the end of the 10-second finish window.':self.bestLap!==null?'Your best lap: '+format(self.bestLap):'Try linking drifts for more nitro on the straight.';
   $('results').replaceChildren(...list.map((p,i)=>{
-    const li=document.createElement('li');if(p.id==='me')li.className='is-you';const rank=document.createElement('b'),name=document.createElement('span'),time=document.createElement('small');rank.textContent=String(i+1);name.textContent=p.id==='me'?p.name+' · YOU':p.name;time.textContent=p.finishTime===null?'LAP '+p.lap+' · '+Math.floor(Math.max(0,p.progress)/game.laps/TRACK.length*100)+'%':format(p.finishTime);li.append(rank,name,time);return li;
+    const li=document.createElement('li');if(p.id==='me')li.className='is-you';const rank=document.createElement('b'),name=document.createElement('span'),time=document.createElement('small');rank.textContent=placeLabel(p.place,p.tied);name.textContent=p.id==='me'?p.name+' · YOU':p.name;time.textContent='+'+formatPoints(p.roundPoints)+' pts · '+(p.finishTime===null?'LAP '+p.lap+' · '+Math.floor(Math.max(0,p.progress)/game.laps/TRACK.length*100)+'%':format(p.finishTime));li.append(rank,name,time);return li;
   }));tone(660,1100,.35,.05);$('race-action').focus();
 }
 function update(){

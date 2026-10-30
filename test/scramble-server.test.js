@@ -54,7 +54,7 @@ test('Scramble live: eight real clients move/jump/retry, ring shared bells, fini
     assert.equal(end.game.endReason,'finish');assert.ok(firstFinish!==null);assert.equal(end.partyDone,false);assert.ok(helped,'bells synchronize between real clients');
     assert.ok(Math.abs(end.game.time-end.game.firstFinishAt-20)<.02,'first finish leaves exactly 20 seconds');
     for(const peer of peers){assert.deepEqual(peer.game.winners,end.game.winners);assert.equal(peer.game.players.filter(p=>p.finishTime!==null).length,end.game.players.filter(p=>p.finishTime!==null).length);}
-    for(const p of end.game.players){assert.equal(p.score,POINTS[8][p.place-1]);assert.equal(end.players.find(q=>q.id===p.id).score,p.score);}
+    for(const p of end.game.players){const count=end.game.players.filter(q=>q.place===p.place).length,expected=POINTS[8].slice(p.place-1,p.place-1+count).reduce((n,v)=>n+v,0)/count;assert.equal(p.roundPoints,expected);assert.equal(p.score,expected);assert.equal(end.players.find(q=>q.id===p.id).score,p.score);}
     assert.ok(links[0].maxBytes<14000,'no platform meshes are streamed in snapshots');
     links[7].close();links[7]=connect(clients[7]);await links[7].until(s=>s?.game?.phase==='ended');assert.equal(links[7].firstPacket.full,true);
     for(const c of clients)await post('ready',{token:c.token});const next=await links[0].until(s=>s?.roundId>playing.roundId&&s.game?.phase==='countdown');
