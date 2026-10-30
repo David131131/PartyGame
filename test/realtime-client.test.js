@@ -32,3 +32,23 @@ test('realtime client: reconnects with a full baseline, falls back to SSE, bound
     assert.equal(expired,true);assert.equal(c.closed,true,'an expired room stops reconnecting and can return to the lobby');
   }finally{c?.close();Object.assign(globalThis,saved);}
 });
+test('realtime client: a silent hosted socket recovers even when its close event never arrives',async()=>{
+  const saved={WebSocket:globalThis.WebSocket,EventSource:globalThis.EventSource,location:globalThis.location,fetch:globalThis.fetch};
+  const sockets=[],sources=[],states=[],statuses=[];let c;
+  class Socket{constructor(){this.readyState=0;this.bufferedAmount=0;sockets.push(this);}send(){}close(){this.readyState=2;}}
+  class Events{constructor(){sources.push(this);}close(){this.closed=true;}}
+  try{
+    globalThis.WebSocket=Socket;globalThis.EventSource=Events;globalThis.location={href:'https://party.test/',protocol:'https:'};globalThis.fetch=async()=>({status:200});
+    c=new RealtimeConnection('opaque',{onSnapshot:s=>states.push(s),onStatus:s=>statuses.push(s)});
+    const old=sockets[0];old.readyState=1;old.onopen();const staleMessage=old.onmessage;
+    c.lastPacketAt=performance.now()-11000;await c.heartbeat();
+    assert.equal(c.socket,null);assert.equal(old.readyState,2);assert.equal(statuses.at(-1),'reconnecting');assert.equal(sources.length,1);
+    sources[0].onmessage({data:'broken packet'});assert.equal(states.length,0);
+    sources[0].onmessage({data:JSON.stringify({roundId:1,revision:1})});assert.equal(states.length,1,'fallback delivers without waiting for the old socket to close');
+    c.open();const next=sockets[1];next.readyState=1;next.onopen();assert.equal(sources[0].closed,true);
+    staleMessage({data:JSON.stringify({type:'snapshot',full:true,roundId:1,revision:99,game:null})});assert.equal(states.length,1,'late packets from the abandoned socket are ignored');
+    next.onmessage({data:JSON.stringify({type:'pong',sent:performance.now()-20})});assert.ok(c.rtt>=19);await c.heartbeat();assert.equal(c.socket,next,'a healthy connection stays open');
+    next.send=()=>{throw Error('transport closed');};assert.equal(c.sendInput({frames:[]}),false);assert.equal(c.socket,null);assert.equal(sources.length,2);
+    c.close();sources[1].onerror();assert.equal(statuses.at(-1),'reconnecting');
+  }finally{c?.close();Object.assign(globalThis,saved);}
+});
