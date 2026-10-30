@@ -3,11 +3,21 @@
 玩家打开 Sites：
 https://partygame-slime-arcade.amplepika131.chatgpt.site
 
+入口顺序：`/` 与 `/home` 显示开场动画和主菜单，START 前往 `/party` 设置史莱姆。
+`public/index.html` 保持与 `public/home.html` 同步，以保证静态托管根网址也显示主菜单；玩家设置页在 `public/party.html`。
+
 Sites 托管界面、素材和单人 Demo，通过同源网关把 `/api/*`、`/realtime` 和
-`/events` 转发至 Render Node.js 服务。七款游戏继续使用原有服务器判定、
-60 Hz 模拟、30 Hz 状态同步与客户端预测。Slime Sumo 仍是 solo demo。
+`/events` 转发至 Render Node.js 服务。八款游戏使用服务器判定、
+60 Hz 模拟、30 Hz 状态同步与客户端预测。Slime Sumo 已加入房间联机，独立 `/sumo` 保留单人练习。
 
 ## Render 配置
+
+2026-10-29 已部署并通过公网验证：
+
+- 后端：`https://partygame-m0zi.onrender.com`
+- Service：`srv-dbhtrifb9u1s73avvb00`
+- 后端源码：`787b21b626ebb55be6b65cd817121567d4d02c00`
+- Sites 环境 revision 1 已设置 `GAME_SERVER_ORIGIN`，部署 `appgdep_6ae3e2407e408191918e73bcc2a848c0` 成功。
 
 仓库：`David131131/PartyGame`（Private）。
 部署分支：`codex/partygame-sites-backend`，使用当前作者版本的完整代码。
@@ -51,9 +61,10 @@ Service 并按表填写。明确选择 Node；本次部署不使用旧 Dockerfil
 - `npm test`：397 项，381 通过，16 项需要实时服务器的测试默认跳过。
 - 通过 Sites 网关测试：七款游戏的介绍就绪、八人重连、房主转移与新一轮重置。
 - 验证 Laser Hop 的结算、READY、旧回合拒绝与积分；验证 Scramble HTTP/SSE。
-- 公网部署后再用两个真实客户端建房、进房、观看 5 秒介绍、全部 READY 并开始。
-- 通过公网联机验证后，将 Sites URL 填入 Handshake 表单。标题、介绍和封面
-  已填好，尚未最终提交。详情见 HANDSHAKE_SUBMISSION.md。
+- 公网的 4 组实时测试全部通过，日志：`artifacts/sites-public-live-tests.log`。
+- 两个真实浏览器客户端完成建房、进房、循环介绍视频、全部 READY 与同步结算。
+- Sites URL 已填入 Handshake 表单，标题、介绍和封面已就绪。最后 Publish
+  由用户手动点击，尚未最终提交。详情见 HANDSHAKE_SUBMISSION.md。
 
 官方资料：
 - https://render.com/docs/websocket

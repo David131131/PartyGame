@@ -20,17 +20,20 @@ export function roundInputs(g,controllers,legacy,now){
     const state=controllers[p.id];
     if(state){
       if(state.skipped){p.ackSeq=state.skipped;state.skipped=0;}
-      if(now-state.at>350){p.ackSeq=state.received;state.queue.length=0;state.held=null;}
+      if(now-state.at>350){p.ackSeq=state.received;state.queue.length=0;state.held=null;if(g.inputMode==='sumo'){p.charging=p.chargeHeld=false;p.charge=0;}}
       const frame=state.queue.shift();
       if(frame){
         p.ackSeq=frame.seq;inputs[p.id]=frame;
         if(g.inputMode==='rally')state.held={x:frame.x,y:frame.y,action:frame.action,dash:frame.dash,jump:false,interact:false};
+        if(g.inputMode==='sumo')state.held={x:frame.x,y:frame.y,action:false,dash:frame.dash,jump:false,interact:false};
         if(g.inputMode==='scramble')state.held={x:frame.x,y:frame.y,action:false,dash:false,jump:false,interact:false};
-      }else if((g.inputMode==='rally'||g.inputMode==='scramble')&&state.held)inputs[p.id]={...state.held};
+      }else if(['rally','scramble','sumo'].includes(g.inputMode)&&state.held)inputs[p.id]={...state.held};
     }else if(legacy[p.id]&&now-legacy[p.id].at<350){
       inputs[p.id]={...legacy[p.id]};
       // HTTP compatibility path also treats buttons as one-shot events.
-      for(const key of g.inputMode==='rally'?['jump','interact']:['jump','action','dash','interact'])legacy[p.id][key]=false;
+      for(const key of g.inputMode==='rally'?['jump','interact']:g.inputMode==='sumo'?['jump','action','interact']:['jump','action','dash','interact'])legacy[p.id][key]=false;
+    }else if(g.inputMode==='sumo'){
+      p.charging=p.chargeHeld=false;p.charge=0;
     }
   }
   return inputs;
@@ -40,6 +43,7 @@ export function releaseRound(g,controllers,id){
   if(state){state.queue.length=0;state.skipped=0;state.held=null;if(p)p.ackSeq=state.received;}
   if(p)p.dx=p.dy=0;
   if(p&&g.inputMode==='scramble'){p.jumpHeld=p.resetHeld=p.helpHeld=false;p.jumpBufferedUntil=-10;}
+  if(p&&g.inputMode==='sumo'){p.charging=p.chargeHeld=false;p.charge=0;}
 }
 export class SnapshotEncoder{
   constructor(){this.roundId=null;this.sections={};}

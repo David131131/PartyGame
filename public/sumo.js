@@ -1,4 +1,4 @@
-// Slime Sumo demo — fixed-step intent, physical bodies and momentum transfer.
+// Slime Sumo — fixed-step intent, physical bodies and momentum transfer.
 import {COLORS,createPlayer as basePlayer,awardPoints} from './engine.js';
 export {COLORS};
 export const RULES=Object.freeze({duration:90,countdown:3,moveSpeed:3.15,bodyRadius:.68,
@@ -8,7 +8,7 @@ const EPS=1e-9,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const createPlayer=(id,name,bot=false,color=null,hat=0)=>basePlayer(id,name,bot,color,hat);
 export function createGame(players,{seed=7319}={}){
   const startRadius=7.8+Math.max(0,players.length-2)*.28;
-  const g={...RULES,seed,phase:'ready',time:-RULES.countdown,startRadius,radius:startRadius,
+  const g={...RULES,seed,inputMode:'sumo',phase:'ready',time:-RULES.countdown,startRadius,radius:startRadius,
     winners:[],endReason:null,events:[],nextEventId:1,players:players.map((p,i)=>{
       const angle=-Math.PI/2+i*Math.PI*2/players.length,r=3.1+players.length*.12;
       return {...p,x:Math.cos(angle)*r,y:Math.sin(angle)*r,vx:0,vy:0,dx:0,dy:0,face:1,
@@ -21,6 +21,13 @@ export function createGame(players,{seed=7319}={}){
   g.wind=windAt(g,g.time);return g;
 }
 export function start(g){if(g.phase==='ready')g.phase='countdown';}
+export const needsStart=g=>g.phase==='ready';
+export function disconnect(g,id){
+  const p=g.players.find(p=>p.id===id);if(!p)return;
+  p.connected=false;if(!p.alive)return;
+  p.alive=false;p.eliminatedAt=p.fallAt=g.time;p.fallX=p.x;p.fallY=p.y;p.fallVX=p.fallVY=0;
+  p.charging=p.chargeHeld=false;p.charge=p.dashLeft=p.vx=p.vy=p.dx=p.dy=0;
+}
 export function radiusAt(g,time=g.time){
   const t=Math.max(0,time);
   const stops=[[0,1],[12,1],[45,.72],[68,.4],[84,.16],[90,0]];
@@ -72,7 +79,7 @@ function drive(g,p,dt,input){
     const d=Math.hypot(move.x,move.y);p.facingX=move.x/d;p.facingY=move.y/d;
     if(Math.abs(move.x)>.05)p.face=Math.sign(move.x);
   }
-  if(input.cancelCharge){p.charging=false;p.charge=0;}
+  if(input.cancelCharge||input.action){p.charging=false;p.charge=0;}
   else{
     if(held&&!p.chargeHeld&&g.time>=p.readyAt&&p.dashLeft<=0){p.charging=true;p.charge=0;}
     if(p.charging&&held)p.charge=Math.min(g.chargeMax,p.charge+dt);
@@ -98,6 +105,16 @@ function drive(g,p,dt,input){
   p.vx+=g.wind.x*g.wind.strength*dt;p.vy+=g.wind.y*g.wind.strength*dt;
   const speed=Math.hypot(p.vx,p.vy);if(speed>22){p.vx*=22/speed;p.vy*=22/speed;}
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.dx=p.vx/g.moveSpeed;p.dy=p.vy/g.moveSpeed;
+}
+// Prediction moves only the local body. Contacts, falls, KOs and points remain
+// authoritative; speculative attacks must never mutate a shared snapshot.
+export function stepPlayer(g,p,dt,input={}, {predict=false}={}){
+  if(g.phase!=='playing'||!p.alive||!Number.isFinite(dt)||dt<=0)return;
+  let left=Math.min(.1,dt),time=g.time-left;
+  while(left>EPS){
+    const slice=Math.min(left,1/120);left-=slice;time+=slice;
+    drive({...g,time,wind:windAt(g,time),events:predict?[]:g.events},p,slice,input);
+  }
 }
 function hit(g,p,by,strength){
   p.charging=false;p.charge=0;p.slipLeft=Math.max(p.slipLeft,.55);

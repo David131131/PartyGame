@@ -21,8 +21,8 @@ function connect(client){
  return {ws,get state(){return state;},until:(predicate,timeout=12000)=>new Promise((resolve,reject)=>{if(state&&predicate(state))return resolve(state);const w={predicate,resolve,timer:setTimeout(()=>reject(Error('Intro state timeout')),timeout)};waiters.push(w);}),close(){for(const w of waiters)clearTimeout(w.timer);ws.close();}};
 }
 async function rejected(action,body){const r=await fetch(base+'/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(r.status,409);return r.json();}
-test('all seven games wait beyond five seconds for every READY; skipping starts the usual countdown',{skip:!base,timeout:18000},async()=>{
- const ids=Object.keys(GAME_INTROS).filter(id=>id!=='sumo');
+test('all eight games wait beyond five seconds for every READY; skipping starts the usual countdown',{skip:!base,timeout:25000},async()=>{
+ const ids=Object.keys(GAME_INTROS);
  await Promise.all([...ids.map(id=>({id,intros:true})),{id:'skywalker',intros:false}].map(async({id,intros})=>{
   const clients=[],links=[];
   try{
@@ -39,7 +39,7 @@ test('all seven games wait beyond five seconds for every READY; skipping starts 
   }finally{for(const l of links)l.close();for(const c of clients)await post('leave',{token:c.token});}
  }));
 });
-test('eight-player readiness survives reconnect/host transfer, removes leavers and resets before the next game',{skip:!base,timeout:18000},async()=>{
+test('eight-player readiness survives reconnect/host transfer, removes leavers and resets before the next game',{skip:!base,timeout:25000},async()=>{
  const clients=[],links=[];const left=new Set();
  try{
   clients.push(await post('create',{name:'Gate host',games:['skywalker','skywalker'],intros:true}));for(let i=1;i<8;i++)clients.push(await post('join',{name:'Gate '+i,code:clients[0].code}));links.push(...clients.map(connect));await links[0].until(s=>s.lobby?.players.length===8);

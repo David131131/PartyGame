@@ -5,6 +5,7 @@ import * as coinEngine from './coin.js';
 import * as laserEngine from './laser.js';
 import * as rallyEngine from './rally.js';
 import * as scrambleEngine from './scramble.js';
+import * as sumoEngine from './sumo.js';
 import {COLORS,HATS} from './engine.js';
 import {Renderer as SkyRenderer,sprite,hatImage} from './renderer.js';
 import {Renderer as PotatoRenderer} from './potatoRenderer.js';
@@ -13,6 +14,7 @@ import {Renderer as CoinRenderer} from './coinRenderer.js';
 import {Renderer as LaserRenderer} from './laserRenderer.js';
 import {Renderer as RallyRenderer} from './rallyRenderer.js';
 import {Renderer as ScrambleRenderer} from './scrambleRenderer.js';
+import {Renderer as SumoRenderer} from './sumoRenderer.js';
 import {ScrambleSound} from './scrambleAudio.js';
 import {spectatorView} from './rallySpectator.js';
 import {RallyDrivingSound} from './rallyAudio.js';
@@ -28,8 +30,8 @@ import {RealtimeConnection} from './realtime.js';
 import {createJoystick} from './joystick.js';
 import {createGameIntro,preloadGameIntros,releaseIntroPreloads} from './gameIntro.js';
 const $=id=>document.getElementById(id),canvas=$('game');
-const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine,laser:laserEngine,rally:rallyEngine,scramble:scrambleEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH',laser:'LASER HOP',rally:'SLIME RALLY',scramble:'SLIME SCRAMBLE'};
-const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas),laser:new LaserRenderer(canvas),rally:new RallyRenderer(canvas),scramble:new ScrambleRenderer(canvas)};
+const ENGINES={skywalker:skyEngine,potato:potatoEngine,colorrush:colorRushEngine,coin:coinEngine,laser:laserEngine,rally:rallyEngine,scramble:scrambleEngine,sumo:sumoEngine},TITLES={skywalker:'SKYWALKER',potato:'HOT POTATO',colorrush:'COLOR RUSH',coin:'COIN DASH',laser:'LASER HOP',rally:'SLIME RALLY',scramble:'SLIME SCRAMBLE',sumo:'SLIME SUMO'};
+const renderers={skywalker:new SkyRenderer(canvas),potato:new PotatoRenderer(canvas),colorrush:new ColorRushRenderer(canvas),coin:new CoinRenderer(canvas),laser:new LaserRenderer(canvas),rally:new RallyRenderer(canvas),scramble:new ScrambleRenderer(canvas),sumo:new SumoRenderer(canvas)};
 const waitingRenderer=new WaitingRenderer(canvas),playerCard=document.querySelector('.players-card');
 preparePartyUI();
 const waitingPrediction=new WaitingPrediction(),roundPrediction=new RoundPrediction();
@@ -41,6 +43,7 @@ const coinPickup=new CoinPickupSound();
 const rallySound=new RallyDrivingSound(()=>audio??=new AudioContext());
 const scrambleSound=new ScrambleSound({createContext:()=>audio??=new AudioContext()});
 let gameId='skywalker';
+let sumoSoundRound=null,sumoLastLaunch=0,sumoLastHit=0,sumoLastTone=-10,sumoLastWind=-1;
 const joystick=createJoystick($('touch-stick'));
 /* Touch control scheme: virtual joystick (default) or on-screen WASD pad.
    The picker lives on the profile screen and only shows on touch devices;
@@ -72,7 +75,7 @@ document.querySelector('.arena-panel').after(document.querySelector('.touch-cont
 /* In-game battle BGM: loops quietly while a round is running. */
 const SFX_GAIN=1.6;   // uniform boost so SFX sit clearly above the music
 /* Each mini-game has its own quiet looping battle BGM. */
-const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a'),coin:new Audio('/coindash-bgm.m4a'),laser:new Audio('/laserhop-bgm.m4a'),rally:new Audio('/rally-bgm.m4a')};
+const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a'),coin:new Audio('/coindash-bgm.m4a'),laser:new Audio('/laserhop-bgm.m4a'),rally:new Audio('/rally-bgm.m4a'),sumo:new Audio('/sumo-bgm.m4a')};
 for(const a of Object.values(gameBgm)){a.loop=true;a.volume=.12;}
 function startGameBgm(){const a=gameBgm[gameId];if(!a)return;try{a.currentTime=0;a.play().catch(()=>{});}catch{}}
 function stopGameBgm(){for(const a of Object.values(gameBgm)){a.pause();a.currentTime=0;}}
@@ -219,10 +222,10 @@ async function enterRoom(action,{intros=false}={}){
     });focusArena();
   }catch(e){showMessage(e.message);}finally{enteringRoom=false;$('create').disabled=$('join').disabled=$('edit-profile').disabled=$('solo-skywalker').disabled=$('solo-potato').disabled=$('solo-colorrush').disabled=$('solo-coin').disabled=$('solo-laser').disabled=$('host-back').disabled=false;for(const id of PICKABLE)$('select-'+id).disabled=false;updateLineup();}
 }
-const PICKABLE=['skywalker','potato','colorrush','coin','laser','rally','scramble'];
+const PICKABLE=['skywalker','potato','colorrush','coin','laser','rally','sumo','scramble'];
 function updateLineup(){
   const sel=Object.fromEntries(PICKABLE.map(id=>[id,!!$('select-'+id)?.checked]));
-  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash',laser:'Laser Hop',rally:'Slime Rally',scramble:'Slime Scramble'};
+  const names={skywalker:'SkyWalker',potato:'Hot Potato',colorrush:'Color Rush',coin:'Coin Dash',laser:'Laser Hop',rally:'Slime Rally',sumo:'Slime Sumo',scramble:'Slime Scramble'};
   const picked=PICKABLE.filter(id=>sel[id]);
   if(picked.length)gameId=picked[0];
   $('lineup-title').textContent=picked.length?picked.map(id=>names[id]).join(' + '):'Choose your games';
@@ -311,28 +314,29 @@ window.addEventListener('keydown',e=>{if(document.body.classList.contains('portr
     if(e.code==='KeyF'||e.code==='KeyR'){e.preventDefault();if(!e.repeat){if(e.code==='KeyF')interactQueued=true;else passQueued=true;}return;}
     if(e.code==='KeyE')return;
   }
+  if(gameId==='sumo'&&self&&!self.alive&&game.phase==='playing'&&['ArrowLeft','ArrowRight','KeyQ','KeyE'].includes(e.code)){e.preventDefault();if(!e.repeat)spectateCycle(['ArrowLeft','KeyQ'].includes(e.code)?-1:1);return;}
   if(gameId==='rally'&&self?.finishTime!==null&&self?.finishTime!==undefined&&game.phase==='playing'){
     if(['ArrowLeft','ArrowRight','KeyQ','KeyE','KeyA','KeyD'].includes(e.code)){e.preventDefault();if(!e.repeat)spectateCycle(['ArrowLeft','KeyQ','KeyA'].includes(e.code)?-1:1);}return;
   }
   if((e.code==='ArrowLeft'||e.code==='ArrowRight')&&game&&self&&!self.alive&&game.phase==='playing'){e.preventDefault();spectateCycle(e.code==='ArrowLeft'?-1:1);return;}
-  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')||(gameId==='rally'&&e.code==='KeyR')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if((e.code==='KeyF'||gameId==='rally'&&e.code==='KeyR')&&!e.repeat)interactQueued=true;}});
+  if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally'||gameId==='sumo')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')||(gameId==='rally'&&e.code==='KeyR')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if((e.code==='KeyF'||gameId==='rally'&&e.code==='KeyR')&&!e.repeat)interactQueued=true;}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 window.addEventListener('focus',()=>{scrambleSound.history=null;});
 $('touch-jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpQueued=true;});
-const holdEnd=(el,flag)=>{const off=()=>{flag(false);};for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])el.addEventListener(type,off);};
+const holdEnd=(el,flag)=>{const off=e=>{if(gameId==='sumo'&&el.id==='touch-dash'&&driftHeld&&e.type!=='pointerup')passQueued=true;flag(false);};for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])el.addEventListener(type,off);};
 $('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();if(e.currentTarget.disabled)return;if(gameId==='rally')e.currentTarget.setPointerCapture(e.pointerId);passQueued=true;brakeHeld=true;});
-$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled){if(gameId==='rally')e.currentTarget.setPointerCapture(e.pointerId);dashQueued=true;driftHeld=true;}});
+$('touch-dash').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled){if(gameId==='rally'||gameId==='sumo')e.currentTarget.setPointerCapture(e.pointerId);dashQueued=true;driftHeld=true;}});
 holdEnd($('touch-pass'),v=>{brakeHeld=v;});
 holdEnd($('touch-dash'),v=>{driftHeld=v;});
 $('touch-tunnel').addEventListener('pointerdown',e=>{e.preventDefault();if(!e.currentTarget.disabled)interactQueued=true;});
 function input(){
   const stick=joystick.read();
   // Choose one movement source; never add touch and keyboard velocities.
-  const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally',rally=gameId==='rally';
-  const dashFrame=rally?(keys.has('ShiftLeft')||keys.has('ShiftRight')||driftHeld||dashQueued):(canDash&&dashQueued);
+  const canDash=gameId==='potato'||gameId==='coin'||gameId==='rally',rally=gameId==='rally',sumo=gameId==='sumo';
+  const dashFrame=(rally||sumo)?(keys.has('ShiftLeft')||keys.has('ShiftRight')||driftHeld||dashQueued):(canDash&&dashQueued);
   const actionFrame=rally?(brakeHeld||passQueued):passQueued;
   const interact=(gameId==='potato'||gameId==='scramble'||rally)&&interactQueued;
-  const buttons={jump:jumpQueued,action:actionFrame,dash:dashFrame,interact};
+  const buttons={jump:!sumo&&jumpQueued,action:actionFrame,dash:dashFrame,interact};
   const screen=stick.x||stick.y?stick:touchScheme==='dpad'&&dpadKeys.size?{x:Number(dpadKeys.has('right'))-Number(dpadKeys.has('left')),y:Number(dpadKeys.has('down'))-Number(dpadKeys.has('up'))}:
     {x:Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),y:Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'))};
   return {...(gameId==='scramble'&&game?scrambleEngine.cameraInput(screen):screen),...buttons};
@@ -455,13 +459,13 @@ function updateUI(g){
     if(notice.kind==='airdrop'){sfx(420,900,.22,.06,'square');setTimeout(()=>sfx(620,1100,.22,.05,'square'),180);}
     else sfx(780,1500,.23,.045,'triangle');
   },count=>{if(!sound)return;try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume();coinPickup.play(audio,.75*SFX_GAIN,count);}catch{}});else coinFeedback.reset();
-  $('touch-jump').hidden=gameId==='colorrush'||gameId==='coin';
+  $('touch-jump').hidden=gameId==='colorrush'||gameId==='coin'||gameId==='sumo';
   $('touch-jump').disabled=gameId==='laser'&&(!playing||!self?.alive||self.jump>0);
   $('touch-jump').textContent=gameId==='laser'&&self?.jump>0?'AIRBORNE':self?.cooldown>0?self.cooldown.toFixed(1)+'s':gameId==='rally'?'NITRO ↗':'JUMP ↗';
   $('touch-pass').hidden=gameId!=='potato'&&gameId!=='rally';
   $('touch-tunnel').hidden=gameId!=='potato'&&gameId!=='rally';
-  $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin'&&gameId!=='rally';
-  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser'&&gameId!=='rally';
+  $('touch-dash').hidden=gameId!=='potato'&&gameId!=='coin'&&gameId!=='rally'&&gameId!=='sumo';
+  $('dash-status').hidden=gameId!=='potato'&&gameId!=='colorrush'&&gameId!=='coin'&&gameId!=='laser'&&gameId!=='rally'&&gameId!=='sumo';
   if(gameId==='rally'){
     const nitro=Math.round(self?.nitro||0),driving=Boolean(playing&&self?.alive&&!rallyFinished),ready=Boolean(driving&&nitro>=35&&self.boostLeft<=0&&!self.offroad);
     $('touch-pass').disabled=!driving;$('touch-pass').textContent='BRAKE ✦';
@@ -507,6 +511,22 @@ function updateUI(g){
     $('dash-status').textContent=bound>0?'BOUND · '+bound.toFixed(1)+'s':cooldown>0?'SHIFT · '+cooldown.toFixed(1)+'s':'SHIFT · DASH READY';
     $('dash-status').classList.toggle('ready',ready);
   }
+  if(gameId==='sumo'){
+    const ready=Boolean(playing&&self?.alive&&self.dashLeft<=0&&g.time>=self.readyAt),power=Math.round((self?.charge||0)/g.chargeMax*100);
+    $('touch-dash').disabled=!ready;$('touch-dash').textContent=self?.charging?'HOLD '+power+'%':ready?'HOLD · CHARGE':'RECOVERING';
+    $('touch-dash').setAttribute('aria-label','Hold to charge, release to ram');
+    $('dash-status').textContent=self?.charging?'CHARGE '+power+'% · RELEASE TO RAM':'SHIFT · HOLD & RELEASE';
+    $('dash-status').classList.toggle('ready',ready);
+    const key=mode==='online'?room.roundId:g;
+    if(sumoSoundRound!==key){sumoSoundRound=key;sumoLastLaunch=sumoLastHit=0;sumoLastTone=-10;sumoLastWind=-1;}
+    if(playing&&self){
+      if(self.launchSerial>sumoLastLaunch){sumoLastLaunch=self.launchSerial;sfx(180,780,.18,.05,'sawtooth');}
+      if(self.hitSerial>sumoLastHit){sumoLastHit=self.hitSerial;sfx(220,65,.17,.055,'square');}
+      if(self.charging&&g.time-sumoLastTone>.16){sumoLastTone=g.time;sfx(220+power*5,240+power*6,.1,.012);}
+      const wind=Math.floor((g.time-g.windStart)/g.windPeriod);
+      if(g.wind.phase==='warning'&&wind!==sumoLastWind){sumoLastWind=wind;sfx(600,850,.3,.025,'sine');}
+    }
+  }
   if(gameId==='scramble'){
     const running=playing&&self?.status==='running'&&!rallyFinished,bell=scrambleEngine.assistInteraction(g,self);
     $('touch-jump').disabled=!running;$('touch-jump').textContent=self?.status==='falling'?'RETRYING…':self?.grounded?'JUMP · SPACE':'AIRBORNE';
@@ -526,6 +546,8 @@ function updateUI(g){
     $('alive').textContent=finished+' / '+g.players.length+' FINISHED';
     $('phase-label').textContent=playing?(left!==null?'RESULTS IN '+left.toFixed(1)+'s':'TRIAL '+Math.min(4,(self?.checkpoint||0)+1)+' / 4'):g.phase==='ended'?'RUN COMPLETE':'GET READY';
     canvas.setAttribute('aria-label','Slime Scramble online — '+g.phase+' — checkpoint '+(self?.checkpoint||0)+' of 4 — '+self?.status+' — retries '+(self?.deaths||0)+' — position '+self?.x.toFixed(2)+', '+self?.y.toFixed(2)+' — height '+self?.z.toFixed(2)+' — jumps '+self?.jumpSerial+' — '+g.players.length+' runners — W forward, A/D strafe, Space jump, R retry, F help bell');
+  }else if(gameId==='sumo'){
+    canvas.setAttribute('aria-label','Slime Sumo online — '+g.phase+' — '+alive+' of '+g.players.length+' alive — charge '+Math.round((self?.charge||0)/g.chargeMax*100)+' percent — launches '+(self?.launchSerial||0)+' — hits '+(self?.hitSerial||0)+' — position '+self?.x.toFixed(2)+', '+self?.y.toFixed(2)+' — WASD move and aim, hold Shift then release to ram; eliminated players spectate with Q/E');
   }else if(gameId==='laser'){
     $('dash-status').textContent='WAVE '+Math.max(1,g.wave)+' · '+(g.speed/g.startSpeed).toFixed(2)+'×';
     $('dash-status').classList.toggle('ready',Boolean(playing&&self?.alive&&self.jump<=0));
@@ -544,7 +566,7 @@ function updateUI(g){
     canvas.setAttribute('aria-label','Slime Rally arena — '+g.phase+' — position '+place+' of '+g.players.length+' — lap '+self?.lap+' of '+g.laps+' — speed '+Math.round((self?.speed||0)*.24)+' — nitro '+Math.floor(self?.nitro||0)+' percent — '+(self?.drifting?'drifting '+self.driftCharge.toFixed(1)+' seconds — ':'')+(self?.boostLeft>0?'nitro active — ':'')+'checkpoint '+self?.checkpoint+' of '+g.gates*g.laps+' — collisions '+self?.hitSerial+' — '+(self?.offroad?'on grass':'on track')+(rallyFinished?' — finished, spectating':'')+' — A/D steer, Shift drift, Space boost, S brake, R recover');
     const left=rallyEngine.finishRemaining(g);$('phase-label').textContent=left!==null&&playing?'RESULTS IN '+left.toFixed(1)+'s':g.phase==='ready'||g.phase==='countdown'?'GET READY':playing?'RACING':'RACE COMPLETE';
   }else canvas.setAttribute('aria-label',TITLES[gameId]+' arena — move with WASD or arrow keys, jump with Space');
-  $('countdown').hidden=gameIntro.active||gameId==='rally'||gameId==='scramble'||!(active&&g.phase==='countdown');$('countdown').textContent=Math.max(1,Math.ceil(-g.time));
+  $('countdown').hidden=gameIntro.active||gameId==='rally'||gameId==='scramble'||gameId==='sumo'||!(active&&g.phase==='countdown');$('countdown').textContent=Math.max(1,Math.ceil(-g.time));
   // 3-2-1 beeps, ascending toward GO.
   if(!gameIntro.active&&gameId!=='scramble'&&active&&g.phase==='countdown'){
     const n=Math.max(1,Math.ceil(-g.time));
@@ -602,6 +624,10 @@ function updateUI(g){
         $('result-title').textContent=win?'YOU TOOK THE CHECKERED FLAG!':'RACE COMPLETE!';
         $('result-detail').textContent='P'+place+' of '+game.players.length+' · '+game.players.find(p=>p.id===me)?.lap+' of '+game.laps+' laps · Winner: '+(best?.name||'—')+(game.endReason==='time'?' · Time limit reached.':'');
       }
+      if(gameId==='sumo'&&!final){
+        $('result-title').textContent=draw?'A DOUBLE SPLAT!':win?'THE RING IS YOURS!':'BONKED INTO THE CLOUDS!';
+        $('result-detail').textContent=(draw?'Nobody takes the crown. ':'Winner: '+(g.players.find(p=>p.id===g.winners[0])?.name||'—')+' · ')+Math.floor(g.time)+' seconds · '+(self?.knockouts||0)+' KOs';
+      }
       if(gameId==='scramble'&&!final){
         const place=scrambleEngine.standings(g).findIndex(p=>p.id===me)+1;
         $('result-title').textContent=win?'FIRST TO THE FLAG!':'SCRAMBLE COMPLETE!';
@@ -649,7 +675,7 @@ function frame(now){
   }else gameIntro.hide();
   if(mode==='practice'&&!practiceIntro){acc+=dt;while(acc>=1/60){const i=input();ENGINES[gameId].step(game,1/60,{me:i});if(game.phase==='playing'){jumpQueued=false;passQueued=false;dashQueued=false;interactQueued=false;}acc-=1/60;}}
   if(mode==='online'&&room){
-    const controls=input(),signature=controls.x+','+controls.y+(gameId==='rally'?','+controls.action+','+controls.dash:''),urgent=signature!==lastInputSignature||controls.jump||controls.interact||gameId!=='rally'&&(controls.action||controls.dash);
+    const controls=input(),signature=controls.x+','+controls.y+(['rally','sumo'].includes(gameId)?','+controls.action+','+controls.dash:''),urgent=signature!==lastInputSignature||controls.jump||controls.interact||!['rally','sumo'].includes(gameId)&&(controls.action||controls.dash)||gameId==='sumo'&&controls.action;
     if(!game&&room.lobby){
       const wasInAir=waitingPrediction.local?.jump>0;
       if(waitingPrediction.advance(dt,controls))jumpQueued=false;
@@ -674,8 +700,9 @@ function frame(now){
     else{
       // Slime Rally sizes the backing store to its widescreen view; every other
       // renderer draws in the fixed 960x640 space, so restore it when switching.
-      if(gameId!=='rally'&&gameId!=='scramble'&&(canvas.width!==960||canvas.height!==640)){canvas.width=960;canvas.height=640;}
-      if(gameId==='scramble')renderers.scramble.draw(display,mode==='online'?room.id:'me',now/1000,spectateId);
+      if(gameId!=='rally'&&gameId!=='scramble'&&gameId!=='sumo'&&(canvas.width!==960||canvas.height!==640)){canvas.width=960;canvas.height=640;}
+      if(gameId==='sumo')renderers.sumo.draw(display,mode==='online'?room.id:'me',now/1000,spectateId);
+      else if(gameId==='scramble')renderers.scramble.draw(display,mode==='online'?room.id:'me',now/1000,spectateId);
       else renderers[gameId].draw(display,mode==='online'?room.id:'me',now/1000,mode==='preview',mode==='online',spectateId);
     }
   }

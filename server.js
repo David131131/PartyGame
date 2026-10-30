@@ -12,11 +12,12 @@ import * as coin from './public/coin.js';
 import * as laser from './public/laser.js';
 import * as rally from './public/rally.js';
 import * as scramble from './public/scramble.js';
+import * as sumo from './public/sumo.js';
 import * as waitingRoom from './public/waitingRoom.js';
 import {enqueueFrames,stepLobby} from './lobbySync.js';
 import {enqueueRound,roundInputs,releaseRound,SnapshotEncoder,SimulationClock} from './realtimeSync.js';
 /* Mini-game registry: each game exposes the same engine interface. */
-const ENGINES={skywalker:sky,potato,colorrush:colorRush,coin,laser,rally,scramble};
+const ENGINES={skywalker:sky,potato,colorrush:colorRush,coin,laser,rally,scramble,sumo};
 const rooms=new Map(),sessions=new Map();
 const token=()=>randomBytes(18).toString('hex');
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
@@ -136,7 +137,7 @@ const server=http.createServer(async(req,res)=>{
         res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-cache'});res.end(await readFile(fileURLToPath(new URL('./public/accessories/'+name,import.meta.url))));return;
       }
     }
-    const assets={'/':'index.html','/home':'home.html','/index.html':'index.html','/party-background.jpeg':'party-background.jpeg','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/game-bgm.m4a':'game-bgm.m4a','/hotpotato-bgm.m4a':'hotpotato-bgm.m4a','/podium.webp':'podium.webp','/colorrush-bgm.m4a':'colorrush-bgm.m4a','/coindash-bgm.m4a':'coindash-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/landscape.css':'landscape.css','/orientation.js':'orientation.js','/app.js':'app.js','/joystick.js':'joystick.js','/engine.js':'engine.js','/potato.js':'potato.js','/renderer.js':'renderer.js','/potatoRenderer.js':'potatoRenderer.js','/colorRush.js':'colorRush.js','/colorRushRenderer.js':'colorRushRenderer.js','/favicon.svg':'favicon.svg'};
+    const assets={'/':'index.html','/home':'home.html','/home.html':'home.html','/index.html':'index.html','/party':'party.html','/party.html':'party.html','/party-background.jpeg':'party-background.jpeg','/home-bg.webp':'home-bg.webp','/home-bgm.m4a':'home-bgm.m4a','/game-bgm.m4a':'game-bgm.m4a','/hotpotato-bgm.m4a':'hotpotato-bgm.m4a','/podium.webp':'podium.webp','/colorrush-bgm.m4a':'colorrush-bgm.m4a','/coindash-bgm.m4a':'coindash-bgm.m4a','/enter-bg.mp4':'enter-bg.mp4','/enter-freeze.webp':'enter-freeze.webp','/click-enter.webp':'click-enter.webp','/title.webp':'title.webp','/buttons/start.webp':'buttons/start.webp','/buttons/rules.webp':'buttons/rules.webp','/buttons/quit.webp':'buttons/quit.webp','/style.css':'style.css','/landscape.css':'landscape.css','/orientation.js':'orientation.js','/app.js':'app.js','/joystick.js':'joystick.js','/engine.js':'engine.js','/potato.js':'potato.js','/renderer.js':'renderer.js','/potatoRenderer.js':'potatoRenderer.js','/colorRush.js':'colorRush.js','/colorRushRenderer.js':'colorRushRenderer.js','/favicon.svg':'favicon.svg'};
     Object.assign(assets,{'/waitingPrediction.js':'waitingPrediction.js','/waitingRoom.js':'waitingRoom.js','/waitingRoomRenderer.js':'waitingRoomRenderer.js','/waitingRoom.css':'waitingRoom.css','/coin.js':'coin.js','/coinRenderer.js':'coinRenderer.js','/coinMap.js':'coinMap.js','/coinSprite.js':'coinSprite.js','/coinFeedback.js':'coinFeedback.js','/coinEvents.js':'coinEvents.js','/coinAudio.js':'coinAudio.js','/coin-pickup.wav':'coin-pickup.wav','/coin-spin.png':'coin-spin.png','/rally.js':'rally.js','/rallyTrack.js':'rallyTrack.js','/rallyRenderer.js':'rallyRenderer.js','/rallyKart.js':'rallyKart.js'});
     Object.assign(assets,{'/netProtocol.js':'netProtocol.js','/roundPrediction.js':'roundPrediction.js','/realtime.js':'realtime.js','/laser.js':'laser.js','/laserRenderer.js':'laserRenderer.js'});
     Object.assign(assets,{'/laserhop-bgm.m4a':'laserhop-bgm.m4a','/rally-bgm.m4a':'rally-bgm.m4a','/sumo-bgm.m4a':'sumo-bgm.m4a'});

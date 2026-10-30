@@ -109,7 +109,7 @@ kbd{background:#101119;border:1px solid #2d303e;border-bottom-width:3px;border-r
 </div>
 
 <script>
-/* Main menu wiring — Start opens SkyWalker, Rules shows the modal, Quit is a demo toast. */
+/* Main menu wiring — Start opens player setup, Rules shows the modal, Quit shows a browser exit hint. */
 const $=id=>document.getElementById(id);
 
 /* Seed a few pixel sparkles around the title. Tweak COUNT / COLORS below. */
@@ -128,7 +128,7 @@ const $=id=>document.getElementById(id);
   }
 })();
 
-$('start').onclick=()=>location.href='/';
+$('start').onclick=()=>location.href='/party';
 
 /* Enter overlay: the first click anywhere starts the looping BGM and reveals the menu.
    (Browsers only allow audio after a user gesture — this overlay is that gesture.) */
@@ -141,7 +141,7 @@ enter.addEventListener('click',()=>{
 });
 enter.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();enter.click();}});
 $('rules').onclick=()=>$('modal').classList.add('show');
-$('quit').onclick=()=>{const t=$('toast');t.textContent='Quit is a demo button — thanks for playing!';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);};
+$('quit').onclick=()=>{const t=$('toast');t.textContent='Thanks for playing! You can close this tab.';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);};
 $('modal-close').onclick=()=>$('modal').classList.remove('show');
 $('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show');});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').classList.remove('show');});

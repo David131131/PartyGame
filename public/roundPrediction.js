@@ -5,8 +5,9 @@ import * as coin from './coin.js';
 import * as laser from './laser.js';
 import * as rally from './rally.js';
 import * as scramble from './scramble.js';
+import * as sumo from './sumo.js';
 import {INPUT_DT} from './netProtocol.js';
-const engines={skywalker:sky,potato,colorrush,coin,laser,rally,scramble};
+const engines={skywalker:sky,potato,colorrush,coin,laser,rally,scramble,sumo};
 const BUTTONS=['jump','action','dash','interact'];
 const changed=(a,b)=>a.alive!==b.alive||a.fallAt!==b.fallAt||a.teleportedAt!==b.teleportedAt||a.hitSerial!==b.hitSerial||a.frozenUntil!==b.frozenUntil||a.recoverAt!==b.recoverAt||a.finishTime!==b.finishTime||a.respawnSerial!==b.respawnSerial||a.status!==b.status||a.connected!==b.connected;
 export class RoundPrediction{
@@ -56,7 +57,7 @@ export class RoundPrediction{
     while(this.acc+1e-9>=INPUT_DT){
       this.acc=Math.max(0,this.acc-INPUT_DT);
       const frame={seq:++this.seq,x:input.x||0,y:input.y||0};
-      for(const key of BUTTONS)frame[key]=(this.gameId==='rally'&&(key==='action'||key==='dash')||!consumed)&&input[key]===true;
+      for(const key of BUTTONS)frame[key]=(this.gameId==='rally'&&(key==='action'||key==='dash')||this.gameId==='sumo'&&key==='dash'||!consumed)&&input[key]===true;
       this.pending.push(frame);if(this.pending.length>120)this.pending.shift();
       // Bound speculative motion during a real outage; keep collecting input so
       // a restored connection can immediately send the player's current intent.
@@ -70,6 +71,7 @@ export class RoundPrediction{
   release(){
     this.pending=[];this.sentSeq=this.seq;this.acc=0;
     if(this.local){this.local.dx=this.local.dy=0;if(this.gameId==='scramble'){this.local.jumpHeld=this.local.resetHeld=this.local.helpHeld=false;this.local.jumpBufferedUntil=-10;}}
+    if(this.local&&this.gameId==='sumo'){this.local.charging=this.local.chargeHeld=false;this.local.charge=0;}
   }
   view(now){
     if(!this.snapshot)return null;

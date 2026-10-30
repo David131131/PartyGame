@@ -327,3 +327,6 @@ body[data-ui="party"] .rules-card kbd,body[data-ui="party"] .waiting-instruction
   body[data-ui="party"] .rules-card ul{font-size:12px;line-height:1.5}
 }
 
+
+/* Sumo draws its own live ring roster inside the following camera view. */
+body[data-ui="party"][data-game="sumo"] .canvas-wrap .players-card{display:none}

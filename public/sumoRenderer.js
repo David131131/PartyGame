@@ -34,7 +34,8 @@ export class Renderer{
     const w=Math.max(640,Math.round(this.canvas.clientWidth||1280)),h=Math.max(250,Math.round(this.canvas.clientHeight||560));
     if(this.canvas.width!==w)this.canvas.width=w;if(this.canvas.height!==h)this.canvas.height=h;
     const c=this.c,small=h<390,self=g.players.find(p=>p.id===me)||g.players[0];
-    if(this.lastGame!==g){this.lastGame=g;this.endedAt=null;this.camera=null;}
+    const key=g.networkRoundKey||g;
+    if(this.lastGame!==key){this.lastGame=key;this.endedAt=null;this.camera=null;}
     if(g.phase==='ended'&&this.endedAt===null)this.endedAt=clock;
     const animationTime=g.time+(this.endedAt===null?0:Math.min(1.2,clock-this.endedAt));
     c.imageSmoothingEnabled=false;c.save();c.scale(w/960,h/640);sky(c,clock);c.restore();

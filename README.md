@@ -1,7 +1,7 @@
 # PartyGame
 
 A pixel-art party game for 2–8 players: **SkyWalker**, **Hot Potato**,
-**Color Rush**, **Coin Dash**, **Laser Hop**, **Slime Rally** and **Slime Scramble**. Each also has SOLO practice
+**Color Rush**, **Coin Dash**, **Laser Hop**, **Slime Rally**, **Slime Sumo** and **Slime Scramble**. Each also has SOLO practice
 with three bots. Create a room, select games, choose whether to show introductions,
 then invite friends with the six-digit room code.
 
@@ -15,15 +15,17 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4173/ (`/home` opens the animated main menu).
+Open http://localhost:4173/ for the animation and main menu. START opens `/party`.
 The game shelf includes **Slime Rally** for 2–8 player online parties. The SOLO
-menu retains **Slime Rally · Demo** at `/rally`, with three bots.
-**Slime Sumo · Demo** is also in SOLO, at `/sumo`. Choose 2–8 entrants (you plus
+menu retains **Slime Rally** at `/rally`, with three bots.
+**Slime Sumo** is also in SOLO, at `/sumo`. Choose 2–8 entrants (you plus
 bots), hold Shift to charge, aim with WASD/the joystick, then release to ram.
 Knock opponents off the shrinking sky ring; late gusts warn before blowing.
 It supports landscape touch controls, knockout spectating and a 90-second
-limit. The seventh shelf slot opens this solo preview; the other seven shelf slots
-support room multiplayer.
+limit. The seventh shelf slot also supports 2–8 online players, shared shrinking/wind,
+server-authoritative collisions and points, introduction READY, reconnect and spectators.
+The held-charge input is predicted locally; blur, touch cancellation and a real
+connection outage cancel a charge safely.
 **Slime Scramble** is selectable in the eighth slot for 2–8 real players, shuffled
 party lineups, placement points, READY and the final podium. SOLO → `/scramble`
 retains practice with 1–7 bots. Race across four floating trials from a
@@ -144,7 +146,7 @@ Detailed design and current handoff notes are in `DESIGN.md` and `HANDOFF.md`.
 
 ### Gameplay introductions
 
-When the host chooses **YES · SHOW INTROS**, each of the seven room games opens
+When the host chooses **YES · SHOW INTROS**, each of the eight room games opens
 with rules on the left and a silent, inline 5-second gameplay clip on the right.
 Each player must watch five seconds of visible playback before READY appears.
 The clip keeps looping while the room waits. Only after everyone presses READY
