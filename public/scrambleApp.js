@@ -6,6 +6,7 @@ import {createJoystick} from './joystick.js';
 import {preparePartyUI} from './partyUI.js';
 import {HATS} from './engine.js';
 import {ScrambleSound} from './scrambleAudio.js';
+import {ScrambleMusic} from './scrambleMusic.js';
 import {createGameIntro,preloadGameIntros,releaseIntroPreloads} from './gameIntro.js';
 const $=id=>document.getElementById(id),canvas=$('scramble'),renderer=new Renderer(canvas),stick=createJoystick($('scramble-stick'));
 preparePartyUI();
@@ -16,6 +17,8 @@ color=Math.max(0,Math.min(7,color));if(!HATS.includes(hat))hat=0;
 const count=Number(new URLSearchParams(location.search).get('players'));if(Number.isInteger(count)&&count>=2&&count<=8)$('player-count').value=String(count);
 const roster=()=>[createPlayer('me',name,false,color,hat),...['Mochi','Nova','Pixel','Pip','Luna','Boba','Kiwi'].slice(0,Number($('player-count').value)-1).map((name,i)=>createPlayer('bot'+i,name,true,(color+i+1)%COLORS.length))];
 const audio=new ScrambleSound();
+const music=new ScrambleMusic($('scramble-bgm'));
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>music.retry());
 let game=createGame(roster()),paused=false,sound=true,last=performance.now(),acc=0,uiTime=0,watching=false,followId=null,cancel=false,touchJump=false,pendingJump=false,pendingReset=false,pendingHelp=false,shownResults=false;
 const keys=new Set(),portrait=matchMedia('(orientation:portrait)'),format=t=>{t=Math.max(0,t);return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');};
 function focus(){canvas.focus({preventScroll:true});}
@@ -25,15 +28,15 @@ function cycle(direction){if(!watching||paused)return;followId=spectatorView(gam
 $('spectate-prev').onclick=()=>cycle(-1);$('spectate-next').onclick=()=>cycle(1);
 function begin(){
   if(game.phase!=='ready'){
-    gameIntro.hide();clear();audio.stop();audio.history=null;game=createGame(roster());paused=false;acc=0;shownResults=false;watching=false;followId=null;
+    gameIntro.hide();music.stop(true);clear();audio.stop();audio.history=null;game=createGame(roster());paused=false;acc=0;shownResults=false;watching=false;followId=null;
     $('scramble-overlay').hidden=false;$('card-title').textContent='Slime Scramble';$('roster-pick').hidden=false;$('results').hidden=true;$('restart').hidden=true;update();return;
   }
   if(!gameIntro.readyAllowed)return;
-  gameIntro.hide();clear();cancel=false;game=createGame(roster());start(game);paused=false;acc=0;shownResults=false;watching=false;followId=null;
+  gameIntro.hide();music.stop(true);clear();cancel=false;game=createGame(roster());start(game);paused=false;acc=0;shownResults=false;watching=false;followId=null;
   audio.stop();audio.history=null;audio.unlock();audio.update(game,'me');$('scramble-overlay').hidden=true;$('pause').textContent='Ⅱ PAUSE';$('pause').setAttribute('aria-label','Pause game');focus();update();
 }
 function pause(){
-  if(game.phase==='ready'||game.phase==='ended')return;paused=!paused;clear();acc=0;audio.stop();audio.sync(game,'me');if(!paused)audio.unlock();$('scramble-overlay').hidden=!paused;
+  if(game.phase==='ready'||game.phase==='ended')return;paused=!paused;music.sync(game.phase==='playing'&&!paused&&!portrait.matches&&!document.hidden,game);clear();acc=0;audio.stop();audio.sync(game,'me');if(!paused)audio.unlock();$('scramble-overlay').hidden=!paused;
   $('pause').textContent=paused?'▶ RESUME':'Ⅱ PAUSE';$('pause').setAttribute('aria-label',paused?'Resume game':'Pause game');
   if(paused){$('card-eyebrow').textContent='YOUR FLAG IS WAITING';$('card-title').textContent='A little breather';$('card-description').textContent='Your checkpoint and trap timing are safe.';gameIntro.hide();$('roster-pick').hidden=true;$('results').hidden=true;$('restart').hidden=false;$('card-note').textContent='P / Esc to resume';$('scramble-action').textContent='BACK TO THE COURSE ↗';$('scramble-action').focus();}else focus();
   update();
@@ -55,7 +58,7 @@ window.addEventListener('keydown',e=>{
   if(controls.has(e.code)){e.preventDefault();if(e.code==='KeyR'){if(!e.repeat)pendingReset=true;}else if(e.code==='KeyF'){if(!e.repeat)pendingHelp=true;}else{keys.add(e.code);if(e.code==='Space'&&!e.repeat)pendingJump=true;}}
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{clear();audio.stop();if(!paused)pause();});
-window.addEventListener('pagehide',()=>{gameIntro.destroy();releaseIntroPreloads();audio.dispose();});
+window.addEventListener('pagehide',()=>{music.stop(true);gameIntro.destroy();releaseIntroPreloads();audio.dispose();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();if(!paused)pause();}});
 function orient(){const locked=portrait.matches;$('rotate').hidden=!locked;document.querySelector('.scramble-shell').inert=locked;clear();if(locked&&!paused)pause();}
 portrait.addEventListener('change',orient);orient();
@@ -64,7 +67,7 @@ function input(){
   return {...cameraInput(move.x||move.y?move:keyboard),jump:!watching&&(pendingJump||touchJump||keys.has('Space')),reset:!watching&&pendingReset,interact:!watching&&pendingHelp,cancel};
 }
 function results(){
-  shownResults=true;clear();const list=standings(game),p=game.players[0],place=p.place;
+  music.stop(true);shownResults=true;clear();const list=standings(game),p=game.players[0],place=p.place;
   $('scramble-overlay').hidden=false;$('card-eyebrow').textContent='CLOUDTOP TRIALS · RUN COMPLETE';$('card-title').textContent=p.tied&&place===1?'Shared first place!':place===1?'Top of the clouds!':'What a scramble!';
   $('card-description').textContent='You placed '+placeLabel(place,p.tied)+' / '+game.players.length+' · '+(p.finishTime!==null?'Finished in '+p.finishTime.toFixed(1)+'s':'Reached trial '+Math.min(4,p.checkpoint+1))+' · '+p.deaths+' retr'+(p.deaths===1?'y':'ies');
   gameIntro.hide();$('roster-pick').hidden=false;$('results').hidden=false;$('restart').hidden=true;$('scramble-action').textContent='SCRAMBLE AGAIN ↗';$('card-note').textContent='Finish order first. Unfinished runners rank by checkpoint and current progress.';
@@ -89,6 +92,7 @@ function update(){
 function frame(now){
   const dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now;
   if(!paused&&!portrait.matches){acc+=dt;while(acc>=1/60){step(game,1/60,{me:input()});cancel=pendingJump=pendingReset=pendingHelp=false;acc-=1/60;}audio.update(game,'me');}else acc=0;
+  music.sync(game.phase==='playing'&&!paused&&!portrait.matches&&!document.hidden,game);
   const v=view();renderer.draw(game,'me',now/1000,v.active?v.target.id:null);
   if(game.phase==='ended'&&!shownResults)results();uiTime+=dt;if(uiTime>.06){update();uiTime=0;}requestAnimationFrame(frame);
 }

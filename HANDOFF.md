@@ -13,6 +13,8 @@ Updated 2026-10-30, America/New_York. Start with [README.md](README.md) and the 
 
 ## Latest gameplay decisions
 
+- Post-submission music patch: user supplied Doubao “蹦跃云间” for Scramble and explicitly authorized updating the existing site. `public/scramble-bgm.m4a` now plays in standalone and online Scramble; SFX remain independent. Preserve the original sealed `release/PartyGame-submission-2026-10-30/` materials as the submitted-era backup.
+
 - Laser Hop: jump-only starting column; seeded irregular single/double groups. Pairs share speed and have 0.22–0.32s spacing for one jump. At least 1.08s between groups at the far-left edge, with acceleration compensation. Speed rises from 3.2 by 0.8 per wave to 24 tiles/s. The first two beams are singles. Solo and server use the same engine.
 - Coin Dash: current implemented target is **80 banked coins**, or highest banked total at five minutes. The older 100-coin wording is superseded. Shared bank, 1.5s deposit, hit interruption, spill-half, peripheral air drops/cards remain.
 - Shared scoring: preserve elimination/finish order. Only genuinely tied ranks share the average of their occupied position points. Four-player 4th/3rd then tied 1st is **4, 6, 9, 9**. Round settlement is idempotent; party totals and co-champions retain fractions.
@@ -32,7 +34,7 @@ Updated 2026-10-30, America/New_York. Start with [README.md](README.md) and the 
 
 ## Verification and preparation
 
-- Latest gameplay release: `3d13ff2eeb3836f0c34884b46440405793aa1a01`; Sites version 13.
+- Gameplay baseline: `3d13ff2eeb3836f0c34884b46440405793aa1a01`. Later Scramble music patch is published as Sites version 14; see the verification record.
 - Laser update: 410 default tests passed, 17 live tests opt-in; 23 Laser tests include 72 full-round seed/position/frame-rate cases. Local synchronization and public Laser result/reconnect/READY tests passed.
 - On the same date, public eight-client Rally, Scramble and Sumo full-round tests passed. See [verification record](docs/VERIFICATION.md) for scope and logs.
 - Run `npm run check:files` and `npm test` before packaging; test the extracted source ZIP rather than assuming the archive is complete.
@@ -41,6 +43,6 @@ Updated 2026-10-30, America/New_York. Start with [README.md](README.md) and the 
 
 ## Submission
 
-See [HANDSHAKE_SUBMISSION.md](HANDSHAKE_SUBMISSION.md). Title, public URL, real cover and under-500-character description are prepared. Publication to Showcase/contest is not yet confirmed; only a visible Handshake confirmation establishes that it was submitted.
+See [HANDSHAKE_SUBMISSION.md](HANDSHAKE_SUBMISSION.md). The user reported submitting the project. A submitted confirmation has not been independently inspected. The user explicitly requested this later Scramble music update regardless of uncertainty about judges considering post-submission site changes. Do not resubmit or alter the contest entry.
 
 Official PDF deadline: **2026-10-30 23:59 Pacific = 2026-10-31 02:59 New York**. Final Publish/contest entry is performed manually by the user. Do not infer eligibility or accept contest terms on their behalf.

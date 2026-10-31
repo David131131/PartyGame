@@ -187,11 +187,13 @@
         "public/scrambleCourse.js",
         "public/scrambleMechanisms.js",
         "public/scrambleAudio.js",
+        "public/scrambleMusic.js",
         "public/scrambleApp.js",
         "public/scramble.html",
         "public/scramble.css"
       ],
       "assets": [
+        "public/scramble-bgm.m4a",
         "public/intro/scramble-v1.mp4",
         "public/intro/scramble-v1.webp",
         "public/intro/scramble-v1.json"
@@ -202,10 +204,11 @@
         "test/scramble-server.test.js",
         "test/scramble-mechanisms.test.js",
         "test/scramble-conveyor.test.js",
-        "test/scrambleAudio.test.js"
+        "test/scrambleAudio.test.js",
+        "test/scrambleMusic.test.js"
       ],
       "controls": "W/up or stick up moves forward; A/D strafes; Space jumps; R retries from the saved flag; F rings a nearby checkpoint help bell; Q/E spectates after finishing.",
-      "rules": "Race through four stone-platform obstacle trials. Falling respawns at the latest checkpoint. Bells temporarily help trailing runners. The first finish starts a 20-second finish window, capped at three minutes overall. Unfinished players rank by checkpoint and course progress. Online and standalone /scramble are available. Mechanical/action SFX are present; a dedicated BGM track is not connected."
+      "rules": "Race through four stone-platform obstacle trials. Falling respawns at the latest checkpoint. Bells temporarily help trailing runners. The first finish starts a 20-second finish window, capped at three minutes overall. Unfinished players rank by checkpoint and course progress. Online and standalone /scramble are available. The supplied Doubao track “蹦跃云间” loops during solo/online play and spectating, independently from action SFX; pause, hidden tabs, results and exit stop it."
     }
   ],
   "shared": {
@@ -249,4 +252,3 @@
     ]
   }
 }
-

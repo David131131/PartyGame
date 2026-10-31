@@ -17,6 +17,7 @@ import {Renderer as RallyRenderer} from './rallyRenderer.js';
 import {Renderer as ScrambleRenderer} from './scrambleRenderer.js';
 import {Renderer as SumoRenderer} from './sumoRenderer.js';
 import {ScrambleSound} from './scrambleAudio.js';
+import {ScrambleMusic} from './scrambleMusic.js';
 import {spectatorView} from './rallySpectator.js';
 import {RallyDrivingSound} from './rallyAudio.js';
 import {CoinFeedback} from './coinFeedback.js';
@@ -76,10 +77,12 @@ document.querySelector('.arena-panel').after(document.querySelector('.touch-cont
 /* In-game battle BGM: loops quietly while a round is running. */
 const SFX_GAIN=1.6;   // uniform boost so SFX sit clearly above the music
 /* Each mini-game has its own quiet looping battle BGM. */
-const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a'),coin:new Audio('/coindash-bgm.m4a'),laser:new Audio('/laserhop-bgm.m4a'),rally:new Audio('/rally-bgm.m4a'),sumo:new Audio('/sumo-bgm.m4a')};
+const gameBgm={skywalker:new Audio('/game-bgm.m4a'),potato:new Audio('/hotpotato-bgm.m4a'),colorrush:new Audio('/colorrush-bgm.m4a'),coin:new Audio('/coindash-bgm.m4a'),laser:new Audio('/laserhop-bgm.m4a'),rally:new Audio('/rally-bgm.m4a'),sumo:new Audio('/sumo-bgm.m4a'),scramble:$('scramble-bgm')};
+const scrambleMusic=new ScrambleMusic(gameBgm.scramble);
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>scrambleMusic.retry());
 for(const a of Object.values(gameBgm)){a.loop=true;a.volume=.12;}
-function startGameBgm(){const a=gameBgm[gameId];if(!a)return;try{a.currentTime=0;a.play().catch(()=>{});}catch{}}
-function stopGameBgm(){for(const a of Object.values(gameBgm)){a.pause();a.currentTime=0;}}
+function startGameBgm(){if(gameId==='scramble')return;const a=gameBgm[gameId];if(!a)return;try{a.currentTime=0;a.play().catch(()=>{});}catch{}}
+function stopGameBgm(){scrambleMusic.stop(true);for(const a of Object.values(gameBgm)){a.pause();a.currentTime=0;}}
 /* Winner podium: the top three slimes stand on the generated podium with a
    looping confetti burst-and-fall layer. */
 const podiumImg=new Image();podiumImg.src='/podium.webp';
@@ -183,7 +186,7 @@ buildHatGrid();drawSlimePreview();
 function updateProfile(){const name=$('nickname').value;$('preview-name').textContent=name.trim()||'Your slime';$('name-count').textContent=name.length+' / 16';$('profile-error').textContent='';}
 function showScreen(screen){
   if(screen!=='arena'){coinPickup.stop();gameIntro.hide();}
-  if(screen!=='arena')scrambleSound.stop();
+  if(screen!=='arena'){scrambleSound.stop();scrambleMusic.stop(true);}
   currentScreen=screen;document.body.dataset.screen=screen;document.body.dataset.ui='party';clearInput();
   $('welcome-screen').hidden=screen!=='profile';$('party-screen').hidden=screen!=='party';$('arena-screen').hidden=screen!=='arena';$('host-screen').hidden=screen!=='host';
   if(screen==='party'){$('party-name').textContent=$('nickname').value;$('entry-message').textContent='';}
@@ -310,6 +313,7 @@ function clearInput(){
   }
 }
 window.addEventListener('party-orientation-change',clearInput);
+window.addEventListener('party-orientation-change',()=>scrambleMusic.sync(false));
 window.addEventListener('resize',clearInput);
 /* Spectator view: cycle through alive players. */
 function spectateCycle(dir){
@@ -348,6 +352,8 @@ window.addEventListener('keydown',e=>{if(document.body.classList.contains('portr
   if(playKeys.includes(e.code)||e.code==='KeyE'||((gameId==='potato'||gameId==='coin'||gameId==='rally'||gameId==='sumo')&&(e.code==='ShiftLeft'||e.code==='ShiftRight'))||(gameId==='potato'&&e.code==='KeyF')||(gameId==='rally'&&e.code==='KeyR')){e.preventDefault();keys.add(e.code);if(e.code==='Space'&&!e.repeat)jumpQueued=true;if(e.code==='KeyE'&&!e.repeat)passQueued=true;if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&!e.repeat)dashQueued=true;if((e.code==='KeyF'||gameId==='rally'&&e.code==='KeyR')&&!e.repeat)interactQueued=true;}});
 window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInput();});
 window.addEventListener('focus',()=>{scrambleSound.history=null;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)scrambleMusic.sync(false);});
+window.addEventListener('pagehide',()=>scrambleMusic.stop(true));
 $('touch-jump').addEventListener('pointerdown',e=>{e.preventDefault();jumpQueued=true;});
 const holdEnd=(el,flag)=>{const off=e=>{if(gameId==='sumo'&&el.id==='touch-dash'&&driftHeld&&e.type!=='pointerup')passQueued=true;flag(false);};for(const type of ['pointerup','pointercancel','pointerleave','lostpointercapture'])el.addEventListener(type,off);};
 $('touch-pass').addEventListener('pointerdown',e=>{e.preventDefault();if(e.currentTarget.disabled)return;if(gameId==='rally')e.currentTarget.setPointerCapture(e.pointerId);passQueued=true;brakeHeld=true;});
@@ -721,6 +727,7 @@ function frame(now){
     sendOnlineInput(now,urgent);lastInputSignature=signature;
   }
   const display=mode==='online'&&game?roundPrediction.view(now)||game:game||waitingPrediction.view()||room?.lobby;
+  scrambleMusic.sync(gameId==='scramble'&&display?.phase==='playing'&&currentScreen==='arena'&&!gameIntro.active&&!document.hidden&&!document.body.classList.contains('portrait-blocked'),mode==='online'?room?.roundId:game);
   if(gameId==='scramble'&&display?.inputMode==='scramble'){
     if(sound&&!gameIntro.active&&currentScreen==='arena'&&!document.hidden&&!document.body.classList.contains('portrait-blocked'))scrambleSound.update(display,mode==='online'?room.id:'me');
     else{scrambleSound.stop();if(gameIntro.active)scrambleSound.history=null;else scrambleSound.sync(display,mode==='online'?room?.id:'me');}
