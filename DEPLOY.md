@@ -8,7 +8,7 @@ ChatGPT Sites serves the frontend and assets; a same-origin gateway forwards gam
 
 | Setting | Value |
 | --- | --- |
-| Repository | Private `David131131/PartyGame` |
+| Repository | `David131131/PartyGame` |
 | Branch | `codex/partygame-sites-backend` |
 | Runtime | Node 24 |
 | Build / start | `npm ci --omit=dev` / `npm start` |

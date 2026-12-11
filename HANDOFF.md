@@ -1,6 +1,6 @@
 # PartyGame — current handoff
 
-Updated 2026-10-30, America/New_York. Start with [README.md](README.md) and the [file index](docs/FILE_INDEX.md). The previous long handoff is preserved in [docs/archive/HANDOFF-before-submission-2026-10-30.md](docs/archive/HANDOFF-before-submission-2026-10-30.md); it is historical.
+Updated 2026-12-10, America/New_York. Start with [README.md](README.md) and the [file index](docs/FILE_INDEX.md). The previous long handoff is preserved in [docs/archive/HANDOFF-before-submission-2026-10-30.md](docs/archive/HANDOFF-before-submission-2026-10-30.md); it is historical.
 
 ## Current project
 
@@ -24,7 +24,7 @@ Updated 2026-10-30, America/New_York. Start with [README.md](README.md) and the 
 ## Architecture and deployment
 
 - Original Node source: current repository, no game build step; `npm ci`, then `npm start`.
-- Source branch used by Render: `codex/partygame-sites-backend` in private `David131131/PartyGame`. Do not push unrelated branches or change access.
+- Source branch used by Render: `codex/partygame-sites-backend` in `David131131/PartyGame`. The GitHub default branch is `main`; keep intended release changes synchronized. Do not alter unrelated branches or repository access without the owner's request.
 - Frontend/gateway checkout: sibling `../sites/partygame`; its runtime/public files must match corresponding original files when gameplay changes.
 - Sites project: `appgprj_6ae3ca5734848191bc0b4f0ad067e674`, existing public audience.
 - Public URL: https://partygame-slime-arcade.amplepika131.chatgpt.site
